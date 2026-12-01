@@ -33,28 +33,28 @@ packages:
   - scripts
 
 catalog:
-  '@tailwindcss/vite': ^4.3.3
-  '@tanstack/react-query': ^5.104.5
+  '@tailwindcss/vite': ^4.3.5
+  '@tanstack/react-query': ^5.108.4
   # Matches the oldest Node FermentOS runs on (install.sh still accepts 22), so
   # nothing typechecks against an API the runtime lacks. Raise with that floor.
   '@types/node': ^22.19.0
   '@types/react': ^19.3.0
   '@types/react-dom': ^19.3.0
-  '@vitejs/plugin-react': ^6.1.1
+  '@vitejs/plugin-react': ^6.3.0
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   drizzle-orm: ^0.45.4
-  lucide-react: ^1.61.0
+  lucide-react: ^1.78.0
   # Exact, and always moved together: react and react-dom must be the same
   # release, and Dependabot's grouped minor/patch PR bumps both at once.
   # react-is is a peer of recharts and has to match them too.
   react: 19.3.1
   react-dom: 19.3.1
   react-is: 19.3.1
-  tailwind-merge: ^3.7.0
-  tailwindcss: ^4.3.3
+  tailwind-merge: ^3.7.1
+  tailwindcss: ^4.3.5
   tsx: ^4.21.0
-  vite: ^8.3.3
+  vite: ^8.3.8
   wouter: ^3.13.0
   zod: ^4.6.7
 

@@ -23,7 +23,7 @@
     "pino": "^10.4.0",
     "pino-http": "^11",
     "ssh2-sftp-client": "^12.1.1",
-    "unpdf": "^1.9.1"
+    "unpdf": "^2.2.2"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

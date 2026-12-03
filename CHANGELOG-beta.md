@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0-beta2](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.20.0-beta1...fermentos-v1.20.0-beta2) (2026-12-03)
+
+
+### Features
+
+* **equipment:** add brewhouse equipment profiles ([0543ab8](https://github.com/highaltidude/FermentOS/commit/0543ab8efe7093c5257f1bff0372022cdba685c5))
+
 ## [1.6.0-beta1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.5.1-beta1...fermentos-v1.6.0-beta1) (2026-09-21)
 
 

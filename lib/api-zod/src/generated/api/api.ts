@@ -327,6 +327,12 @@ export const ListRecipesResponseItem = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -521,6 +527,12 @@ export const CreateRecipeBody = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -712,6 +724,12 @@ export const CreateRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -920,6 +938,12 @@ export const ImportRecipeBody = zod.object({
     colorSrm: zod.number().nullish(),
     estimatedBrewTimeMinutes: zod.int().nullish(),
     efficiencyPercent: zod.number().nullish(),
+    equipmentProfileId: zod
+      .int()
+      .nullish()
+      .describe(
+        "The equipment profile this recipe is built for. Null when none is picked.",
+      ),
     caloriesPerServing: zod.int().nullish(),
     notes: zod.string().nullish(),
     fermentTempMin: zod
@@ -1221,6 +1245,12 @@ export const ImportRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -1947,6 +1977,12 @@ export const GetRecipeResponse = zod
     colorSrm: zod.number().nullish(),
     estimatedBrewTimeMinutes: zod.int().nullish(),
     efficiencyPercent: zod.number().nullish(),
+    equipmentProfileId: zod
+      .int()
+      .nullish()
+      .describe(
+        "The equipment profile this recipe is built for. Null when none is picked.",
+      ),
     caloriesPerServing: zod.int().nullish(),
     notes: zod.string().nullish(),
     fermentTempMin: zod
@@ -2274,6 +2310,12 @@ export const UpdateRecipeBody = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -2465,6 +2507,12 @@ export const UpdateRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -2699,6 +2747,12 @@ export const ForkRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -6525,6 +6579,164 @@ export const DeleteEquipmentParams = zod.object({
 });
 
 export const DeleteEquipmentResponse = zod.void();
+
+/**
+ * @summary List brewhouse equipment profiles, default first
+ */
+export const ListEquipmentProfilesResponseItem = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    batchSizeGallons: zod.number(),
+    efficiencyPercent: zod.number().describe("Brewhouse efficiency"),
+    boilOffGallonsPerHour: zod.number(),
+    trubLossGallons: zod
+      .number()
+      .describe("Wort left behind in the kettle and chiller"),
+    boilTimeMinutes: zod.int(),
+    isDefault: zod.boolean(),
+    notes: zod.string().nullish(),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+  })
+  .describe(
+    "A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.",
+  );
+export const ListEquipmentProfilesResponse = zod.array(
+  ListEquipmentProfilesResponseItem,
+);
+
+/**
+ * @summary Add an equipment profile. The first one becomes the default.
+ */
+
+export const createEquipmentProfileBodyBatchSizeGallonsExclusiveMin = 0;
+
+export const createEquipmentProfileBodyEfficiencyPercentExclusiveMin = 0;
+export const createEquipmentProfileBodyEfficiencyPercentMax = 100;
+
+export const createEquipmentProfileBodyBoilOffGallonsPerHourMin = 0;
+
+export const createEquipmentProfileBodyTrubLossGallonsMin = 0;
+
+export const createEquipmentProfileBodyBoilTimeMinutesMin = 0;
+
+export const CreateEquipmentProfileBody = zod.object({
+  name: zod.string().min(1),
+  batchSizeGallons: zod
+    .number()
+    .gt(createEquipmentProfileBodyBatchSizeGallonsExclusiveMin),
+  efficiencyPercent: zod
+    .number()
+    .gt(createEquipmentProfileBodyEfficiencyPercentExclusiveMin)
+    .max(createEquipmentProfileBodyEfficiencyPercentMax),
+  boilOffGallonsPerHour: zod
+    .number()
+    .min(createEquipmentProfileBodyBoilOffGallonsPerHourMin),
+  trubLossGallons: zod
+    .number()
+    .min(createEquipmentProfileBodyTrubLossGallonsMin),
+  boilTimeMinutes: zod
+    .int()
+    .min(createEquipmentProfileBodyBoilTimeMinutesMin)
+    .optional(),
+  isDefault: zod.boolean().optional(),
+  notes: zod.string().nullish(),
+});
+
+export const CreateEquipmentProfileResponse = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    batchSizeGallons: zod.number(),
+    efficiencyPercent: zod.number().describe("Brewhouse efficiency"),
+    boilOffGallonsPerHour: zod.number(),
+    trubLossGallons: zod
+      .number()
+      .describe("Wort left behind in the kettle and chiller"),
+    boilTimeMinutes: zod.int(),
+    isDefault: zod.boolean(),
+    notes: zod.string().nullish(),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+  })
+  .describe(
+    "A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.",
+  );
+
+/**
+ * @summary Update an equipment profile. Setting isDefault clears it on every other profile.
+ */
+export const UpdateEquipmentProfileParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const updateEquipmentProfileBodyBatchSizeGallonsExclusiveMin = 0;
+
+export const updateEquipmentProfileBodyEfficiencyPercentExclusiveMin = 0;
+export const updateEquipmentProfileBodyEfficiencyPercentMax = 100;
+
+export const updateEquipmentProfileBodyBoilOffGallonsPerHourMin = 0;
+
+export const updateEquipmentProfileBodyTrubLossGallonsMin = 0;
+
+export const updateEquipmentProfileBodyBoilTimeMinutesMin = 0;
+
+export const UpdateEquipmentProfileBody = zod.object({
+  name: zod.string().min(1).optional(),
+  batchSizeGallons: zod
+    .number()
+    .gt(updateEquipmentProfileBodyBatchSizeGallonsExclusiveMin)
+    .optional(),
+  efficiencyPercent: zod
+    .number()
+    .gt(updateEquipmentProfileBodyEfficiencyPercentExclusiveMin)
+    .max(updateEquipmentProfileBodyEfficiencyPercentMax)
+    .optional(),
+  boilOffGallonsPerHour: zod
+    .number()
+    .min(updateEquipmentProfileBodyBoilOffGallonsPerHourMin)
+    .optional(),
+  trubLossGallons: zod
+    .number()
+    .min(updateEquipmentProfileBodyTrubLossGallonsMin)
+    .optional(),
+  boilTimeMinutes: zod
+    .int()
+    .min(updateEquipmentProfileBodyBoilTimeMinutesMin)
+    .optional(),
+  isDefault: zod.boolean().optional(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateEquipmentProfileResponse = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    batchSizeGallons: zod.number(),
+    efficiencyPercent: zod.number().describe("Brewhouse efficiency"),
+    boilOffGallonsPerHour: zod.number(),
+    trubLossGallons: zod
+      .number()
+      .describe("Wort left behind in the kettle and chiller"),
+    boilTimeMinutes: zod.int(),
+    isDefault: zod.boolean(),
+    notes: zod.string().nullish(),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+  })
+  .describe(
+    "A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.",
+  );
+
+/**
+ * @summary Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over.
+ */
+export const DeleteEquipmentProfileParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteEquipmentProfileResponse = zod.void();
 
 /**
  * @summary List all registered sensor devices with latest reading and assignment

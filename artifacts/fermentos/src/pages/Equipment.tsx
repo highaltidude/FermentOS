@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/format";
+import { EquipmentProfilesSection } from "@/components/EquipmentProfilesSection";
 
 const CATEGORIES = [
   "Kettle", "Fermenter", "Mash Tun", "Chiller", "Pump", "Keg", "Tap System",
@@ -212,10 +213,14 @@ export default function Equipment() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-5">
-      <div className="flex items-center justify-between">
+      <h1 className="text-xl font-bold text-foreground">Equipment</h1>
+
+      <EquipmentProfilesSection />
+
+      <div className="flex items-center justify-between border-t border-border pt-5">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Equipment</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{items?.length ?? 0} items in your brewery</p>
+          <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><Wrench className="w-4 h-4" />Gear</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">{items?.length ?? 0} items in your brewery</p>
         </div>
         <Button size="sm" onClick={() => { setShowAdd(true); setEditingId(null); setForm(emptyForm()); }}>
           <Plus className="w-4 h-4 mr-1.5" />Add Equipment

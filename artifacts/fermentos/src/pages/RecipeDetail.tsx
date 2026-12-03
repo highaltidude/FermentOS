@@ -20,6 +20,8 @@ import {
   getListRecipesQueryKey,
   getListFlowsQueryKey,
   getGetRecipeQueryKey,
+  useListEquipmentProfiles,
+  getListEquipmentProfilesQueryKey,
   type IngredientType,
   type IngredientUse,
   type RecipeIngredient,
@@ -49,6 +51,9 @@ import { ingredientsForVariant, isMultiVariant, VARIANT_LABELS, variantListLabel
 import { RecipeFlowsCard } from "@/components/flows/RecipeFlowsCard";
 import { RecipeChangeList } from "@/components/RecipeChangeList";
 import { RecipeWaterCard } from "@/components/RecipeWaterCard";
+import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
+import { useWaterVolumeUnit } from "@/hooks/useWaterVolumeUnit";
+import { brewhouseVolumes, galIn } from "@/lib/brewhouseVolumes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const STEP_PHASE_COLORS: Record<string, string> = {
@@ -626,6 +631,10 @@ export default function RecipeDetail() {
     },
   });
 
+  const volumeUnit = useWaterVolumeUnit();
+  const { data: profiles = [] } = useListEquipmentProfiles({ query: { queryKey: getListEquipmentProfilesQueryKey() } });
+  const [profileId, setProfileId] = useState<number | null>(null);
+
   const [form, setForm] = useState({
     name: "", style: "", batchSizeGallons: "", originalGravity: "", finalGravity: "",
     abv: "", ibu: "", colorSrm: "", estimatedBrewTimeMinutes: "", efficiencyPercent: "",
@@ -662,6 +671,7 @@ export default function RecipeDetail() {
         conditionTempMax: recipe.conditionTempMax != null ? String(recipe.conditionTempMax) : "",
         conditionTempIdeal: recipe.conditionTempIdeal != null ? String(recipe.conditionTempIdeal) : "",
       });
+      setProfileId(recipe.equipmentProfileId ?? null);
     }
     setEditing(true);
   };
@@ -680,6 +690,7 @@ export default function RecipeDetail() {
         colorSrm: form.colorSrm ? Number(form.colorSrm) : undefined,
         estimatedBrewTimeMinutes: form.estimatedBrewTimeMinutes ? Number(form.estimatedBrewTimeMinutes) : undefined,
         efficiencyPercent: form.efficiencyPercent ? Number(form.efficiencyPercent) : undefined,
+        equipmentProfileId: profileId,
         caloriesPerServing: form.caloriesPerServing ? Number(form.caloriesPerServing) : undefined,
         notes: form.notes || undefined,
         daysPlanned: form.daysPlanned ? Number(form.daysPlanned) : undefined,
@@ -710,6 +721,10 @@ export default function RecipeDetail() {
   const buGu = (recipe.ibu != null && recipe.originalGravity != null && recipe.originalGravity > 1)
     ? (recipe.ibu / ((recipe.originalGravity - 1) * 1000)).toFixed(2)
     : null;
+
+  // The recipe's own batch size, with its brewhouse profile's losses.
+  const profile = profiles.find((p) => p.id === recipe.equipmentProfileId) ?? null;
+  const volumes = profile ? brewhouseVolumes(recipe.batchSizeGallons, profile) : null;
 
   const recipeVariants = isMultiVariant(recipe.variants) ? recipe.variants : null;
   const viewVariant = recipeVariants ? (pickedVariant === undefined ? recipeVariants[0]! : pickedVariant) : null;
@@ -803,6 +818,15 @@ export default function RecipeDetail() {
                 </div>
               ))}
             </div>
+            {profile && volumes && (
+              <div className="border-t border-border pt-3 mb-3 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-muted-foreground">
+                <span>Brewhouse: <Link href="/equipment" className="text-primary hover:underline">{profile.name}</Link></span>
+                <span>Pre-boil <span className="text-foreground font-medium">{galIn(volumes.preBoilGallons, volumeUnit)} {volumeUnit}</span></span>
+                <span>Post-boil <span className="text-foreground font-medium">{galIn(volumes.postBoilGallons, volumeUnit)} {volumeUnit}</span></span>
+                <span>Into fermenter <span className="text-foreground font-medium">{galIn(volumes.fermenterGallons, volumeUnit)} {volumeUnit}</span></span>
+                <span>{profile.boilTimeMinutes} min boil</span>
+              </div>
+            )}
             {recipe.notes && <p className="text-sm text-muted-foreground border-t border-border pt-3 whitespace-pre-line">{recipe.notes}</p>}
             {/* Stage estimates view */}
             {[recipe.daysPlanned, recipe.daysBrewing, recipe.daysFermenting, recipe.daysConditioning, recipe.daysPackaged].some((d) => d != null) && (
@@ -852,6 +876,11 @@ export default function RecipeDetail() {
             <div className="grid grid-cols-2 gap-3">
               <div><label className="text-xs text-muted-foreground mb-1 block">Name</label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
               <div><label className="text-xs text-muted-foreground mb-1 block">Style</label><StyleSelect value={form.style} onChange={(v) => setForm({ ...form, style: v })} fallbackPlaceholder="e.g., American IPA" /></div>
+              <div className="col-span-2"><label className="text-xs text-muted-foreground mb-1 block">Brewhouse Profile</label>
+                <EquipmentProfileSelect profiles={profiles} value={profileId} onPick={(p) => {
+                  setProfileId(p?.id ?? null);
+                  if (p) setForm({ ...form, ...recipeFieldsFrom(p) });
+                }} /></div>
               <div><label className="text-xs text-muted-foreground mb-1 block">Batch Size (gal)</label><Input type="number" step="0.1" value={form.batchSizeGallons} onChange={(e) => setForm({ ...form, batchSizeGallons: e.target.value })} /></div>
               <div><label className="text-xs text-muted-foreground mb-1 block">Original Gravity</label><Input type="number" step="0.001" value={form.originalGravity} onChange={(e) => setForm({ ...form, originalGravity: e.target.value })} /></div>
               <div><label className="text-xs text-muted-foreground mb-1 block">Final Gravity</label><Input type="number" step="0.001" value={form.finalGravity} onChange={(e) => setForm({ ...form, finalGravity: e.target.value })} /></div>
@@ -963,7 +992,7 @@ export default function RecipeDetail() {
         </div>
       </div>
 
-      <RecipeWaterCard recipe={recipe} />
+      <RecipeWaterCard recipe={recipe} preBoilGallons={volumes?.preBoilGallons ?? null} />
 
       {/* Dry Hop Schedule — the day of conditioning each dry hop goes in */}
       <div className="bg-card border border-card-border rounded-lg">

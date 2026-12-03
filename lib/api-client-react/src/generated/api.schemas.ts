@@ -733,6 +733,11 @@ export interface Recipe {
   estimatedBrewTimeMinutes?: number | null;
   /** @nullable */
   efficiencyPercent?: number | null;
+  /**
+   * The equipment profile this recipe is built for. Null when none is picked.
+   * @nullable
+   */
+  equipmentProfileId?: number | null;
   /** @nullable */
   caloriesPerServing?: number | null;
   /** @nullable */
@@ -1049,6 +1054,11 @@ export interface CreateRecipeBody {
   estimatedBrewTimeMinutes?: number | null;
   /** @nullable */
   efficiencyPercent?: number | null;
+  /**
+   * The equipment profile this recipe is built for. Null when none is picked.
+   * @nullable
+   */
+  equipmentProfileId?: number | null;
   /** @nullable */
   caloriesPerServing?: number | null;
   /** @nullable */
@@ -1114,6 +1124,11 @@ export interface UpdateRecipeBody {
   estimatedBrewTimeMinutes?: number | null;
   /** @nullable */
   efficiencyPercent?: number | null;
+  /**
+   * The equipment profile this recipe is built for. Null when none is picked.
+   * @nullable
+   */
+  equipmentProfileId?: number | null;
   /** @nullable */
   caloriesPerServing?: number | null;
   /** @nullable */
@@ -2154,6 +2169,68 @@ export interface UpdateEquipmentBody {
   condition?: EquipmentCondition;
   serialNumber?: string;
   notes?: string;
+}
+
+/**
+ * A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.
+ */
+export interface EquipmentProfile {
+  id: number;
+  name: string;
+  batchSizeGallons: number;
+  /** Brewhouse efficiency */
+  efficiencyPercent: number;
+  boilOffGallonsPerHour: number;
+  /** Wort left behind in the kettle and chiller */
+  trubLossGallons: number;
+  boilTimeMinutes: number;
+  isDefault: boolean;
+  /** @nullable */
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateEquipmentProfileBody {
+  /** @minLength 1 */
+  name: string;
+  /** @exclusiveMinimum 0 */
+  batchSizeGallons: number;
+  /**
+   * @maximum 100
+   * @exclusiveMinimum 0
+   */
+  efficiencyPercent: number;
+  /** @minimum 0 */
+  boilOffGallonsPerHour: number;
+  /** @minimum 0 */
+  trubLossGallons: number;
+  /** @minimum 0 */
+  boilTimeMinutes?: number;
+  isDefault?: boolean;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface UpdateEquipmentProfileBody {
+  /** @minLength 1 */
+  name?: string;
+  /** @exclusiveMinimum 0 */
+  batchSizeGallons?: number;
+  /**
+   * @maximum 100
+   * @exclusiveMinimum 0
+   */
+  efficiencyPercent?: number;
+  /** @minimum 0 */
+  boilOffGallonsPerHour?: number;
+  /** @minimum 0 */
+  trubLossGallons?: number;
+  /** @minimum 0 */
+  boilTimeMinutes?: number;
+  isDefault?: boolean;
+  /** @nullable */
+  notes?: string | null;
 }
 
 export interface BeerStyle {

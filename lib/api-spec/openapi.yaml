@@ -1401,6 +1401,74 @@ paths:
         "204":
           description: Deleted
 
+  /equipment-profiles:
+    get:
+      operationId: listEquipmentProfiles
+      tags: [equipment]
+      summary: List brewhouse equipment profiles, default first
+      responses:
+        "200":
+          description: Equipment profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EquipmentProfile"
+    post:
+      operationId: createEquipmentProfile
+      tags: [equipment]
+      summary: Add an equipment profile. The first one becomes the default.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEquipmentProfileBody"
+      responses:
+        "201":
+          description: Created profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EquipmentProfile"
+        "400":
+          description: Invalid input
+
+  /equipment-profiles/{id}:
+    put:
+      operationId: updateEquipmentProfile
+      tags: [equipment]
+      summary: Update an equipment profile. Setting isDefault clears it on every other profile.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEquipmentProfileBody"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EquipmentProfile"
+        "400":
+          description: Invalid input
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteEquipmentProfile
+      tags: [equipment]
+      summary: Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Deleted
+
   # ── Sensor devices ────────────────────────────────────────────────────────
   /sensors/devices:
     get:
@@ -3058,6 +3126,10 @@ components:
         efficiencyPercent:
           type: number
           nullable: true
+        equipmentProfileId:
+          type: integer
+          nullable: true
+          description: The equipment profile this recipe is built for. Null when none is picked.
         caloriesPerServing:
           type: integer
           nullable: true
@@ -3498,6 +3570,10 @@ components:
         efficiencyPercent:
           type: number
           nullable: true
+        equipmentProfileId:
+          type: integer
+          nullable: true
+          description: The equipment profile this recipe is built for. Null when none is picked.
         caloriesPerServing:
           type: integer
           nullable: true
@@ -3578,6 +3654,10 @@ components:
         efficiencyPercent:
           type: number
           nullable: true
+        equipmentProfileId:
+          type: integer
+          nullable: true
+          description: The equipment profile this recipe is built for. Null when none is picked.
         caloriesPerServing:
           type: integer
           nullable: true
@@ -5045,6 +5125,96 @@ components:
           type: string
         notes:
           type: string
+
+    EquipmentProfile:
+      type: object
+      description: A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        batchSizeGallons:
+          type: number
+        efficiencyPercent:
+          type: number
+          description: Brewhouse efficiency
+        boilOffGallonsPerHour:
+          type: number
+        trubLossGallons:
+          type: number
+          description: Wort left behind in the kettle and chiller
+        boilTimeMinutes:
+          type: integer
+        isDefault:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, name, batchSizeGallons, efficiencyPercent, boilOffGallonsPerHour, trubLossGallons, boilTimeMinutes, isDefault, createdAt, updatedAt]
+
+    CreateEquipmentProfileBody:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        batchSizeGallons:
+          type: number
+          exclusiveMinimum: 0
+        efficiencyPercent:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        boilOffGallonsPerHour:
+          type: number
+          minimum: 0
+        trubLossGallons:
+          type: number
+          minimum: 0
+        boilTimeMinutes:
+          type: integer
+          minimum: 0
+        isDefault:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+      required: [name, batchSizeGallons, efficiencyPercent, boilOffGallonsPerHour, trubLossGallons]
+
+    UpdateEquipmentProfileBody:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        batchSizeGallons:
+          type: number
+          exclusiveMinimum: 0
+        efficiencyPercent:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+        boilOffGallonsPerHour:
+          type: number
+          minimum: 0
+        trubLossGallons:
+          type: number
+          minimum: 0
+        boilTimeMinutes:
+          type: integer
+          minimum: 0
+        isDefault:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
 
     BeerStyle:
       type: object

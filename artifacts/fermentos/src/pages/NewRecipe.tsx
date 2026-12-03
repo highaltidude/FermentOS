@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { ArrowLeft, Plus, X } from "lucide-react";
-import { useCreateRecipe, useAddRecipeIngredient, useAddRecipeStep, useDeleteRecipe, useListInventory, type IngredientType, type IngredientUse, type StepPhase } from "@workspace/api-client-react";
+import { useCreateRecipe, useAddRecipeIngredient, useAddRecipeStep, useDeleteRecipe, useListInventory, useListEquipmentProfiles, getListEquipmentProfilesQueryKey, type IngredientType, type IngredientUse, type StepPhase } from "@workspace/api-client-react";
+import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,6 +46,19 @@ export default function NewRecipe() {
     conditionTempMin: "", conditionTempMax: "", conditionTempIdeal: "",
   });
   const tempUnit = useFermentTempUnit();
+
+  // A new recipe starts from the default brewhouse profile, once it loads.
+  const { data: profiles = [] } = useListEquipmentProfiles({ query: { queryKey: getListEquipmentProfilesQueryKey() } });
+  const [profileId, setProfileId] = useState<number | null>(null);
+  const [profilePicked, setProfilePicked] = useState(false);
+  useEffect(() => {
+    if (profilePicked) return;
+    const preset = profiles.find((p) => p.isDefault);
+    if (!preset) return;
+    setProfilePicked(true);
+    setProfileId(preset.id);
+    setForm((f) => ({ ...f, ...recipeFieldsFrom(preset) }));
+  }, [profiles, profilePicked]);
 
   const [ingredients, setIngredients] = useState<PendingIngredient[]>([emptyIngredient()]);
   const [steps, setSteps] = useState<PendingStep[]>([emptyStep()]);
@@ -91,6 +105,7 @@ export default function NewRecipe() {
         colorSrm: form.colorSrm ? Number(form.colorSrm) : undefined,
         estimatedBrewTimeMinutes: form.estimatedBrewTimeMinutes ? Number(form.estimatedBrewTimeMinutes) : undefined,
         efficiencyPercent: form.efficiencyPercent ? Number(form.efficiencyPercent) : undefined,
+        equipmentProfileId: profileId,
         caloriesPerServing: form.caloriesPerServing ? Number(form.caloriesPerServing) : undefined,
         notes: form.notes || undefined,
         fermentTempMin: form.fermentTempMin ? Number(form.fermentTempMin) : undefined,
@@ -172,6 +187,12 @@ export default function NewRecipe() {
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g., Pacific IPA" /></div>
             <div className="col-span-2"><label className="text-xs text-muted-foreground mb-1 block">Style *</label>
               <StyleSelect value={form.style} onChange={(v) => setForm({ ...form, style: v })} fallbackPlaceholder="e.g., American IPA (add styles in Settings)" /></div>
+            <div className="col-span-2"><label className="text-xs text-muted-foreground mb-1 block">Brewhouse Profile</label>
+              <EquipmentProfileSelect profiles={profiles} value={profileId} onPick={(p) => {
+                setProfilePicked(true);
+                setProfileId(p?.id ?? null);
+                if (p) setForm({ ...form, ...recipeFieldsFrom(p) });
+              }} /></div>
             <div><label className="text-xs text-muted-foreground mb-1 block">Batch Size (gal) *</label>
               <Input type="number" step="0.1" value={form.batchSizeGallons} onChange={(e) => setForm({ ...form, batchSizeGallons: e.target.value })} /></div>
             <div><label className="text-xs text-muted-foreground mb-1 block">Color (SRM)</label>

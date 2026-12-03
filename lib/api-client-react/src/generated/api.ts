@@ -35,6 +35,7 @@ import type {
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
+  CreateEquipmentProfileBody,
   CreateFermentationReadingBody,
   CreateFlowBody,
   CreateInventoryItemBody,
@@ -49,6 +50,7 @@ import type {
   DeleteOutputDeviceParams,
   DryHopScheduleItem,
   Equipment,
+  EquipmentProfile,
   ErrorResponse,
   FermentTempUnitBody,
   FermentTempUnitResponse,
@@ -114,6 +116,7 @@ import type {
   UpcomingBrew,
   UpdateBrewSessionBody,
   UpdateEquipmentBody,
+  UpdateEquipmentProfileBody,
   UpdateFlowBody,
   UpdateInventoryItemBody,
   UpdateOutputDeviceBody,
@@ -7234,6 +7237,405 @@ export const useDeleteEquipment = <
   TContext
 > => {
   return useMutation(getDeleteEquipmentMutationOptions(options));
+};
+
+export const getListEquipmentProfilesUrl = () => {
+  return `/api/equipment-profiles`;
+};
+
+/**
+ * @summary List brewhouse equipment profiles, default first
+ */
+export const listEquipmentProfiles = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EquipmentProfile[]> => {
+  return customFetch<EquipmentProfile[]>(getListEquipmentProfilesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListEquipmentProfilesQueryKey = () => {
+  return [`/api/equipment-profiles`] as const;
+};
+
+export const getListEquipmentProfilesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEquipmentProfiles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListEquipmentProfilesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>
+  > = ({ signal }) => listEquipmentProfiles({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListEquipmentProfilesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEquipmentProfiles>>
+>;
+export type ListEquipmentProfilesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List brewhouse equipment profiles, default first
+ */
+
+export function useListEquipmentProfiles<
+  TData = Awaited<ReturnType<typeof listEquipmentProfiles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListEquipmentProfilesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateEquipmentProfileUrl = () => {
+  return `/api/equipment-profiles`;
+};
+
+/**
+ * @summary Add an equipment profile. The first one becomes the default.
+ */
+export const createEquipmentProfile = async (
+  createEquipmentProfileBody: CreateEquipmentProfileBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EquipmentProfile> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<EquipmentProfile>(getCreateEquipmentProfileUrl(), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(createEquipmentProfileBody),
+  });
+};
+
+export const getCreateEquipmentProfileMutationKey = () =>
+  ["createEquipmentProfile"] as const;
+
+export const getCreateEquipmentProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEquipmentProfile>>,
+    TError,
+    CreateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createEquipmentProfile>>,
+  TError,
+  CreateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateEquipmentProfileMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createEquipmentProfile>>,
+    CreateEquipmentProfileMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createEquipmentProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateEquipmentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createEquipmentProfile>>
+>;
+export type CreateEquipmentProfileMutationBody =
+  BodyType<CreateEquipmentProfileBody>;
+export type CreateEquipmentProfileMutationError = ErrorType<void>;
+export type CreateEquipmentProfileMutationVariables = {
+  data: BodyType<CreateEquipmentProfileBody>;
+};
+
+/**
+ * @summary Add an equipment profile. The first one becomes the default.
+ */
+export const useCreateEquipmentProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEquipmentProfile>>,
+    TError,
+    CreateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createEquipmentProfile>>,
+  TError,
+  CreateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateEquipmentProfileMutationOptions(options));
+};
+
+export const getUpdateEquipmentProfileUrl = (id: number) => {
+  return `/api/equipment-profiles/${id}`;
+};
+
+/**
+ * @summary Update an equipment profile. Setting isDefault clears it on every other profile.
+ */
+export const updateEquipmentProfile = async (
+  id: number,
+  updateEquipmentProfileBody: UpdateEquipmentProfileBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EquipmentProfile> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<EquipmentProfile>(getUpdateEquipmentProfileUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(updateEquipmentProfileBody),
+  });
+};
+
+export const getUpdateEquipmentProfileMutationKey = () =>
+  ["updateEquipmentProfile"] as const;
+
+export const getUpdateEquipmentProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEquipmentProfile>>,
+    TError,
+    UpdateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEquipmentProfile>>,
+  TError,
+  UpdateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateEquipmentProfileMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEquipmentProfile>>,
+    UpdateEquipmentProfileMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateEquipmentProfile(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEquipmentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEquipmentProfile>>
+>;
+export type UpdateEquipmentProfileMutationBody =
+  BodyType<UpdateEquipmentProfileBody>;
+export type UpdateEquipmentProfileMutationError = ErrorType<void>;
+export type UpdateEquipmentProfileMutationVariables = {
+  id: number;
+  data: BodyType<UpdateEquipmentProfileBody>;
+};
+
+/**
+ * @summary Update an equipment profile. Setting isDefault clears it on every other profile.
+ */
+export const useUpdateEquipmentProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEquipmentProfile>>,
+    TError,
+    UpdateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEquipmentProfile>>,
+  TError,
+  UpdateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateEquipmentProfileMutationOptions(options));
+};
+
+export const getDeleteEquipmentProfileUrl = (id: number) => {
+  return `/api/equipment-profiles/${id}`;
+};
+
+/**
+ * @summary Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over.
+ */
+export const deleteEquipmentProfile = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteEquipmentProfileUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteEquipmentProfileMutationKey = () =>
+  ["deleteEquipmentProfile"] as const;
+
+export const getDeleteEquipmentProfileMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+    TError,
+    DeleteEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+  TError,
+  DeleteEquipmentProfileMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteEquipmentProfileMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+    DeleteEquipmentProfileMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteEquipmentProfile(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteEquipmentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteEquipmentProfile>>
+>;
+
+export type DeleteEquipmentProfileMutationError = ErrorType<unknown>;
+export type DeleteEquipmentProfileMutationVariables = { id: number };
+
+/**
+ * @summary Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over.
+ */
+export const useDeleteEquipmentProfile = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+    TError,
+    DeleteEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+  TError,
+  DeleteEquipmentProfileMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteEquipmentProfileMutationOptions(options));
 };
 
 export const getListSensorDevicesUrl = () => {

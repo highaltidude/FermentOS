@@ -26,8 +26,13 @@ const SHORT_ION: Record<Ion, string> = {
 const BAND_TEXT = { malty: "malty", balanced: "balanced", hoppy: "hoppy" } as const;
 
 
-/** A recipe's water: what it aims for, the salts that get there, and editing it in the calculator. */
-export function RecipeWaterCard({ recipe }: { recipe: Recipe }) {
+/**
+ * A recipe's water: what it aims for, the salts that get there, and editing
+ * it in the calculator. preBoilGallons comes from the recipe's brewhouse
+ * profile and is the calculator's starting volume; without a profile, the
+ * batch size is.
+ */
+export function RecipeWaterCard({ recipe, preBoilGallons = null }: { recipe: Recipe; preBoilGallons?: number | null }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const unit = useWaterVolumeUnit();
@@ -132,14 +137,15 @@ export function RecipeWaterCard({ recipe }: { recipe: Recipe }) {
             <DialogTitle>{water ? "Edit water" : "Add water"}</DialogTitle>
             <DialogDescription>
               Pick the target, set the total water for a {recipe.batchSizeGallons} gal batch, and the salts to add.
-              Brews of a different size scale the salts to match.
+              {preBoilGallons != null && " The volume starts at the pre-boil volume from the recipe's brewhouse profile; add your grain absorption for all-grain."}
+              {" "}Brews of a different size scale the salts to match.
             </DialogDescription>
           </DialogHeader>
           {editing && (
             <WaterChemistryCalculator
               embedded
               initial={water}
-              defaultLitres={recipe.batchSizeGallons * LITRES_PER_GALLON}
+              defaultLitres={(preBoilGallons ?? recipe.batchSizeGallons) * LITRES_PER_GALLON}
               onChange={setDraft}
             />
           )}

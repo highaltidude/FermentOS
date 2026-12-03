@@ -67,6 +67,7 @@ install to a tracked first batch.
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
+- **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
 - **Auto-advance to Conditioning** — Move a sensor-monitored batch on once it has attenuated and its gravity has stopped moving. It is checked in the background every five minutes, whether or not anyone has the app open, can notify you when it happens, and can be set globally or per batch
 - **iSpindel integration** — Live gravity, temperature, battery, and tilt from iSpindel Wi-Fi hydrometers. Devices register themselves on their first reading and appear on the brew session page once assigned
 - **Shelly relays and The Pill** — Switch a heat wrap, fridge or pump with a Shelly relay over your local network (Shelly 1 SHSW-1, or any Gen2+ device: Plus, Pro, Gen3, Gen4), by hand or for a set number of minutes that the relay itself counts down. A DS18B20 temperature probe is read too, from a Shelly add-on or from **The Pill by Shelly** in OneWire mode, and can be logged to a brew like an iSpindel or drive a Brew Flow. With several probes on one device (say, wort and room), each is its own sensor with its own history and brew, and you choose which one controls. Put a second probe on a brew as a **reference** (an ice bath, the room) and it gets its own chart, kept out of the brew's fermentation data and alerts. A Pill in SSR mode works as a two-channel relay. Each brew shows how long its heating and cooling relays ran, by hour or by day. Each device shows its live state, temperature, signal and last-seen time. See [Connect a Shelly relay](#connect-a-shelly-relay)
@@ -186,6 +187,12 @@ are still entered in °F.
 **Recipes → New Recipe.** Give it a name, pick the style, and set your batch
 size. Add the grain bill, hops, and yeast, and optionally the mash and boil
 steps.
+
+If you have set up a **brewhouse profile** under **Equipment**, the default one
+is picked for you and fills in the batch size and efficiency. Not sure of your
+numbers? Start with 72% efficiency, about 1 gal (3–4 L) an hour of boil off and
+0.5 gal (1–2 L) left in the kettle, then adjust them after your first brew. The
+recipe page then shows how much wort to collect before the boil.
 
 Brewing a MoreBeer or Northern Brewer kit? **Recipes → Import** reads the kit's
 PDF instead: MoreBeer's recipe sheet, or Northern Brewer's kit instructions.
@@ -852,7 +859,7 @@ Day to day, that means:
 - **Brew Log** is the full history of every batch
 - **Recipes** carries the average score of every batch brewed from it, so your best recipes surface themselves over time
 - **Ingredients** tracks what you have and flags what is about to expire
-- **Equipment** is a register of your kit, searchable and filtered by category
+- **Equipment** holds your brewhouse profiles and a register of your kit, searchable and filtered by category
 - **Calculators** has ABV and attenuation, water chemistry, and carbonation (below)
 
 **Water chemistry.** Under **Calculators → Water Chemistry**, enter the six
@@ -1405,7 +1412,8 @@ response shape, is [`lib/api-spec/openapi.yaml`](lib/api-spec/openapi.yaml).
 }
 ```
 Only `name`, `style` and `batchSizeGallons` are required. The `days*` fields are
-the recipe's estimated time in each stage.
+the recipe's estimated time in each stage. `equipmentProfileId` (optional,
+nullable) links the brewhouse profile the recipe is built for.
 
 **POST /api/recipes/:id/ingredients** body:
 ```json
@@ -1756,6 +1764,33 @@ session as `dryHopAddedIds`.
 }
 ```
 `condition`: `new` | `good` | `fair` | `poor`
+
+### Equipment Profiles
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/equipment-profiles` | List brewhouse profiles, default first |
+| POST | `/api/equipment-profiles` | Add a profile (the first one becomes the default) |
+| PUT | `/api/equipment-profiles/:id` | Update a profile; `"isDefault": true` moves the default to it |
+| DELETE | `/api/equipment-profiles/:id` | Delete a profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over |
+
+**POST /api/equipment-profiles** body:
+```json
+{
+  "name": "Stovetop 5 gal",
+  "batchSizeGallons": 5.5,
+  "efficiencyPercent": 72,
+  "boilOffGallonsPerHour": 1,
+  "trubLossGallons": 0.5,
+  "boilTimeMinutes": 60,
+  "isDefault": true,
+  "notes": "Optional"
+}
+```
+Volumes are in gallons. `batchSizeGallons` is what goes into the fermenter;
+`trubLossGallons` is the wort left in the kettle and chiller. `boilTimeMinutes`
+(default 60), `isDefault` and `notes` are optional. Post-boil volume is the
+batch size plus trub loss; pre-boil adds the boil off over the boil time.
 
 ---
 

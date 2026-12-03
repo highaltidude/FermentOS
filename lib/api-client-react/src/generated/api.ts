@@ -35,6 +35,7 @@ import type {
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
+  CreateEquipmentProfileBody,
   CreateFermentationReadingBody,
   CreateFlowBody,
   CreateInventoryItemBody,
@@ -49,6 +50,7 @@ import type {
   DeleteOutputDeviceParams,
   DryHopScheduleItem,
   Equipment,
+  EquipmentProfile,
   ErrorResponse,
   FermentTempUnitBody,
   FermentTempUnitResponse,
@@ -114,6 +116,7 @@ import type {
   UpcomingBrew,
   UpdateBrewSessionBody,
   UpdateEquipmentBody,
+  UpdateEquipmentProfileBody,
   UpdateFlowBody,
   UpdateInventoryItemBody,
   UpdateOutputDeviceBody,
@@ -132,6 +135,44 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+const getHeaders = (
+  ...sources: (
+    | RequestInit["headers"]
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === "object" ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit["headers"],
+    Record<string, unknown>
+  >;
+};
 
 const withQueryKey = <T extends object, K>(
   query: T,
@@ -202,10 +243,7 @@ export type HealthCheckQueryResult = NonNullable<
 >;
 export type HealthCheckQueryError = ErrorType<unknown>;
 
-/**
- * @summary Health check
- */
-
+/** @summary Health check */
 export function useHealthCheck<
   TData = Awaited<ReturnType<typeof healthCheck>>,
   TError = ErrorType<unknown>,
@@ -277,10 +315,7 @@ export type GetDashboardSummaryQueryResult = NonNullable<
 >;
 export type GetDashboardSummaryQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get dashboard summary stats
- */
-
+/** @summary Get dashboard summary stats */
 export function useGetDashboardSummary<
   TData = Awaited<ReturnType<typeof getDashboardSummary>>,
   TError = ErrorType<unknown>,
@@ -352,10 +387,7 @@ export type GetActiveBrewsQueryResult = NonNullable<
 >;
 export type GetActiveBrewsQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get active brew sessions with latest fermentation data
- */
-
+/** @summary Get active brew sessions with latest fermentation data */
 export function useGetActiveBrews<
   TData = Awaited<ReturnType<typeof getActiveBrews>>,
   TError = ErrorType<unknown>,
@@ -449,10 +481,7 @@ export type GetUpcomingBrewsQueryResult = NonNullable<
 >;
 export type GetUpcomingBrewsQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get scheduled brew sessions sorted by brew date ascending
- */
-
+/** @summary Get scheduled brew sessions sorted by brew date ascending */
 export function useGetUpcomingBrews<
   TData = Awaited<ReturnType<typeof getUpcomingBrews>>,
   TError = ErrorType<unknown>,
@@ -543,10 +572,7 @@ export type ListRecipesQueryResult = NonNullable<
 >;
 export type ListRecipesQueryError = ErrorType<unknown>;
 
-/**
- * @summary List all recipes
- */
-
+/** @summary List all recipes */
 export function useListRecipes<
   TData = Awaited<ReturnType<typeof listRecipes>>,
   TError = ErrorType<unknown>,
@@ -581,34 +607,13 @@ export const createRecipe = async (
   createRecipeBody: CreateRecipeBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Recipe> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Recipe>(getCreateRecipeUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createRecipeBody),
   });
 };
@@ -662,9 +667,7 @@ export type CreateRecipeMutationVariables = {
   data: BodyType<CreateRecipeBody>;
 };
 
-/**
- * @summary Create a new recipe
- */
+/** @summary Create a new recipe */
 export const useCreateRecipe = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -736,10 +739,7 @@ export type GetRecipeStylesQueryResult = NonNullable<
 >;
 export type GetRecipeStylesQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get recipe counts grouped by beer style
- */
-
+/** @summary Get recipe counts grouped by beer style */
 export function useGetRecipeStyles<
   TData = Awaited<ReturnType<typeof getRecipeStyles>>,
   TError = ErrorType<unknown>,
@@ -772,34 +772,13 @@ export const importRecipe = async (
   importRecipeBody: ImportRecipeBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Recipe> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Recipe>(getImportRecipeUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(importRecipeBody),
   });
 };
@@ -854,6 +833,7 @@ export type ImportRecipeMutationVariables = {
 };
 
 /**
+ * Everything is inserted in one transaction, so a rejected ingredient leaves no half-built recipe behind. This is also the only way to create a recipe with several versions (LME / DME / all-grain).
  * @summary Create a recipe together with its ingredients and steps
  */
 export const useImportRecipe = <
@@ -888,34 +868,13 @@ export const parseKitSheet = async (
   parseKitSheetBody: Blob,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<KitSheetDraft> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<KitSheetDraft>(getParseKitSheetUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/pdf",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/pdf" },
+      options?.headers,
+    ),
     body: parseKitSheetBody,
   });
 };
@@ -970,6 +929,7 @@ export type ParseKitSheetMutationError = ErrorType<
 export type ParseKitSheetMutationVariables = { data: BodyType<Blob> };
 
 /**
+ * Send the PDF as the raw request body. The supplier is worked out from the sheet. Nothing is saved: the draft is returned for review and then posted to /recipes/import.
  * @summary Read a MoreBeer or Northern Brewer kit-sheet PDF into a recipe draft
  */
 export const useParseKitSheet = <
@@ -1004,34 +964,13 @@ export const parseMorebeerKitSheet = async (
   parseMorebeerKitSheetBody: Blob,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<KitSheetDraft> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<KitSheetDraft>(getParseMorebeerKitSheetUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/pdf",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/pdf" },
+      options?.headers,
+    ),
     body: parseMorebeerKitSheetBody,
   });
 };
@@ -1087,6 +1026,7 @@ export type ParseMorebeerKitSheetMutationError = ErrorType<
 export type ParseMorebeerKitSheetMutationVariables = { data: BodyType<Blob> };
 
 /**
+ * Send the PDF as the raw request body. Nothing is saved: the draft is returned for review and then posted to /recipes/import.
  * @summary Read a MoreBeer kit-sheet PDF into a recipe draft
  */
 export const useParseMorebeerKitSheet = <
@@ -1121,34 +1061,13 @@ export const parseBeerXml = async (
   parseBeerXmlBody: Blob,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BeerXmlParseResult> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BeerXmlParseResult>(getParseBeerXmlUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/xml",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/xml" },
+      options?.headers,
+    ),
     body: parseBeerXmlBody,
   });
 };
@@ -1203,6 +1122,7 @@ export type ParseBeerXmlMutationError = ErrorType<
 export type ParseBeerXmlMutationVariables = { data: BodyType<Blob> };
 
 /**
+ * Send the BeerXML 1.0 file as the raw request body. A file can hold several recipes; each comes back as its own draft, in the order the file lists them. Amounts are converted to the configured unit system. Nothing is saved: the chosen draft is reviewed and then posted to /recipes/import.
  * @summary Read a BeerXML file into recipe drafts
  */
 export const useParseBeerXml = <
@@ -1283,10 +1203,7 @@ export type GetRecipeQueryResult = NonNullable<
 >;
 export type GetRecipeQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary Get a recipe by ID
- */
-
+/** @summary Get a recipe by ID */
 export function useGetRecipe<
   TData = Awaited<ReturnType<typeof getRecipe>>,
   TError = ErrorType<ErrorResponse>,
@@ -1322,34 +1239,13 @@ export const updateRecipe = async (
   updateRecipeBody: UpdateRecipeBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Recipe> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Recipe>(getUpdateRecipeUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateRecipeBody),
   });
 };
@@ -1404,9 +1300,7 @@ export type UpdateRecipeMutationVariables = {
   data: BodyType<UpdateRecipeBody>;
 };
 
-/**
- * @summary Update a recipe
- */
+/** @summary Update a recipe */
 export const useUpdateRecipe = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -1493,6 +1387,7 @@ export type DeleteRecipeMutationError = ErrorType<unknown>;
 export type DeleteRecipeMutationVariables = { id: number };
 
 /**
+ * Its forks are re-pointed at its own parent. Its brew sessions keep their recipe snapshots.
  * @summary Delete a recipe
  */
 export const useDeleteRecipe = <
@@ -1528,34 +1423,13 @@ export const forkRecipe = async (
   forkRecipeBody?: ForkRecipeBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Recipe> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Recipe>(getForkRecipeUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(forkRecipeBody),
   });
 };
@@ -1611,6 +1485,7 @@ export type ForkRecipeMutationVariables = {
 };
 
 /**
+ * Copies the recipe, its ingredients, its steps and its Brew Flow links into a new recipe whose parent is this one.
  * @summary Fork a recipe
  */
 export const useForkRecipe = <
@@ -1693,10 +1568,7 @@ export type GetRecipeHistoryQueryResult = NonNullable<
 >;
 export type GetRecipeHistoryQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary What changed in a recipe brew-to-brew
- */
-
+/** @summary What changed in a recipe brew-to-brew */
 export function useGetRecipeHistory<
   TData = Awaited<ReturnType<typeof getRecipeHistory>>,
   TError = ErrorType<ErrorResponse>,
@@ -1781,10 +1653,7 @@ export type ListRecipeIngredientsQueryResult = NonNullable<
 >;
 export type ListRecipeIngredientsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List ingredients for a recipe
- */
-
+/** @summary List ingredients for a recipe */
 export function useListRecipeIngredients<
   TData = Awaited<ReturnType<typeof listRecipeIngredients>>,
   TError = ErrorType<unknown>,
@@ -1820,34 +1689,13 @@ export const addRecipeIngredient = async (
   createRecipeIngredientBody: CreateRecipeIngredientBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<RecipeIngredient> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<RecipeIngredient>(getAddRecipeIngredientUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createRecipeIngredientBody),
   });
 };
@@ -1904,9 +1752,7 @@ export type AddRecipeIngredientMutationVariables = {
   data: BodyType<CreateRecipeIngredientBody>;
 };
 
-/**
- * @summary Add an ingredient to a recipe
- */
+/** @summary Add an ingredient to a recipe */
 export const useAddRecipeIngredient = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -1939,34 +1785,13 @@ export const updateRecipeIngredient = async (
   updateRecipeIngredientBody: UpdateRecipeIngredientBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<RecipeIngredient> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<RecipeIngredient>(getUpdateRecipeIngredientUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateRecipeIngredientBody),
   });
 };
@@ -2023,9 +1848,7 @@ export type UpdateRecipeIngredientMutationVariables = {
   data: BodyType<UpdateRecipeIngredientBody>;
 };
 
-/**
- * @summary Update a recipe ingredient
- */
+/** @summary Update a recipe ingredient */
 export const useUpdateRecipeIngredient = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2111,9 +1934,7 @@ export type DeleteRecipeIngredientMutationResult = NonNullable<
 export type DeleteRecipeIngredientMutationError = ErrorType<unknown>;
 export type DeleteRecipeIngredientMutationVariables = { id: number };
 
-/**
- * @summary Delete a recipe ingredient
- */
+/** @summary Delete a recipe ingredient */
 export const useDeleteRecipeIngredient = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2194,10 +2015,7 @@ export type ListRecipeStepsQueryResult = NonNullable<
 >;
 export type ListRecipeStepsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List ordered brewing steps for a recipe
- */
-
+/** @summary List ordered brewing steps for a recipe */
 export function useListRecipeSteps<
   TData = Awaited<ReturnType<typeof listRecipeSteps>>,
   TError = ErrorType<unknown>,
@@ -2233,34 +2051,13 @@ export const addRecipeStep = async (
   createRecipeStepBody: CreateRecipeStepBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<RecipeStep> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<RecipeStep>(getAddRecipeStepUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createRecipeStepBody),
   });
 };
@@ -2315,9 +2112,7 @@ export type AddRecipeStepMutationVariables = {
   data: BodyType<CreateRecipeStepBody>;
 };
 
-/**
- * @summary Append a brewing step to a recipe
- */
+/** @summary Append a brewing step to a recipe */
 export const useAddRecipeStep = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2350,34 +2145,13 @@ export const updateRecipeStep = async (
   updateRecipeStepBody: UpdateRecipeStepBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<RecipeStep> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<RecipeStep>(getUpdateRecipeStepUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateRecipeStepBody),
   });
 };
@@ -2433,9 +2207,7 @@ export type UpdateRecipeStepMutationVariables = {
   data: BodyType<UpdateRecipeStepBody>;
 };
 
-/**
- * @summary Update a brewing step
- */
+/** @summary Update a brewing step */
 export const useUpdateRecipeStep = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2521,9 +2293,7 @@ export type DeleteRecipeStepMutationResult = NonNullable<
 export type DeleteRecipeStepMutationError = ErrorType<unknown>;
 export type DeleteRecipeStepMutationVariables = { id: number };
 
-/**
- * @summary Delete a brewing step
- */
+/** @summary Delete a brewing step */
 export const useDeleteRecipeStep = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2556,34 +2326,13 @@ export const reorderRecipeSteps = async (
   reorderRecipeStepsBody: ReorderRecipeStepsBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<RecipeStep[]> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<RecipeStep[]>(getReorderRecipeStepsUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(reorderRecipeStepsBody),
   });
 };
@@ -2639,9 +2388,7 @@ export type ReorderRecipeStepsMutationVariables = {
   data: BodyType<ReorderRecipeStepsBody>;
 };
 
-/**
- * @summary Replace the ordering of a recipe's steps
- */
+/** @summary Replace the ordering of a recipe's steps */
 export const useReorderRecipeSteps = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2732,10 +2479,7 @@ export type ListBrewSessionsQueryResult = NonNullable<
 >;
 export type ListBrewSessionsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List all brew sessions
- */
-
+/** @summary List all brew sessions */
 export function useListBrewSessions<
   TData = Awaited<ReturnType<typeof listBrewSessions>>,
   TError = ErrorType<unknown>,
@@ -2770,34 +2514,13 @@ export const createBrewSession = async (
   createBrewSessionBody: CreateBrewSessionBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BrewSession> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BrewSession>(getCreateBrewSessionUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createBrewSessionBody),
   });
 };
@@ -2852,9 +2575,7 @@ export type CreateBrewSessionMutationVariables = {
   data: BodyType<CreateBrewSessionBody>;
 };
 
-/**
- * @summary Create a new brew session
- */
+/** @summary Create a new brew session */
 export const useCreateBrewSession = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -2935,10 +2656,7 @@ export type GetBrewSessionQueryResult = NonNullable<
 >;
 export type GetBrewSessionQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary Get a brew session by ID
- */
-
+/** @summary Get a brew session by ID */
 export function useGetBrewSession<
   TData = Awaited<ReturnType<typeof getBrewSession>>,
   TError = ErrorType<ErrorResponse>,
@@ -2974,34 +2692,13 @@ export const updateBrewSession = async (
   updateBrewSessionBody: UpdateBrewSessionBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BrewSession> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BrewSession>(getUpdateBrewSessionUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateBrewSessionBody),
   });
 };
@@ -3057,9 +2754,7 @@ export type UpdateBrewSessionMutationVariables = {
   data: BodyType<UpdateBrewSessionBody>;
 };
 
-/**
- * @summary Update a brew session
- */
+/** @summary Update a brew session */
 export const useUpdateBrewSession = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -3145,9 +2840,7 @@ export type DeleteBrewSessionMutationResult = NonNullable<
 export type DeleteBrewSessionMutationError = ErrorType<unknown>;
 export type DeleteBrewSessionMutationVariables = { id: number };
 
-/**
- * @summary Delete a brew session
- */
+/** @summary Delete a brew session */
 export const useDeleteBrewSession = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -3233,10 +2926,7 @@ export type GetBrewSessionRecipeSnapshotQueryResult = NonNullable<
 >;
 export type GetBrewSessionRecipeSnapshotQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary The recipe as this batch was brewed
- */
-
+/** @summary The recipe as this batch was brewed */
 export function useGetBrewSessionRecipeSnapshot<
   TData = Awaited<ReturnType<typeof getBrewSessionRecipeSnapshot>>,
   TError = ErrorType<ErrorResponse>,
@@ -3272,34 +2962,13 @@ export const upsertBrewRating = async (
   upsertBrewRatingBody: UpsertBrewRatingBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BrewSession> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BrewSession>(getUpsertBrewRatingUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(upsertBrewRatingBody),
   });
 };
@@ -3355,9 +3024,7 @@ export type UpsertBrewRatingMutationVariables = {
   data: BodyType<UpsertBrewRatingBody>;
 };
 
-/**
- * @summary Save the tasting scorecard for a brew session
- */
+/** @summary Save the tasting scorecard for a brew session */
 export const useUpsertBrewRating = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -3443,9 +3110,7 @@ export type DeleteBrewRatingMutationResult = NonNullable<
 export type DeleteBrewRatingMutationError = ErrorType<unknown>;
 export type DeleteBrewRatingMutationVariables = { id: number };
 
-/**
- * @summary Clear the tasting scorecard for a brew session
- */
+/** @summary Clear the tasting scorecard for a brew session */
 export const useDeleteBrewRating = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -3479,34 +3144,13 @@ export const controlBoil = async (
   boilControlBody: BoilControlBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BrewSession> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BrewSession>(getControlBoilUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(boilControlBody),
   });
 };
@@ -3562,6 +3206,7 @@ export type ControlBoilMutationVariables = {
 };
 
 /**
+ * The timer lives on the server so every device shows the same countdown and hop-addition notifications fire even when no page is open.
  * @summary Start, pause, resume, finish or reset the boil timer, or save its checklist
  */
 export const useControlBoil = <
@@ -3647,9 +3292,9 @@ export type GetBrewSessionDryHopsQueryResult = NonNullable<
 export type GetBrewSessionDryHopsQueryError = ErrorType<ErrorResponse>;
 
 /**
+ * Days are counted from when the batch last entered conditioning. Only dry hops with a day set are listed.
  * @summary The recipe's dry hop schedule for this brew, with due dates and status
  */
-
 export function useGetBrewSessionDryHops<
   TData = Awaited<ReturnType<typeof getBrewSessionDryHops>>,
   TError = ErrorType<ErrorResponse>,
@@ -3744,9 +3389,7 @@ export type MarkDryHopAddedMutationVariables = {
   ingredientId: number;
 };
 
-/**
- * @summary Mark a dry hop as added, which clears its reminder
- */
+/** @summary Mark a dry hop as added, which clears its reminder */
 export const useMarkDryHopAdded = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -3839,9 +3482,7 @@ export type UnmarkDryHopAddedMutationVariables = {
   ingredientId: number;
 };
 
-/**
- * @summary Undo marking a dry hop as added
- */
+/** @summary Undo marking a dry hop as added */
 export const useUnmarkDryHopAdded = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -3927,10 +3568,7 @@ export type ListFermentationReadingsQueryResult = NonNullable<
 >;
 export type ListFermentationReadingsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List fermentation readings for a brew session
- */
-
+/** @summary List fermentation readings for a brew session */
 export function useListFermentationReadings<
   TData = Awaited<ReturnType<typeof listFermentationReadings>>,
   TError = ErrorType<unknown>,
@@ -3966,34 +3604,13 @@ export const addFermentationReading = async (
   createFermentationReadingBody: CreateFermentationReadingBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<FermentationReading> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<FermentationReading>(getAddFermentationReadingUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createFermentationReadingBody),
   });
 };
@@ -4050,9 +3667,7 @@ export type AddFermentationReadingMutationVariables = {
   data: BodyType<CreateFermentationReadingBody>;
 };
 
-/**
- * @summary Add a fermentation reading
- */
+/** @summary Add a fermentation reading */
 export const useAddFermentationReading = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4138,9 +3753,7 @@ export type DeleteFermentationReadingMutationResult = NonNullable<
 export type DeleteFermentationReadingMutationError = ErrorType<unknown>;
 export type DeleteFermentationReadingMutationVariables = { id: number };
 
-/**
- * @summary Delete a fermentation reading
- */
+/** @summary Delete a fermentation reading */
 export const useDeleteFermentationReading = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4226,9 +3839,7 @@ export type DeleteStatusLogEntryMutationResult = NonNullable<
 export type DeleteStatusLogEntryMutationError = ErrorType<unknown>;
 export type DeleteStatusLogEntryMutationVariables = { id: number };
 
-/**
- * @summary Delete a status log entry
- */
+/** @summary Delete a status log entry */
 export const useDeleteStatusLogEntry = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4300,10 +3911,7 @@ export type ListBeerStylesQueryResult = NonNullable<
 >;
 export type ListBeerStylesQueryError = ErrorType<unknown>;
 
-/**
- * @summary List all beer styles
- */
-
+/** @summary List all beer styles */
 export function useListBeerStyles<
   TData = Awaited<ReturnType<typeof listBeerStyles>>,
   TError = ErrorType<unknown>,
@@ -4335,34 +3943,13 @@ export const createBeerStyle = async (
   createBeerStyleBody: CreateBeerStyleBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BeerStyle> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BeerStyle>(getCreateBeerStyleUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createBeerStyleBody),
   });
 };
@@ -4416,9 +4003,7 @@ export type CreateBeerStyleMutationVariables = {
   data: BodyType<CreateBeerStyleBody>;
 };
 
-/**
- * @summary Create a beer style
- */
+/** @summary Create a beer style */
 export const useCreateBeerStyle = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4503,9 +4088,7 @@ export type DeleteBeerStyleMutationResult = NonNullable<
 export type DeleteBeerStyleMutationError = ErrorType<unknown>;
 export type DeleteBeerStyleMutationVariables = { id: number };
 
-/**
- * @summary Delete a beer style
- */
+/** @summary Delete a beer style */
 export const useDeleteBeerStyle = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4577,10 +4160,7 @@ export type GetUnitSystemQueryResult = NonNullable<
 >;
 export type GetUnitSystemQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the unit system preference
- */
-
+/** @summary Get the unit system preference */
 export function useGetUnitSystem<
   TData = Awaited<ReturnType<typeof getUnitSystem>>,
   TError = ErrorType<unknown>,
@@ -4612,34 +4192,13 @@ export const setUnitSystem = async (
   unitSystemBody: UnitSystemBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<UnitSystemResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<UnitSystemResponse>(getSetUnitSystemUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(unitSystemBody),
   });
 };
@@ -4691,9 +4250,7 @@ export type SetUnitSystemMutationBody = BodyType<UnitSystemBody>;
 export type SetUnitSystemMutationError = ErrorType<unknown>;
 export type SetUnitSystemMutationVariables = { data: BodyType<UnitSystemBody> };
 
-/**
- * @summary Set the unit system preference
- */
+/** @summary Set the unit system preference */
 export const useSetUnitSystem = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4765,10 +4322,7 @@ export type GetSourceWaterQueryResult = NonNullable<
 >;
 export type GetSourceWaterQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the saved source (tap) water profile
- */
-
+/** @summary Get the saved source (tap) water profile */
 export function useGetSourceWater<
   TData = Awaited<ReturnType<typeof getSourceWater>>,
   TError = ErrorType<unknown>,
@@ -4800,34 +4354,13 @@ export const setSourceWater = async (
   sourceWater: SourceWater,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<SourceWater> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<SourceWater>(getSetSourceWaterUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(sourceWater),
   });
 };
@@ -4879,9 +4412,7 @@ export type SetSourceWaterMutationBody = BodyType<SourceWater>;
 export type SetSourceWaterMutationError = ErrorType<unknown>;
 export type SetSourceWaterMutationVariables = { data: BodyType<SourceWater> };
 
-/**
- * @summary Save or clear the source (tap) water profile
- */
+/** @summary Save or clear the source (tap) water profile */
 export const useSetSourceWater = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -4953,10 +4484,7 @@ export type GetReadingRetentionQueryResult = NonNullable<
 >;
 export type GetReadingRetentionQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the reading retention window
- */
-
+/** @summary Get the reading retention window */
 export function useGetReadingRetention<
   TData = Awaited<ReturnType<typeof getReadingRetention>>,
   TError = ErrorType<unknown>,
@@ -4988,34 +4516,13 @@ export const setReadingRetention = async (
   readingRetentionBody: ReadingRetentionBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<ReadingRetentionResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<ReadingRetentionResponse>(getSetReadingRetentionUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(readingRetentionBody),
   });
 };
@@ -5070,9 +4577,7 @@ export type SetReadingRetentionMutationVariables = {
   data: BodyType<ReadingRetentionBody>;
 };
 
-/**
- * @summary Set the reading retention window
- */
+/** @summary Set the reading retention window */
 export const useSetReadingRetention = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -5144,10 +4649,7 @@ export type GetBreweryNameQueryResult = NonNullable<
 >;
 export type GetBreweryNameQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the brewery name
- */
-
+/** @summary Get the brewery name */
 export function useGetBreweryName<
   TData = Awaited<ReturnType<typeof getBreweryName>>,
   TError = ErrorType<unknown>,
@@ -5179,34 +4681,13 @@ export const setBreweryName = async (
   breweryNameBody: BreweryNameBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BreweryNameResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BreweryNameResponse>(getSetBreweryNameUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(breweryNameBody),
   });
 };
@@ -5260,9 +4741,7 @@ export type SetBreweryNameMutationVariables = {
   data: BodyType<BreweryNameBody>;
 };
 
-/**
- * @summary Set the brewery name
- */
+/** @summary Set the brewery name */
 export const useSetBreweryName = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -5338,10 +4817,7 @@ export type GetDefaultReadingsShownQueryResult = NonNullable<
 >;
 export type GetDefaultReadingsShownQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the default fermentation readings shown count
- */
-
+/** @summary Get the default fermentation readings shown count */
 export function useGetDefaultReadingsShown<
   TData = Awaited<ReturnType<typeof getDefaultReadingsShown>>,
   TError = ErrorType<unknown>,
@@ -5373,36 +4849,15 @@ export const setDefaultReadingsShown = async (
   defaultReadingsShownBody: DefaultReadingsShownBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<DefaultReadingsShownResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<DefaultReadingsShownResponse>(
     getSetDefaultReadingsShownUrl(),
     {
       ...options,
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...getHeaders(options?.headers),
-      },
+      headers: getHeaders(
+        { "Content-Type": "application/json" },
+        options?.headers,
+      ),
       body: JSON.stringify(defaultReadingsShownBody),
     },
   );
@@ -5459,9 +4914,7 @@ export type SetDefaultReadingsShownMutationVariables = {
   data: BodyType<DefaultReadingsShownBody>;
 };
 
-/**
- * @summary Set the default fermentation readings shown count
- */
+/** @summary Set the default fermentation readings shown count */
 export const useSetDefaultReadingsShown = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -5535,9 +4988,9 @@ export type GetBrewLayoutQueryResult = NonNullable<
 export type GetBrewLayoutQueryError = ErrorType<unknown>;
 
 /**
+ * Always lists every section. A section missing from the saved layout, such as one added in a later release, appears in its default place.
  * @summary Get the order of the brew session page's cards and which are hidden
  */
-
 export function useGetBrewLayout<
   TData = Awaited<ReturnType<typeof getBrewLayout>>,
   TError = ErrorType<unknown>,
@@ -5570,34 +5023,13 @@ export const setBrewLayout = async (
   brewLayout: BrewLayout,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BrewLayout> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BrewLayout>(getSetBrewLayoutUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(brewLayout),
   });
 };
@@ -5650,6 +5082,7 @@ export type SetBrewLayoutMutationError = ErrorType<ErrorResponse>;
 export type SetBrewLayoutMutationVariables = { data: BodyType<BrewLayout> };
 
 /**
+ * Sections left out of `order` keep their default place; duplicates are ignored. Returns the layout as saved.
  * @summary Set the order of the brew session page's cards and which are hidden
  */
 export const useSetBrewLayout = <
@@ -5723,10 +5156,7 @@ export type GetFermentTempUnitQueryResult = NonNullable<
 >;
 export type GetFermentTempUnitQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the fermentation temperature unit preference
- */
-
+/** @summary Get the fermentation temperature unit preference */
 export function useGetFermentTempUnit<
   TData = Awaited<ReturnType<typeof getFermentTempUnit>>,
   TError = ErrorType<unknown>,
@@ -5758,34 +5188,13 @@ export const setFermentTempUnit = async (
   fermentTempUnitBody: FermentTempUnitBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<FermentTempUnitResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<FermentTempUnitResponse>(getSetFermentTempUnitUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(fermentTempUnitBody),
   });
 };
@@ -5840,9 +5249,7 @@ export type SetFermentTempUnitMutationVariables = {
   data: BodyType<FermentTempUnitBody>;
 };
 
-/**
- * @summary Set the fermentation temperature unit preference
- */
+/** @summary Set the fermentation temperature unit preference */
 export const useSetFermentTempUnit = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -5914,10 +5321,7 @@ export type GetTempAlertReadingsQueryResult = NonNullable<
 >;
 export type GetTempAlertReadingsQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get the consecutive out-of-range readings before alerting
- */
-
+/** @summary Get the consecutive out-of-range readings before alerting */
 export function useGetTempAlertReadings<
   TData = Awaited<ReturnType<typeof getTempAlertReadings>>,
   TError = ErrorType<unknown>,
@@ -5949,34 +5353,13 @@ export const setTempAlertReadings = async (
   tempAlertReadingsBody: TempAlertReadingsBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<TempAlertReadingsResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<TempAlertReadingsResponse>(getSetTempAlertReadingsUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(tempAlertReadingsBody),
   });
 };
@@ -6031,9 +5414,7 @@ export type SetTempAlertReadingsMutationVariables = {
   data: BodyType<TempAlertReadingsBody>;
 };
 
-/**
- * @summary Set the consecutive out-of-range readings before alerting
- */
+/** @summary Set the consecutive out-of-range readings before alerting */
 export const useSetTempAlertReadings = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -6106,10 +5487,7 @@ export type GetNotificationSettingsQueryResult = NonNullable<
 >;
 export type GetNotificationSettingsQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get outbound notification settings
- */
-
+/** @summary Get outbound notification settings */
 export function useGetNotificationSettings<
   TData = Awaited<ReturnType<typeof getNotificationSettings>>,
   TError = ErrorType<unknown>,
@@ -6141,34 +5519,13 @@ export const setNotificationSettings = async (
   notificationSettings: NotificationSettings,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<NotificationSettings> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<NotificationSettings>(getSetNotificationSettingsUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(notificationSettings),
   });
 };
@@ -6224,9 +5581,7 @@ export type SetNotificationSettingsMutationVariables = {
   data: BodyType<NotificationSettings>;
 };
 
-/**
- * @summary Update outbound notification settings
- */
+/** @summary Update outbound notification settings */
 export const useSetNotificationSettings = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -6308,9 +5663,7 @@ export type SendTestNotificationMutationResult = NonNullable<
 
 export type SendTestNotificationMutationError = ErrorType<unknown>;
 
-/**
- * @summary Send a test notification on the configured channel
- */
+/** @summary Send a test notification on the configured channel */
 export const useSendTestNotification = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -6384,9 +5737,9 @@ export type GetBackupAuditQueryResult = NonNullable<
 export type GetBackupAuditQueryError = ErrorType<unknown>;
 
 /**
+ * Reports whether every table in the database is classified in backup-registry.ts. Coverage below 100% means a table is unaccounted for, and POST /admin/update refuses to run in that state. Note that excluded tables are still present in the dump file - excluded means "not required to be registered", not "kept out of backups".
  * @summary Backup coverage audit
  */
-
 export function useGetBackupAudit<
   TData = Awaited<ReturnType<typeof getBackupAudit>>,
   TError = ErrorType<unknown>,
@@ -6474,10 +5827,7 @@ export type ListInventoryQueryResult = NonNullable<
 >;
 export type ListInventoryQueryError = ErrorType<unknown>;
 
-/**
- * @summary List all inventory items
- */
-
+/** @summary List all inventory items */
 export function useListInventory<
   TData = Awaited<ReturnType<typeof listInventory>>,
   TError = ErrorType<unknown>,
@@ -6512,34 +5862,13 @@ export const createInventoryItem = async (
   createInventoryItemBody: CreateInventoryItemBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<InventoryItem> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<InventoryItem>(getCreateInventoryItemUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createInventoryItemBody),
   });
 };
@@ -6594,9 +5923,7 @@ export type CreateInventoryItemMutationVariables = {
   data: BodyType<CreateInventoryItemBody>;
 };
 
-/**
- * @summary Add an inventory item
- */
+/** @summary Add an inventory item */
 export const useCreateInventoryItem = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -6629,34 +5956,13 @@ export const updateInventoryItem = async (
   updateInventoryItemBody: UpdateInventoryItemBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<InventoryItem> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<InventoryItem>(getUpdateInventoryItemUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateInventoryItemBody),
   });
 };
@@ -6712,9 +6018,7 @@ export type UpdateInventoryItemMutationVariables = {
   data: BodyType<UpdateInventoryItemBody>;
 };
 
-/**
- * @summary Update an inventory item
- */
+/** @summary Update an inventory item */
 export const useUpdateInventoryItem = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -6800,9 +6104,7 @@ export type DeleteInventoryItemMutationResult = NonNullable<
 export type DeleteInventoryItemMutationError = ErrorType<unknown>;
 export type DeleteInventoryItemMutationVariables = { id: number };
 
-/**
- * @summary Delete an inventory item
- */
+/** @summary Delete an inventory item */
 export const useDeleteInventoryItem = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -6890,10 +6192,7 @@ export type ListEquipmentQueryResult = NonNullable<
 >;
 export type ListEquipmentQueryError = ErrorType<unknown>;
 
-/**
- * @summary List all equipment
- */
-
+/** @summary List all equipment */
 export function useListEquipment<
   TData = Awaited<ReturnType<typeof listEquipment>>,
   TError = ErrorType<unknown>,
@@ -6928,34 +6227,13 @@ export const createEquipment = async (
   createEquipmentBody: CreateEquipmentBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Equipment> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Equipment>(getCreateEquipmentUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createEquipmentBody),
   });
 };
@@ -7009,9 +6287,7 @@ export type CreateEquipmentMutationVariables = {
   data: BodyType<CreateEquipmentBody>;
 };
 
-/**
- * @summary Add a piece of equipment
- */
+/** @summary Add a piece of equipment */
 export const useCreateEquipment = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -7044,34 +6320,13 @@ export const updateEquipment = async (
   updateEquipmentBody: UpdateEquipmentBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Equipment> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Equipment>(getUpdateEquipmentUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateEquipmentBody),
   });
 };
@@ -7126,9 +6381,7 @@ export type UpdateEquipmentMutationVariables = {
   data: BodyType<UpdateEquipmentBody>;
 };
 
-/**
- * @summary Update a piece of equipment
- */
+/** @summary Update a piece of equipment */
 export const useUpdateEquipment = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -7213,9 +6466,7 @@ export type DeleteEquipmentMutationResult = NonNullable<
 export type DeleteEquipmentMutationError = ErrorType<unknown>;
 export type DeleteEquipmentMutationVariables = { id: number };
 
-/**
- * @summary Delete a piece of equipment
- */
+/** @summary Delete a piece of equipment */
 export const useDeleteEquipment = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -7234,6 +6485,354 @@ export const useDeleteEquipment = <
   TContext
 > => {
   return useMutation(getDeleteEquipmentMutationOptions(options));
+};
+
+export const getListEquipmentProfilesUrl = () => {
+  return `/api/equipment-profiles`;
+};
+
+/**
+ * @summary List brewhouse equipment profiles, default first
+ */
+export const listEquipmentProfiles = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EquipmentProfile[]> => {
+  return customFetch<EquipmentProfile[]>(getListEquipmentProfilesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListEquipmentProfilesQueryKey = () => {
+  return [`/api/equipment-profiles`] as const;
+};
+
+export const getListEquipmentProfilesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEquipmentProfiles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListEquipmentProfilesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>
+  > = ({ signal }) => listEquipmentProfiles({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListEquipmentProfilesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEquipmentProfiles>>
+>;
+export type ListEquipmentProfilesQueryError = ErrorType<unknown>;
+
+/** @summary List brewhouse equipment profiles, default first */
+export function useListEquipmentProfiles<
+  TData = Awaited<ReturnType<typeof listEquipmentProfiles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEquipmentProfiles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListEquipmentProfilesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateEquipmentProfileUrl = () => {
+  return `/api/equipment-profiles`;
+};
+
+/**
+ * @summary Add an equipment profile. The first one becomes the default.
+ */
+export const createEquipmentProfile = async (
+  createEquipmentProfileBody: CreateEquipmentProfileBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EquipmentProfile> => {
+  return customFetch<EquipmentProfile>(getCreateEquipmentProfileUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(createEquipmentProfileBody),
+  });
+};
+
+export const getCreateEquipmentProfileMutationKey = () =>
+  ["createEquipmentProfile"] as const;
+
+export const getCreateEquipmentProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEquipmentProfile>>,
+    TError,
+    CreateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createEquipmentProfile>>,
+  TError,
+  CreateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateEquipmentProfileMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createEquipmentProfile>>,
+    CreateEquipmentProfileMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createEquipmentProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateEquipmentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createEquipmentProfile>>
+>;
+export type CreateEquipmentProfileMutationBody =
+  BodyType<CreateEquipmentProfileBody>;
+export type CreateEquipmentProfileMutationError = ErrorType<void>;
+export type CreateEquipmentProfileMutationVariables = {
+  data: BodyType<CreateEquipmentProfileBody>;
+};
+
+/** @summary Add an equipment profile. The first one becomes the default. */
+export const useCreateEquipmentProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEquipmentProfile>>,
+    TError,
+    CreateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createEquipmentProfile>>,
+  TError,
+  CreateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateEquipmentProfileMutationOptions(options));
+};
+
+export const getUpdateEquipmentProfileUrl = (id: number) => {
+  return `/api/equipment-profiles/${id}`;
+};
+
+/**
+ * @summary Update an equipment profile. Setting isDefault clears it on every other profile.
+ */
+export const updateEquipmentProfile = async (
+  id: number,
+  updateEquipmentProfileBody: UpdateEquipmentProfileBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EquipmentProfile> => {
+  return customFetch<EquipmentProfile>(getUpdateEquipmentProfileUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateEquipmentProfileBody),
+  });
+};
+
+export const getUpdateEquipmentProfileMutationKey = () =>
+  ["updateEquipmentProfile"] as const;
+
+export const getUpdateEquipmentProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEquipmentProfile>>,
+    TError,
+    UpdateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEquipmentProfile>>,
+  TError,
+  UpdateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateEquipmentProfileMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEquipmentProfile>>,
+    UpdateEquipmentProfileMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateEquipmentProfile(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEquipmentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEquipmentProfile>>
+>;
+export type UpdateEquipmentProfileMutationBody =
+  BodyType<UpdateEquipmentProfileBody>;
+export type UpdateEquipmentProfileMutationError = ErrorType<void>;
+export type UpdateEquipmentProfileMutationVariables = {
+  id: number;
+  data: BodyType<UpdateEquipmentProfileBody>;
+};
+
+/** @summary Update an equipment profile. Setting isDefault clears it on every other profile. */
+export const useUpdateEquipmentProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEquipmentProfile>>,
+    TError,
+    UpdateEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEquipmentProfile>>,
+  TError,
+  UpdateEquipmentProfileMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateEquipmentProfileMutationOptions(options));
+};
+
+export const getDeleteEquipmentProfileUrl = (id: number) => {
+  return `/api/equipment-profiles/${id}`;
+};
+
+/**
+ * @summary Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over.
+ */
+export const deleteEquipmentProfile = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteEquipmentProfileUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteEquipmentProfileMutationKey = () =>
+  ["deleteEquipmentProfile"] as const;
+
+export const getDeleteEquipmentProfileMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+    TError,
+    DeleteEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+  TError,
+  DeleteEquipmentProfileMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteEquipmentProfileMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+    DeleteEquipmentProfileMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteEquipmentProfile(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteEquipmentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteEquipmentProfile>>
+>;
+
+export type DeleteEquipmentProfileMutationError = ErrorType<unknown>;
+export type DeleteEquipmentProfileMutationVariables = { id: number };
+
+/** @summary Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over. */
+export const useDeleteEquipmentProfile = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+    TError,
+    DeleteEquipmentProfileMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteEquipmentProfile>>,
+  TError,
+  DeleteEquipmentProfileMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteEquipmentProfileMutationOptions(options));
 };
 
 export const getListSensorDevicesUrl = () => {
@@ -7287,10 +6886,7 @@ export type ListSensorDevicesQueryResult = NonNullable<
 >;
 export type ListSensorDevicesQueryError = ErrorType<unknown>;
 
-/**
- * @summary List all registered sensor devices with latest reading and assignment
- */
-
+/** @summary List all registered sensor devices with latest reading and assignment */
 export function useListSensorDevices<
   TData = Awaited<ReturnType<typeof listSensorDevices>>,
   TError = ErrorType<unknown>,
@@ -7322,34 +6918,13 @@ export const createSensorDevice = async (
   createSensorDeviceBody: CreateSensorDeviceBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<SensorDevice> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<SensorDevice>(getCreateSensorDeviceUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createSensorDeviceBody),
   });
 };
@@ -7404,9 +6979,7 @@ export type CreateSensorDeviceMutationVariables = {
   data: BodyType<CreateSensorDeviceBody>;
 };
 
-/**
- * @summary Register a new sensor device
- */
+/** @summary Register a new sensor device */
 export const useCreateSensorDevice = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -7487,10 +7060,7 @@ export type GetSensorDeviceQueryResult = NonNullable<
 >;
 export type GetSensorDeviceQueryError = ErrorType<void>;
 
-/**
- * @summary Get a single sensor device with latest reading and assignment
- */
-
+/** @summary Get a single sensor device with latest reading and assignment */
 export function useGetSensorDevice<
   TData = Awaited<ReturnType<typeof getSensorDevice>>,
   TError = ErrorType<void>,
@@ -7526,34 +7096,13 @@ export const updateSensorDevice = async (
   updateSensorDeviceBody: UpdateSensorDeviceBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<SensorDevice> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<SensorDevice>(getUpdateSensorDeviceUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateSensorDeviceBody),
   });
 };
@@ -7609,9 +7158,7 @@ export type UpdateSensorDeviceMutationVariables = {
   data: BodyType<UpdateSensorDeviceBody>;
 };
 
-/**
- * @summary Update a sensor device (rename, notes, enabled)
- */
+/** @summary Update a sensor device (rename, notes, enabled) */
 export const useUpdateSensorDevice = <
   TError = ErrorType<void>,
   TContext = unknown,
@@ -7697,9 +7244,7 @@ export type DeleteSensorDeviceMutationResult = NonNullable<
 export type DeleteSensorDeviceMutationError = ErrorType<unknown>;
 export type DeleteSensorDeviceMutationVariables = { id: number };
 
-/**
- * @summary Delete a sensor device and all its readings
- */
+/** @summary Delete a sensor device and all its readings */
 export const useDeleteSensorDevice = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -7732,34 +7277,13 @@ export const assignSensorDevice = async (
   assignDeviceBody: AssignDeviceBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<SensorDeviceWithStatus> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<SensorDeviceWithStatus>(getAssignSensorDeviceUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(assignDeviceBody),
   });
 };
@@ -7815,9 +7339,7 @@ export type AssignSensorDeviceMutationVariables = {
   data: BodyType<AssignDeviceBody>;
 };
 
-/**
- * @summary Assign a sensor device to a brew session
- */
+/** @summary Assign a sensor device to a brew session */
 export const useAssignSensorDevice = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -7851,34 +7373,13 @@ export const setSensorDeviceRole = async (
   setSensorRoleBody: SetSensorRoleBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<SensorDeviceWithStatus> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<SensorDeviceWithStatus>(getSetSensorDeviceRoleUrl(id), {
     ...options,
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(setSensorRoleBody),
   });
 };
@@ -7935,6 +7436,7 @@ export type SetSensorDeviceRoleMutationVariables = {
 };
 
 /**
+ * Sets the role on every assignment of the device to its current brew. Switching to reference also removes the device's mirrored rows from that brew's fermentation readings; its own sensor readings are kept.
  * @summary Change the role of a sensor on its current brew
  */
 export const useSetSensorDeviceRole = <
@@ -8022,9 +7524,7 @@ export type UnassignSensorDeviceMutationResult = NonNullable<
 export type UnassignSensorDeviceMutationError = ErrorType<unknown>;
 export type UnassignSensorDeviceMutationVariables = { id: number };
 
-/**
- * @summary Unassign a sensor device from its current brew session
- */
+/** @summary Unassign a sensor device from its current brew session */
 export const useUnassignSensorDevice = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -8130,10 +7630,7 @@ export type ListSensorReadingsQueryResult = NonNullable<
 >;
 export type ListSensorReadingsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List recent readings for a device
- */
-
+/** @summary List recent readings for a device */
 export function useListSensorReadings<
   TData = Awaited<ReturnType<typeof listSensorReadings>>,
   TError = ErrorType<unknown>,
@@ -8219,10 +7716,7 @@ export type GetBrewSensorTelemetryQueryResult = NonNullable<
 >;
 export type GetBrewSensorTelemetryQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get sensor telemetry and fermentation insights for a brew session
- */
-
+/** @summary Get sensor telemetry and fermentation insights for a brew session */
 export function useGetBrewSensorTelemetry<
   TData = Awaited<ReturnType<typeof getBrewSensorTelemetry>>,
   TError = ErrorType<unknown>,
@@ -8259,34 +7753,13 @@ export const setBrewTempSensor = async (
   setBrewTempSensorBody: SetBrewTempSensorBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<BrewSession> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<BrewSession>(getSetBrewTempSensorUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(setBrewTempSensorBody),
   });
 };
@@ -8343,6 +7816,7 @@ export type SetBrewTempSensorMutationVariables = {
 };
 
 /**
+ * With several fermenter sensors on a brew (say an iSpindel and a Shelly probe), each sends its own temperature. The chosen one alone draws the chart's temperature line, fills the telemetry temperature and is checked for temperature alerts; gravity still comes from every sensor, and manual readings always show. `null` goes back to every fermenter sensor. The choice is cleared when that sensor leaves the brew.
  * @summary Choose which fermenter sensor the brew's temperature comes from
  */
 export const useSetBrewTempSensor = <
@@ -8427,9 +7901,9 @@ export type GetBrewRelayRunsQueryResult = NonNullable<
 export type GetBrewRelayRunsQueryError = ErrorType<ErrorResponse>;
 
 /**
+ * One entry per stretch a relay was on while a flow was controlling the temperature of a sensor assigned to this brew. Recorded from the version that added it onwards. An open run (endedAt null) is still on.
  * @summary How long each relay ran heating or cooling this brew, run by run
  */
-
 export function useGetBrewRelayRuns<
   TData = Awaited<ReturnType<typeof getBrewRelayRuns>>,
   TError = ErrorType<ErrorResponse>,
@@ -8464,34 +7938,13 @@ export const ingestISpindelReading = async (
   iSpindelPayload: ISpindelPayload,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<IngestISpindelReading200> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<IngestISpindelReading200>(getIngestISpindelReadingUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(iSpindelPayload),
   });
 };
@@ -8546,9 +7999,7 @@ export type IngestISpindelReadingMutationVariables = {
   data: BodyType<ISpindelPayload>;
 };
 
-/**
- * @summary Receive telemetry from an iSpindel device (no auth required)
- */
+/** @summary Receive telemetry from an iSpindel device (no auth required) */
 export const useIngestISpindelReading = <
   TError = ErrorType<void>,
   TContext = unknown,
@@ -8620,10 +8071,7 @@ export type GetISpindelSettingsQueryResult = NonNullable<
 >;
 export type GetISpindelSettingsQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get iSpindel integration settings
- */
-
+/** @summary Get iSpindel integration settings */
 export function useGetISpindelSettings<
   TData = Awaited<ReturnType<typeof getISpindelSettings>>,
   TError = ErrorType<unknown>,
@@ -8655,34 +8103,13 @@ export const updateISpindelSettings = async (
   iSpindelSettings: ISpindelSettings,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<ISpindelSettings> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<ISpindelSettings>(getUpdateISpindelSettingsUrl(), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(iSpindelSettings),
   });
 };
@@ -8737,9 +8164,7 @@ export type UpdateISpindelSettingsMutationVariables = {
   data: BodyType<ISpindelSettings>;
 };
 
-/**
- * @summary Update iSpindel integration settings
- */
+/** @summary Update iSpindel integration settings */
 export const useUpdateISpindelSettings = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -8771,36 +8196,15 @@ export const simulateISpindelReading = async (
   simulateReadingBody: SimulateReadingBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<SimulateISpindelReading200> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<SimulateISpindelReading200>(
     getSimulateISpindelReadingUrl(),
     {
       ...options,
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...getHeaders(options?.headers),
-      },
+      headers: getHeaders(
+        { "Content-Type": "application/json" },
+        options?.headers,
+      ),
       body: JSON.stringify(simulateReadingBody),
     },
   );
@@ -8856,9 +8260,7 @@ export type SimulateISpindelReadingMutationVariables = {
   data: BodyType<SimulateReadingBody>;
 };
 
-/**
- * @summary Simulate an iSpindel reading for developer testing
- */
+/** @summary Simulate an iSpindel reading for developer testing */
 export const useSimulateISpindelReading = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -8930,10 +8332,7 @@ export type GetISpindelStatusQueryResult = NonNullable<
 >;
 export type GetISpindelStatusQueryError = ErrorType<unknown>;
 
-/**
- * @summary Home Assistant friendly — all active sensor devices with latest telemetry
- */
-
+/** @summary Home Assistant friendly — all active sensor devices with latest telemetry */
 export function useGetISpindelStatus<
   TData = Awaited<ReturnType<typeof getISpindelStatus>>,
   TError = ErrorType<unknown>,
@@ -9005,10 +8404,7 @@ export type GetHaStatusQueryResult = NonNullable<
 >;
 export type GetHaStatusQueryError = ErrorType<unknown>;
 
-/**
- * @summary Home Assistant friendly status — all active sensor devices with full telemetry and fermentation insights
- */
-
+/** @summary Home Assistant friendly status — all active sensor devices with full telemetry and fermentation insights */
 export function useGetHaStatus<
   TData = Awaited<ReturnType<typeof getHaStatus>>,
   TError = ErrorType<unknown>,
@@ -9118,10 +8514,7 @@ export type ListISpindelDeviceReadingsQueryResult = NonNullable<
 >;
 export type ListISpindelDeviceReadingsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List paginated readings for an iSpindel device
- */
-
+/** @summary List paginated readings for an iSpindel device */
 export function useListISpindelDeviceReadings<
   TData = Awaited<ReturnType<typeof listISpindelDeviceReadings>>,
   TError = ErrorType<unknown>,
@@ -9201,10 +8594,7 @@ export type GetSystemStatsQueryResult = NonNullable<
 >;
 export type GetSystemStatsQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get live host system stats (CPU, memory, disk, network, temperature)
- */
-
+/** @summary Get live host system stats (CPU, memory, disk, network, temperature) */
 export function useGetSystemStats<
   TData = Awaited<ReturnType<typeof getSystemStats>>,
   TError = ErrorType<unknown>,
@@ -9301,10 +8691,7 @@ export type GetSystemHealthHistoryQueryResult = NonNullable<
 >;
 export type GetSystemHealthHistoryQueryError = ErrorType<unknown>;
 
-/**
- * @summary Get recent periodic system health samples for trend charts
- */
-
+/** @summary Get recent periodic system health samples for trend charts */
 export function useGetSystemHealthHistory<
   TData = Awaited<ReturnType<typeof getSystemHealthHistory>>,
   TError = ErrorType<unknown>,
@@ -9379,10 +8766,7 @@ export type GetHttpsStatusQueryResult = NonNullable<
 >;
 export type GetHttpsStatusQueryError = ErrorType<unknown>;
 
-/**
- * @summary HTTPS (Caddy front) status, plus the progress of any enable/disable job
- */
-
+/** @summary HTTPS (Caddy front) status, plus the progress of any enable/disable job */
 export function useGetHttpsStatus<
   TData = Awaited<ReturnType<typeof getHttpsStatus>>,
   TError = ErrorType<unknown>,
@@ -9415,34 +8799,13 @@ export const enableHttps = async (
   httpsEnableBody: HttpsEnableBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<HttpsJobStarted> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<HttpsJobStarted>(getEnableHttpsUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(httpsEnableBody),
   });
 };
@@ -9495,6 +8858,7 @@ export type EnableHttpsMutationError = ErrorType<ErrorResponse>;
 export type EnableHttpsMutationVariables = { data: BodyType<HttpsEnableBody> };
 
 /**
+ * Starts the root-owned HTTPS helper in the background; poll GET /admin/https for progress. Native (install.sh) installs only — Docker installs turn HTTPS on through .env.
  * @summary Turn HTTPS on (or re-apply it) on a native install
  */
 export const useEnableHttps = <
@@ -9577,9 +8941,7 @@ export type DisableHttpsMutationResult = NonNullable<
 
 export type DisableHttpsMutationError = ErrorType<ErrorResponse>;
 
-/**
- * @summary Turn HTTPS off on a native install
- */
+/** @summary Turn HTTPS off on a native install */
 export const useDisableHttps = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -9651,10 +9013,7 @@ export type ListOutputDevicesQueryResult = NonNullable<
 >;
 export type ListOutputDevicesQueryError = ErrorType<unknown>;
 
-/**
- * @summary List relay devices with their live state
- */
-
+/** @summary List relay devices with their live state */
 export function useListOutputDevices<
   TData = Awaited<ReturnType<typeof listOutputDevices>>,
   TError = ErrorType<unknown>,
@@ -9686,34 +9045,13 @@ export const createOutputDevice = async (
   createOutputDeviceBody: CreateOutputDeviceBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<OutputDevice> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<OutputDevice>(getCreateOutputDeviceUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createOutputDeviceBody),
   });
 };
@@ -9768,9 +9106,7 @@ export type CreateOutputDeviceMutationVariables = {
   data: BodyType<CreateOutputDeviceBody>;
 };
 
-/**
- * @summary Add a Shelly device. Its generation and model are detected from the device.
- */
+/** @summary Add a Shelly device. Its generation and model are detected from the device. */
 export const useCreateOutputDevice = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -9802,34 +9138,13 @@ export const probeOutputDevice = async (
   probeOutputDeviceBody: ProbeOutputDeviceBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<ProbeOutputDeviceResult> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<ProbeOutputDeviceResult>(getProbeOutputDeviceUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(probeOutputDeviceBody),
   });
 };
@@ -9884,9 +9199,7 @@ export type ProbeOutputDeviceMutationVariables = {
   data: BodyType<ProbeOutputDeviceBody>;
 };
 
-/**
- * @summary Check that an address answers as a Shelly device (any generation), before adding it
- */
+/** @summary Check that an address answers as a Shelly device (any generation), before adding it */
 export const useProbeOutputDevice = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -9967,10 +9280,7 @@ export type GetOutputDeviceQueryResult = NonNullable<
 >;
 export type GetOutputDeviceQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary Get one relay device with its live state
- */
-
+/** @summary Get one relay device with its live state */
 export function useGetOutputDevice<
   TData = Awaited<ReturnType<typeof getOutputDevice>>,
   TError = ErrorType<ErrorResponse>,
@@ -10006,34 +9316,13 @@ export const updateOutputDevice = async (
   updateOutputDeviceBody: UpdateOutputDeviceBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<OutputDevice> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<OutputDevice>(getUpdateOutputDeviceUrl(id), {
     ...options,
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateOutputDeviceBody),
   });
 };
@@ -10089,9 +9378,7 @@ export type UpdateOutputDeviceMutationVariables = {
   data: BodyType<UpdateOutputDeviceBody>;
 };
 
-/**
- * @summary Update a relay device. Omit password to keep it, send null to clear it.
- */
+/** @summary Update a relay device. Omit password to keep it, send null to clear it. */
 export const useUpdateOutputDevice = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -10196,9 +9483,7 @@ export type DeleteOutputDeviceMutationVariables = {
   params?: DeleteOutputDeviceParams;
 };
 
-/**
- * @summary Remove a relay device. Its probe's sensor history is kept.
- */
+/** @summary Remove a relay device. Its probe's sensor history is kept. */
 export const useDeleteOutputDevice = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -10231,34 +9516,13 @@ export const setOutputDeviceRelay = async (
   setOutputDeviceRelayBody: SetOutputDeviceRelayBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<OutputDevice> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<OutputDevice>(getSetOutputDeviceRelayUrl(id), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(setOutputDeviceRelayBody),
   });
 };
@@ -10315,9 +9579,7 @@ export type SetOutputDeviceRelayMutationVariables = {
   data: BodyType<SetOutputDeviceRelayBody>;
 };
 
-/**
- * @summary Switch the relay on or off by hand, optionally for a fixed time
- */
+/** @summary Switch the relay on or off by hand, optionally for a fixed time */
 export const useSetOutputDeviceRelay = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -10404,9 +9666,7 @@ export type ApplyOutputDeviceSafeDefaultsMutationError =
   ErrorType<ErrorResponse>;
 export type ApplyOutputDeviceSafeDefaultsMutationVariables = { id: number };
 
-/**
- * @summary Set the relay to come back off after a power cut
- */
+/** @summary Set the relay to come back off after a power cut */
 export const useApplyOutputDeviceSafeDefaults = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -10474,10 +9734,7 @@ export type ListFlowsQueryResult = NonNullable<
 >;
 export type ListFlowsQueryError = ErrorType<unknown>;
 
-/**
- * @summary List Brew Flows with any problems and their latest run
- */
-
+/** @summary List Brew Flows with any problems and their latest run */
 export function useListFlows<
   TData = Awaited<ReturnType<typeof listFlows>>,
   TError = ErrorType<unknown>,
@@ -10505,34 +9762,13 @@ export const createFlow = async (
   createFlowBody: CreateFlowBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Flow> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Flow>(getCreateFlowUrl(), {
     ...options,
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(createFlowBody),
   });
 };
@@ -10584,9 +9820,7 @@ export type CreateFlowMutationBody = BodyType<CreateFlowBody>;
 export type CreateFlowMutationError = ErrorType<ErrorResponse>;
 export type CreateFlowMutationVariables = { data: BodyType<CreateFlowBody> };
 
-/**
- * @summary Create a flow. It starts disabled; enable it once it has no problems.
- */
+/** @summary Create a flow. It starts disabled; enable it once it has no problems. */
 export const useCreateFlow = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -10661,10 +9895,7 @@ export type GetFlowQueryResult = NonNullable<
 >;
 export type GetFlowQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary Get one flow
- */
-
+/** @summary Get one flow */
 export function useGetFlow<
   TData = Awaited<ReturnType<typeof getFlow>>,
   TError = ErrorType<ErrorResponse>,
@@ -10696,34 +9927,13 @@ export const updateFlow = async (
   updateFlowBody: UpdateFlowBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<Flow> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
   return customFetch<Flow>(getUpdateFlowUrl(id), {
     ...options,
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(updateFlowBody),
   });
 };
@@ -10780,9 +9990,7 @@ export type UpdateFlowMutationVariables = {
   data: BodyType<UpdateFlowBody>;
 };
 
-/**
- * @summary Update a flow's name, description or graph. An enabled flow only accepts a graph with no problems.
- */
+/** @summary Update a flow's name, description or graph. An enabled flow only accepts a graph with no problems. */
 export const useUpdateFlow = <
   TError = ErrorType<FlowValidationError | ErrorResponse>,
   TContext = unknown,
@@ -10867,9 +10075,7 @@ export type DeleteFlowMutationResult = NonNullable<
 export type DeleteFlowMutationError = ErrorType<unknown>;
 export type DeleteFlowMutationVariables = { id: number };
 
-/**
- * @summary Delete a flow. Relays it controlled are switched off.
- */
+/** @summary Delete a flow. Relays it controlled are switched off. */
 export const useDeleteFlow = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -10956,9 +10162,7 @@ export type EnableFlowMutationError = ErrorType<
 >;
 export type EnableFlowMutationVariables = { id: number };
 
-/**
- * @summary Turn a flow on
- */
+/** @summary Turn a flow on */
 export const useEnableFlow = <
   TError = ErrorType<FlowValidationError | ErrorResponse>,
   TContext = unknown,
@@ -11043,9 +10247,7 @@ export type DisableFlowMutationResult = NonNullable<
 export type DisableFlowMutationError = ErrorType<ErrorResponse>;
 export type DisableFlowMutationVariables = { id: number };
 
-/**
- * @summary Turn a flow off. Relays it controlled are switched off.
- */
+/** @summary Turn a flow off. Relays it controlled are switched off. */
 export const useDisableFlow = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -11130,9 +10332,7 @@ export type RunFlowMutationResult = NonNullable<
 export type RunFlowMutationError = ErrorType<ErrorResponse>;
 export type RunFlowMutationVariables = { id: number };
 
-/**
- * @summary Run an enabled schedule flow now, without waiting for its schedule
- */
+/** @summary Run an enabled schedule flow now, without waiting for its schedule */
 export const useRunFlow = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,
@@ -11231,10 +10431,7 @@ export type ListFlowRunsQueryResult = NonNullable<
 >;
 export type ListFlowRunsQueryError = ErrorType<unknown>;
 
-/**
- * @summary What a flow has done, newest first (kept for 14 days)
- */
-
+/** @summary What a flow has done, newest first (kept for 14 days) */
 export function useListFlowRuns<
   TData = Awaited<ReturnType<typeof listFlowRuns>>,
   TError = ErrorType<unknown>,
@@ -11319,10 +10516,7 @@ export type GetFlowStatusQueryResult = NonNullable<
 >;
 export type GetFlowStatusQueryError = ErrorType<ErrorResponse>;
 
-/**
- * @summary Live state of a flow — current temperature, which steps are active, fail-safe reason
- */
-
+/** @summary Live state of a flow — current temperature, which steps are active, fail-safe reason */
 export function useGetFlowStatus<
   TData = Awaited<ReturnType<typeof getFlowStatus>>,
   TError = ErrorType<ErrorResponse>,

@@ -1,4 +1,5 @@
 import { pgTable, serial, text, real, integer, timestamp, jsonb, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { equipmentProfilesTable } from "./equipment";
 
 // The versions a kit recipe can be brewed as. Same values as inventory's
 // maltTypeEnum, declared here because inventory.ts already imports this file.
@@ -40,6 +41,9 @@ export const recipesTable = pgTable("recipes", {
   colorSrm: real("color_srm"),
   estimatedBrewTimeMinutes: integer("estimated_brew_time_minutes"),
   efficiencyPercent: real("efficiency_percent"),
+  // The brewhouse this recipe is built for; its losses give the recipe's
+  // pre- and post-boil volumes. Null when none is picked.
+  equipmentProfileId: integer("equipment_profile_id").references(() => equipmentProfilesTable.id, { onDelete: "set null" }),
   caloriesPerServing: integer("calories_per_serving"),
   notes: text("notes"),
   fermentTempMin: real("ferment_temp_min"),

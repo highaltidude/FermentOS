@@ -17,6 +17,7 @@ export const BACKUP_REGISTRY = [
   "brew_session_status_log",
   "inventory",
   "equipment",
+  "equipment_profiles",
   "beer_styles",
   "app_config",
   "api_tokens",

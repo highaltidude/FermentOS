@@ -17,12 +17,16 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary Get dashboard summary stats
  */
+export const getDashboardSummaryResponseRecentSessionsItemAppearanceAromaScoreMin = 1;
 export const getDashboardSummaryResponseRecentSessionsItemAppearanceAromaScoreMax = 5;
 
+export const getDashboardSummaryResponseRecentSessionsItemFlavorBalanceScoreMin = 1;
 export const getDashboardSummaryResponseRecentSessionsItemFlavorBalanceScoreMax = 5;
 
+export const getDashboardSummaryResponseRecentSessionsItemMouthfeelScoreMin = 1;
 export const getDashboardSummaryResponseRecentSessionsItemMouthfeelScoreMax = 5;
 
+export const getDashboardSummaryResponseRecentSessionsItemOverallScoreMin = 1;
 export const getDashboardSummaryResponseRecentSessionsItemOverallScoreMax = 10;
 
 export const GetDashboardSummaryResponse = zod.object({
@@ -68,24 +72,26 @@ export const GetDashboardSummaryResponse = zod.object({
       abvActual: zod.number().nullish(),
       appearanceAromaScore: zod
         .int()
-        .min(1)
+        .min(
+          getDashboardSummaryResponseRecentSessionsItemAppearanceAromaScoreMin,
+        )
         .max(
           getDashboardSummaryResponseRecentSessionsItemAppearanceAromaScoreMax,
         )
         .nullish(),
       flavorBalanceScore: zod
         .int()
-        .min(1)
+        .min(getDashboardSummaryResponseRecentSessionsItemFlavorBalanceScoreMin)
         .max(getDashboardSummaryResponseRecentSessionsItemFlavorBalanceScoreMax)
         .nullish(),
       mouthfeelScore: zod
         .int()
-        .min(1)
+        .min(getDashboardSummaryResponseRecentSessionsItemMouthfeelScoreMin)
         .max(getDashboardSummaryResponseRecentSessionsItemMouthfeelScoreMax)
         .nullish(),
       overallScore: zod
         .int()
-        .min(1)
+        .min(getDashboardSummaryResponseRecentSessionsItemOverallScoreMin)
         .max(getDashboardSummaryResponseRecentSessionsItemOverallScoreMax)
         .nullish()
         .describe(
@@ -228,13 +234,14 @@ export const GetActiveBrewsResponse = zod.array(GetActiveBrewsResponseItem);
 /**
  * @summary Get scheduled brew sessions sorted by brew date ascending
  */
+export const getUpcomingBrewsQueryLimitMin = 1;
 export const getUpcomingBrewsQueryLimitMax = 100;
 
 export const GetUpcomingBrewsQueryParams = zod.object({
   limit: zod.coerce
     .number()
     .int()
-    .min(1)
+    .min(getUpcomingBrewsQueryLimitMin)
     .max(getUpcomingBrewsQueryLimitMax)
     .optional(),
 });
@@ -261,6 +268,7 @@ export const ListRecipesQueryParams = zod.object({
 
 export const listRecipesResponseWaterOneTargetPresetIdMax = 40;
 
+export const listRecipesResponseWaterOneTargetNameMin = 1;
 export const listRecipesResponseWaterOneTargetNameMax = 80;
 
 export const listRecipesResponseWaterOneTargetProfileNameMax = 80;
@@ -327,6 +335,12 @@ export const ListRecipesResponseItem = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -372,7 +386,7 @@ export const ListRecipesResponseItem = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(listRecipesResponseWaterOneTargetNameMin)
                 .max(listRecipesResponseWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -470,6 +484,7 @@ export const ListRecipesResponse = zod.array(ListRecipesResponseItem);
  */
 export const createRecipeBodyWaterOneTargetPresetIdMax = 40;
 
+export const createRecipeBodyWaterOneTargetNameMin = 1;
 export const createRecipeBodyWaterOneTargetNameMax = 80;
 
 export const createRecipeBodyWaterOneTargetProfileNameMax = 80;
@@ -521,6 +536,12 @@ export const CreateRecipeBody = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -566,7 +587,7 @@ export const CreateRecipeBody = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(createRecipeBodyWaterOneTargetNameMin)
                 .max(createRecipeBodyWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -646,6 +667,7 @@ export const CreateRecipeBody = zod.object({
 
 export const createRecipeResponseWaterOneTargetPresetIdMax = 40;
 
+export const createRecipeResponseWaterOneTargetNameMin = 1;
 export const createRecipeResponseWaterOneTargetNameMax = 80;
 
 export const createRecipeResponseWaterOneTargetProfileNameMax = 80;
@@ -712,6 +734,12 @@ export const CreateRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -757,7 +785,7 @@ export const CreateRecipeResponse = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(createRecipeResponseWaterOneTargetNameMin)
                 .max(createRecipeResponseWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -866,6 +894,7 @@ export const GetRecipeStylesResponse = zod.array(GetRecipeStylesResponseItem);
  */
 export const importRecipeBodyRecipeWaterOneTargetPresetIdMax = 40;
 
+export const importRecipeBodyRecipeWaterOneTargetNameMin = 1;
 export const importRecipeBodyRecipeWaterOneTargetNameMax = 80;
 
 export const importRecipeBodyRecipeWaterOneTargetProfileNameMax = 80;
@@ -920,6 +949,12 @@ export const ImportRecipeBody = zod.object({
     colorSrm: zod.number().nullish(),
     estimatedBrewTimeMinutes: zod.int().nullish(),
     efficiencyPercent: zod.number().nullish(),
+    equipmentProfileId: zod
+      .int()
+      .nullish()
+      .describe(
+        "The equipment profile this recipe is built for. Null when none is picked.",
+      ),
     caloriesPerServing: zod.int().nullish(),
     notes: zod.string().nullish(),
     fermentTempMin: zod
@@ -965,7 +1000,7 @@ export const ImportRecipeBody = zod.object({
                   .nullable(),
                 name: zod
                   .string()
-                  .min(1)
+                  .min(importRecipeBodyRecipeWaterOneTargetNameMin)
                   .max(importRecipeBodyRecipeWaterOneTargetNameMax),
                 profile: zod
                   .object({
@@ -1155,6 +1190,7 @@ export const ImportRecipeBody = zod.object({
 
 export const importRecipeResponseWaterOneTargetPresetIdMax = 40;
 
+export const importRecipeResponseWaterOneTargetNameMin = 1;
 export const importRecipeResponseWaterOneTargetNameMax = 80;
 
 export const importRecipeResponseWaterOneTargetProfileNameMax = 80;
@@ -1221,6 +1257,12 @@ export const ImportRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -1266,7 +1308,7 @@ export const ImportRecipeResponse = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(importRecipeResponseWaterOneTargetNameMin)
                 .max(importRecipeResponseWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -1878,6 +1920,7 @@ export const GetRecipeParams = zod.object({
 
 export const getRecipeResponseOneWaterOneTargetPresetIdMax = 40;
 
+export const getRecipeResponseOneWaterOneTargetNameMin = 1;
 export const getRecipeResponseOneWaterOneTargetNameMax = 80;
 
 export const getRecipeResponseOneWaterOneTargetProfileNameMax = 80;
@@ -1947,6 +1990,12 @@ export const GetRecipeResponse = zod
     colorSrm: zod.number().nullish(),
     estimatedBrewTimeMinutes: zod.int().nullish(),
     efficiencyPercent: zod.number().nullish(),
+    equipmentProfileId: zod
+      .int()
+      .nullish()
+      .describe(
+        "The equipment profile this recipe is built for. Null when none is picked.",
+      ),
     caloriesPerServing: zod.int().nullish(),
     notes: zod.string().nullish(),
     fermentTempMin: zod
@@ -1992,7 +2041,7 @@ export const GetRecipeResponse = zod
                   .nullable(),
                 name: zod
                   .string()
-                  .min(1)
+                  .min(getRecipeResponseOneWaterOneTargetNameMin)
                   .max(getRecipeResponseOneWaterOneTargetNameMax),
                 profile: zod
                   .object({
@@ -2223,6 +2272,7 @@ export const UpdateRecipeParams = zod.object({
 
 export const updateRecipeBodyWaterOneTargetPresetIdMax = 40;
 
+export const updateRecipeBodyWaterOneTargetNameMin = 1;
 export const updateRecipeBodyWaterOneTargetNameMax = 80;
 
 export const updateRecipeBodyWaterOneTargetProfileNameMax = 80;
@@ -2274,6 +2324,12 @@ export const UpdateRecipeBody = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -2319,7 +2375,7 @@ export const UpdateRecipeBody = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(updateRecipeBodyWaterOneTargetNameMin)
                 .max(updateRecipeBodyWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -2399,6 +2455,7 @@ export const UpdateRecipeBody = zod.object({
 
 export const updateRecipeResponseWaterOneTargetPresetIdMax = 40;
 
+export const updateRecipeResponseWaterOneTargetNameMin = 1;
 export const updateRecipeResponseWaterOneTargetNameMax = 80;
 
 export const updateRecipeResponseWaterOneTargetProfileNameMax = 80;
@@ -2465,6 +2522,12 @@ export const UpdateRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -2510,7 +2573,7 @@ export const UpdateRecipeResponse = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(updateRecipeResponseWaterOneTargetNameMin)
                 .max(updateRecipeResponseWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -2633,6 +2696,7 @@ export const ForkRecipeBody = zod.object({
 
 export const forkRecipeResponseWaterOneTargetPresetIdMax = 40;
 
+export const forkRecipeResponseWaterOneTargetNameMin = 1;
 export const forkRecipeResponseWaterOneTargetNameMax = 80;
 
 export const forkRecipeResponseWaterOneTargetProfileNameMax = 80;
@@ -2699,6 +2763,12 @@ export const ForkRecipeResponse = zod.object({
   colorSrm: zod.number().nullish(),
   estimatedBrewTimeMinutes: zod.int().nullish(),
   efficiencyPercent: zod.number().nullish(),
+  equipmentProfileId: zod
+    .int()
+    .nullish()
+    .describe(
+      "The equipment profile this recipe is built for. Null when none is picked.",
+    ),
   caloriesPerServing: zod.int().nullish(),
   notes: zod.string().nullish(),
   fermentTempMin: zod
@@ -2744,7 +2814,7 @@ export const ForkRecipeResponse = zod.object({
                 .nullable(),
               name: zod
                 .string()
-                .min(1)
+                .min(forkRecipeResponseWaterOneTargetNameMin)
                 .max(forkRecipeResponseWaterOneTargetNameMax),
               profile: zod
                 .object({
@@ -3573,12 +3643,16 @@ export const ListBrewSessionsQueryParams = zod.object({
   recipeId: zod.coerce.number().int().optional(),
 });
 
+export const listBrewSessionsResponseAppearanceAromaScoreMin = 1;
 export const listBrewSessionsResponseAppearanceAromaScoreMax = 5;
 
+export const listBrewSessionsResponseFlavorBalanceScoreMin = 1;
 export const listBrewSessionsResponseFlavorBalanceScoreMax = 5;
 
+export const listBrewSessionsResponseMouthfeelScoreMin = 1;
 export const listBrewSessionsResponseMouthfeelScoreMax = 5;
 
+export const listBrewSessionsResponseOverallScoreMin = 1;
 export const listBrewSessionsResponseOverallScoreMax = 10;
 
 export const ListBrewSessionsResponseItem = zod.object({
@@ -3617,22 +3691,22 @@ export const ListBrewSessionsResponseItem = zod.object({
   abvActual: zod.number().nullish(),
   appearanceAromaScore: zod
     .int()
-    .min(1)
+    .min(listBrewSessionsResponseAppearanceAromaScoreMin)
     .max(listBrewSessionsResponseAppearanceAromaScoreMax)
     .nullish(),
   flavorBalanceScore: zod
     .int()
-    .min(1)
+    .min(listBrewSessionsResponseFlavorBalanceScoreMin)
     .max(listBrewSessionsResponseFlavorBalanceScoreMax)
     .nullish(),
   mouthfeelScore: zod
     .int()
-    .min(1)
+    .min(listBrewSessionsResponseMouthfeelScoreMin)
     .max(listBrewSessionsResponseMouthfeelScoreMax)
     .nullish(),
   overallScore: zod
     .int()
-    .min(1)
+    .min(listBrewSessionsResponseOverallScoreMin)
     .max(listBrewSessionsResponseOverallScoreMax)
     .nullish()
     .describe(
@@ -3802,12 +3876,16 @@ export const CreateBrewSessionBody = zod.object({
     .describe("Ideal conditioning temperature target"),
 });
 
+export const createBrewSessionResponseAppearanceAromaScoreMin = 1;
 export const createBrewSessionResponseAppearanceAromaScoreMax = 5;
 
+export const createBrewSessionResponseFlavorBalanceScoreMin = 1;
 export const createBrewSessionResponseFlavorBalanceScoreMax = 5;
 
+export const createBrewSessionResponseMouthfeelScoreMin = 1;
 export const createBrewSessionResponseMouthfeelScoreMax = 5;
 
+export const createBrewSessionResponseOverallScoreMin = 1;
 export const createBrewSessionResponseOverallScoreMax = 10;
 
 export const CreateBrewSessionResponse = zod.object({
@@ -3846,22 +3924,22 @@ export const CreateBrewSessionResponse = zod.object({
   abvActual: zod.number().nullish(),
   appearanceAromaScore: zod
     .int()
-    .min(1)
+    .min(createBrewSessionResponseAppearanceAromaScoreMin)
     .max(createBrewSessionResponseAppearanceAromaScoreMax)
     .nullish(),
   flavorBalanceScore: zod
     .int()
-    .min(1)
+    .min(createBrewSessionResponseFlavorBalanceScoreMin)
     .max(createBrewSessionResponseFlavorBalanceScoreMax)
     .nullish(),
   mouthfeelScore: zod
     .int()
-    .min(1)
+    .min(createBrewSessionResponseMouthfeelScoreMin)
     .max(createBrewSessionResponseMouthfeelScoreMax)
     .nullish(),
   overallScore: zod
     .int()
-    .min(1)
+    .min(createBrewSessionResponseOverallScoreMin)
     .max(createBrewSessionResponseOverallScoreMax)
     .nullish()
     .describe(
@@ -3977,12 +4055,16 @@ export const GetBrewSessionParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const getBrewSessionResponseOneAppearanceAromaScoreMin = 1;
 export const getBrewSessionResponseOneAppearanceAromaScoreMax = 5;
 
+export const getBrewSessionResponseOneFlavorBalanceScoreMin = 1;
 export const getBrewSessionResponseOneFlavorBalanceScoreMax = 5;
 
+export const getBrewSessionResponseOneMouthfeelScoreMin = 1;
 export const getBrewSessionResponseOneMouthfeelScoreMax = 5;
 
+export const getBrewSessionResponseOneOverallScoreMin = 1;
 export const getBrewSessionResponseOneOverallScoreMax = 10;
 
 export const GetBrewSessionResponse = zod
@@ -4022,22 +4104,22 @@ export const GetBrewSessionResponse = zod
     abvActual: zod.number().nullish(),
     appearanceAromaScore: zod
       .int()
-      .min(1)
+      .min(getBrewSessionResponseOneAppearanceAromaScoreMin)
       .max(getBrewSessionResponseOneAppearanceAromaScoreMax)
       .nullish(),
     flavorBalanceScore: zod
       .int()
-      .min(1)
+      .min(getBrewSessionResponseOneFlavorBalanceScoreMin)
       .max(getBrewSessionResponseOneFlavorBalanceScoreMax)
       .nullish(),
     mouthfeelScore: zod
       .int()
-      .min(1)
+      .min(getBrewSessionResponseOneMouthfeelScoreMin)
       .max(getBrewSessionResponseOneMouthfeelScoreMax)
       .nullish(),
     overallScore: zod
       .int()
-      .min(1)
+      .min(getBrewSessionResponseOneOverallScoreMin)
       .max(getBrewSessionResponseOneOverallScoreMax)
       .nullish()
       .describe(
@@ -4253,12 +4335,16 @@ export const UpdateBrewSessionBody = zod.object({
   tastingNotes: zod.string().nullish(),
 });
 
+export const updateBrewSessionResponseAppearanceAromaScoreMin = 1;
 export const updateBrewSessionResponseAppearanceAromaScoreMax = 5;
 
+export const updateBrewSessionResponseFlavorBalanceScoreMin = 1;
 export const updateBrewSessionResponseFlavorBalanceScoreMax = 5;
 
+export const updateBrewSessionResponseMouthfeelScoreMin = 1;
 export const updateBrewSessionResponseMouthfeelScoreMax = 5;
 
+export const updateBrewSessionResponseOverallScoreMin = 1;
 export const updateBrewSessionResponseOverallScoreMax = 10;
 
 export const UpdateBrewSessionResponse = zod.object({
@@ -4297,22 +4383,22 @@ export const UpdateBrewSessionResponse = zod.object({
   abvActual: zod.number().nullish(),
   appearanceAromaScore: zod
     .int()
-    .min(1)
+    .min(updateBrewSessionResponseAppearanceAromaScoreMin)
     .max(updateBrewSessionResponseAppearanceAromaScoreMax)
     .nullish(),
   flavorBalanceScore: zod
     .int()
-    .min(1)
+    .min(updateBrewSessionResponseFlavorBalanceScoreMin)
     .max(updateBrewSessionResponseFlavorBalanceScoreMax)
     .nullish(),
   mouthfeelScore: zod
     .int()
-    .min(1)
+    .min(updateBrewSessionResponseMouthfeelScoreMin)
     .max(updateBrewSessionResponseMouthfeelScoreMax)
     .nullish(),
   overallScore: zod
     .int()
-    .min(1)
+    .min(updateBrewSessionResponseOverallScoreMin)
     .max(updateBrewSessionResponseOverallScoreMax)
     .nullish()
     .describe(
@@ -4439,6 +4525,7 @@ export const GetBrewSessionRecipeSnapshotParams = zod.object({
 
 export const getBrewSessionRecipeSnapshotResponseSnapshotOneRecipeWaterOneTargetPresetIdMax = 40;
 
+export const getBrewSessionRecipeSnapshotResponseSnapshotOneRecipeWaterOneTargetNameMin = 1;
 export const getBrewSessionRecipeSnapshotResponseSnapshotOneRecipeWaterOneTargetNameMax = 80;
 
 export const getBrewSessionRecipeSnapshotResponseSnapshotOneRecipeWaterOneTargetProfileNameMax = 80;
@@ -4521,7 +4608,9 @@ export const GetBrewSessionRecipeSnapshotResponse = zod.object({
                         .nullable(),
                       name: zod
                         .string()
-                        .min(1)
+                        .min(
+                          getBrewSessionRecipeSnapshotResponseSnapshotOneRecipeWaterOneTargetNameMin,
+                        )
                         .max(
                           getBrewSessionRecipeSnapshotResponseSnapshotOneRecipeWaterOneTargetNameMax,
                         ),
@@ -4852,34 +4941,38 @@ export const UpsertBrewRatingParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const upsertBrewRatingBodyAppearanceAromaScoreMin = 1;
 export const upsertBrewRatingBodyAppearanceAromaScoreMax = 5;
 
+export const upsertBrewRatingBodyFlavorBalanceScoreMin = 1;
 export const upsertBrewRatingBodyFlavorBalanceScoreMax = 5;
 
+export const upsertBrewRatingBodyMouthfeelScoreMin = 1;
 export const upsertBrewRatingBodyMouthfeelScoreMax = 5;
 
+export const upsertBrewRatingBodyOverallScoreMin = 1;
 export const upsertBrewRatingBodyOverallScoreMax = 10;
 
 export const UpsertBrewRatingBody = zod
   .object({
     appearanceAromaScore: zod
       .int()
-      .min(1)
+      .min(upsertBrewRatingBodyAppearanceAromaScoreMin)
       .max(upsertBrewRatingBodyAppearanceAromaScoreMax)
       .nullish(),
     flavorBalanceScore: zod
       .int()
-      .min(1)
+      .min(upsertBrewRatingBodyFlavorBalanceScoreMin)
       .max(upsertBrewRatingBodyFlavorBalanceScoreMax)
       .nullish(),
     mouthfeelScore: zod
       .int()
-      .min(1)
+      .min(upsertBrewRatingBodyMouthfeelScoreMin)
       .max(upsertBrewRatingBodyMouthfeelScoreMax)
       .nullish(),
     overallScore: zod
       .int()
-      .min(1)
+      .min(upsertBrewRatingBodyOverallScoreMin)
       .max(upsertBrewRatingBodyOverallScoreMax)
       .nullish(),
     offFlavors: zod
@@ -4916,12 +5009,16 @@ export const UpsertBrewRatingBody = zod
     "The tasting scorecard. Deliberately kept off UpdateBrewSessionBody: the brew-session detail page re-sends the whole session on every mutation, so a scorecard field living in that body would be silently nulled by an unrelated status or gravity save.",
   );
 
+export const upsertBrewRatingResponseAppearanceAromaScoreMin = 1;
 export const upsertBrewRatingResponseAppearanceAromaScoreMax = 5;
 
+export const upsertBrewRatingResponseFlavorBalanceScoreMin = 1;
 export const upsertBrewRatingResponseFlavorBalanceScoreMax = 5;
 
+export const upsertBrewRatingResponseMouthfeelScoreMin = 1;
 export const upsertBrewRatingResponseMouthfeelScoreMax = 5;
 
+export const upsertBrewRatingResponseOverallScoreMin = 1;
 export const upsertBrewRatingResponseOverallScoreMax = 10;
 
 export const UpsertBrewRatingResponse = zod.object({
@@ -4960,22 +5057,22 @@ export const UpsertBrewRatingResponse = zod.object({
   abvActual: zod.number().nullish(),
   appearanceAromaScore: zod
     .int()
-    .min(1)
+    .min(upsertBrewRatingResponseAppearanceAromaScoreMin)
     .max(upsertBrewRatingResponseAppearanceAromaScoreMax)
     .nullish(),
   flavorBalanceScore: zod
     .int()
-    .min(1)
+    .min(upsertBrewRatingResponseFlavorBalanceScoreMin)
     .max(upsertBrewRatingResponseFlavorBalanceScoreMax)
     .nullish(),
   mouthfeelScore: zod
     .int()
-    .min(1)
+    .min(upsertBrewRatingResponseMouthfeelScoreMin)
     .max(upsertBrewRatingResponseMouthfeelScoreMax)
     .nullish(),
   overallScore: zod
     .int()
-    .min(1)
+    .min(upsertBrewRatingResponseOverallScoreMin)
     .max(upsertBrewRatingResponseOverallScoreMax)
     .nullish()
     .describe(
@@ -5101,6 +5198,7 @@ export const ControlBoilParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const controlBoilBodyBoilMinutesMin = 1;
 export const controlBoilBodyBoilMinutesMax = 600;
 
 export const ControlBoilBody = zod.object({
@@ -5111,7 +5209,7 @@ export const ControlBoilBody = zod.object({
     ),
   boilMinutes: zod
     .int()
-    .min(1)
+    .min(controlBoilBodyBoilMinutesMin)
     .max(controlBoilBodyBoilMinutesMax)
     .optional()
     .describe("Required for start."),
@@ -5121,12 +5219,16 @@ export const ControlBoilBody = zod.object({
     .describe("Replaces the checklist. Accepted with any action."),
 });
 
+export const controlBoilResponseAppearanceAromaScoreMin = 1;
 export const controlBoilResponseAppearanceAromaScoreMax = 5;
 
+export const controlBoilResponseFlavorBalanceScoreMin = 1;
 export const controlBoilResponseFlavorBalanceScoreMax = 5;
 
+export const controlBoilResponseMouthfeelScoreMin = 1;
 export const controlBoilResponseMouthfeelScoreMax = 5;
 
+export const controlBoilResponseOverallScoreMin = 1;
 export const controlBoilResponseOverallScoreMax = 10;
 
 export const ControlBoilResponse = zod.object({
@@ -5165,22 +5267,22 @@ export const ControlBoilResponse = zod.object({
   abvActual: zod.number().nullish(),
   appearanceAromaScore: zod
     .int()
-    .min(1)
+    .min(controlBoilResponseAppearanceAromaScoreMin)
     .max(controlBoilResponseAppearanceAromaScoreMax)
     .nullish(),
   flavorBalanceScore: zod
     .int()
-    .min(1)
+    .min(controlBoilResponseFlavorBalanceScoreMin)
     .max(controlBoilResponseFlavorBalanceScoreMax)
     .nullish(),
   mouthfeelScore: zod
     .int()
-    .min(1)
+    .min(controlBoilResponseMouthfeelScoreMin)
     .max(controlBoilResponseMouthfeelScoreMax)
     .nullish(),
   overallScore: zod
     .int()
-    .min(1)
+    .min(controlBoilResponseOverallScoreMin)
     .max(controlBoilResponseOverallScoreMax)
     .nullish()
     .describe(
@@ -5932,10 +6034,13 @@ export const SetTempAlertReadingsResponse = zod.object({
 /**
  * @summary Get outbound notification settings
  */
+export const getNotificationSettingsResponseRepeatHoursMin = 1;
 export const getNotificationSettingsResponseRepeatHoursMax = 168;
 
+export const getNotificationSettingsResponseTempRepeatHoursMin = 1;
 export const getNotificationSettingsResponseTempRepeatHoursMax = 168;
 
+export const getNotificationSettingsResponseDryHopRepeatHoursMin = 1;
 export const getNotificationSettingsResponseDryHopRepeatHoursMax = 168;
 
 export const GetNotificationSettingsResponse = zod
@@ -5968,14 +6073,14 @@ export const GetNotificationSettingsResponse = zod
       .describe("Which alert types should notify."),
     repeatHours: zod
       .int()
-      .min(1)
+      .min(getNotificationSettingsResponseRepeatHoursMin)
       .max(getNotificationSettingsResponseRepeatHoursMax)
       .describe(
         "Minimum hours between repeat notifications while a condition stays active.",
       ),
     tempRepeatHours: zod
       .int()
-      .min(1)
+      .min(getNotificationSettingsResponseTempRepeatHoursMin)
       .max(getNotificationSettingsResponseTempRepeatHoursMax)
       .nullish()
       .describe(
@@ -5995,7 +6100,7 @@ export const GetNotificationSettingsResponse = zod
       ),
     dryHopRepeatHours: zod
       .int()
-      .min(1)
+      .min(getNotificationSettingsResponseDryHopRepeatHoursMin)
       .max(getNotificationSettingsResponseDryHopRepeatHoursMax)
       .optional()
       .describe(
@@ -6015,10 +6120,13 @@ export const GetNotificationSettingsResponse = zod
 /**
  * @summary Update outbound notification settings
  */
+export const setNotificationSettingsBodyRepeatHoursMin = 1;
 export const setNotificationSettingsBodyRepeatHoursMax = 168;
 
+export const setNotificationSettingsBodyTempRepeatHoursMin = 1;
 export const setNotificationSettingsBodyTempRepeatHoursMax = 168;
 
+export const setNotificationSettingsBodyDryHopRepeatHoursMin = 1;
 export const setNotificationSettingsBodyDryHopRepeatHoursMax = 168;
 
 export const SetNotificationSettingsBody = zod
@@ -6051,14 +6159,14 @@ export const SetNotificationSettingsBody = zod
       .describe("Which alert types should notify."),
     repeatHours: zod
       .int()
-      .min(1)
+      .min(setNotificationSettingsBodyRepeatHoursMin)
       .max(setNotificationSettingsBodyRepeatHoursMax)
       .describe(
         "Minimum hours between repeat notifications while a condition stays active.",
       ),
     tempRepeatHours: zod
       .int()
-      .min(1)
+      .min(setNotificationSettingsBodyTempRepeatHoursMin)
       .max(setNotificationSettingsBodyTempRepeatHoursMax)
       .nullish()
       .describe(
@@ -6078,7 +6186,7 @@ export const SetNotificationSettingsBody = zod
       ),
     dryHopRepeatHours: zod
       .int()
-      .min(1)
+      .min(setNotificationSettingsBodyDryHopRepeatHoursMin)
       .max(setNotificationSettingsBodyDryHopRepeatHoursMax)
       .optional()
       .describe(
@@ -6095,10 +6203,13 @@ export const SetNotificationSettingsBody = zod
     "Outbound notification config. Both channels are plain outbound POSTs, so they work on a plain-HTTP LAN deployment with no certificates.",
   );
 
+export const setNotificationSettingsResponseRepeatHoursMin = 1;
 export const setNotificationSettingsResponseRepeatHoursMax = 168;
 
+export const setNotificationSettingsResponseTempRepeatHoursMin = 1;
 export const setNotificationSettingsResponseTempRepeatHoursMax = 168;
 
+export const setNotificationSettingsResponseDryHopRepeatHoursMin = 1;
 export const setNotificationSettingsResponseDryHopRepeatHoursMax = 168;
 
 export const SetNotificationSettingsResponse = zod
@@ -6131,14 +6242,14 @@ export const SetNotificationSettingsResponse = zod
       .describe("Which alert types should notify."),
     repeatHours: zod
       .int()
-      .min(1)
+      .min(setNotificationSettingsResponseRepeatHoursMin)
       .max(setNotificationSettingsResponseRepeatHoursMax)
       .describe(
         "Minimum hours between repeat notifications while a condition stays active.",
       ),
     tempRepeatHours: zod
       .int()
-      .min(1)
+      .min(setNotificationSettingsResponseTempRepeatHoursMin)
       .max(setNotificationSettingsResponseTempRepeatHoursMax)
       .nullish()
       .describe(
@@ -6158,7 +6269,7 @@ export const SetNotificationSettingsResponse = zod
       ),
     dryHopRepeatHours: zod
       .int()
-      .min(1)
+      .min(setNotificationSettingsResponseDryHopRepeatHoursMin)
       .max(setNotificationSettingsResponseDryHopRepeatHoursMax)
       .optional()
       .describe(
@@ -6216,6 +6327,8 @@ export const ListInventoryQueryParams = zod.object({
   search: zod.coerce.string().optional(),
 });
 
+export const listInventoryResponseSuppliersItemNameMin = 1;
+
 export const listInventoryResponseSuppliersItemPriceMin = 0;
 
 export const listInventoryResponseSuppliersItemPreferredDefault = false;
@@ -6234,7 +6347,7 @@ export const ListInventoryResponseItem = zod.object({
   suppliers: zod.array(
     zod
       .object({
-        name: zod.string().min(1),
+        name: zod.string().min(listInventoryResponseSuppliersItemNameMin),
         price: zod
           .number()
           .min(listInventoryResponseSuppliersItemPriceMin)
@@ -6257,6 +6370,7 @@ export const ListInventoryResponse = zod.array(ListInventoryResponseItem);
 /**
  * @summary Add an inventory item
  */
+export const createInventoryItemBodySuppliersItemNameMin = 1;
 
 export const createInventoryItemBodySuppliersItemPriceMin = 0;
 
@@ -6276,7 +6390,7 @@ export const CreateInventoryItemBody = zod.object({
     .array(
       zod
         .object({
-          name: zod.string().min(1),
+          name: zod.string().min(createInventoryItemBodySuppliersItemNameMin),
           price: zod
             .number()
             .min(createInventoryItemBodySuppliersItemPriceMin)
@@ -6293,6 +6407,8 @@ export const CreateInventoryItemBody = zod.object({
     .optional(),
   notes: zod.string().nullish(),
 });
+
+export const createInventoryItemResponseSuppliersItemNameMin = 1;
 
 export const createInventoryItemResponseSuppliersItemPriceMin = 0;
 
@@ -6312,7 +6428,7 @@ export const CreateInventoryItemResponse = zod.object({
   suppliers: zod.array(
     zod
       .object({
-        name: zod.string().min(1),
+        name: zod.string().min(createInventoryItemResponseSuppliersItemNameMin),
         price: zod
           .number()
           .min(createInventoryItemResponseSuppliersItemPriceMin)
@@ -6338,6 +6454,8 @@ export const UpdateInventoryItemParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const updateInventoryItemBodySuppliersItemNameMin = 1;
+
 export const updateInventoryItemBodySuppliersItemPriceMin = 0;
 
 export const updateInventoryItemBodySuppliersItemPreferredDefault = false;
@@ -6358,7 +6476,7 @@ export const UpdateInventoryItemBody = zod.object({
     .array(
       zod
         .object({
-          name: zod.string().min(1),
+          name: zod.string().min(updateInventoryItemBodySuppliersItemNameMin),
           price: zod
             .number()
             .min(updateInventoryItemBodySuppliersItemPriceMin)
@@ -6376,6 +6494,8 @@ export const UpdateInventoryItemBody = zod.object({
     .describe("Replaces the item's whole supplier list when present."),
   notes: zod.string().nullish(),
 });
+
+export const updateInventoryItemResponseSuppliersItemNameMin = 1;
 
 export const updateInventoryItemResponseSuppliersItemPriceMin = 0;
 
@@ -6395,7 +6515,7 @@ export const UpdateInventoryItemResponse = zod.object({
   suppliers: zod.array(
     zod
       .object({
-        name: zod.string().min(1),
+        name: zod.string().min(updateInventoryItemResponseSuppliersItemNameMin),
         price: zod
           .number()
           .min(updateInventoryItemResponseSuppliersItemPriceMin)
@@ -6525,6 +6645,167 @@ export const DeleteEquipmentParams = zod.object({
 });
 
 export const DeleteEquipmentResponse = zod.void();
+
+/**
+ * @summary List brewhouse equipment profiles, default first
+ */
+export const ListEquipmentProfilesResponseItem = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    batchSizeGallons: zod.number(),
+    efficiencyPercent: zod.number().describe("Brewhouse efficiency"),
+    boilOffGallonsPerHour: zod.number(),
+    trubLossGallons: zod
+      .number()
+      .describe("Wort left behind in the kettle and chiller"),
+    boilTimeMinutes: zod.int(),
+    isDefault: zod.boolean(),
+    notes: zod.string().nullish(),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+  })
+  .describe(
+    "A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.",
+  );
+export const ListEquipmentProfilesResponse = zod.array(
+  ListEquipmentProfilesResponseItem,
+);
+
+/**
+ * @summary Add an equipment profile. The first one becomes the default.
+ */
+export const createEquipmentProfileBodyNameMin = 1;
+
+export const createEquipmentProfileBodyBatchSizeGallonsExclusiveMin = 0;
+
+export const createEquipmentProfileBodyEfficiencyPercentExclusiveMin = 0;
+export const createEquipmentProfileBodyEfficiencyPercentMax = 100;
+
+export const createEquipmentProfileBodyBoilOffGallonsPerHourMin = 0;
+
+export const createEquipmentProfileBodyTrubLossGallonsMin = 0;
+
+export const createEquipmentProfileBodyBoilTimeMinutesMin = 0;
+
+export const CreateEquipmentProfileBody = zod.object({
+  name: zod.string().min(createEquipmentProfileBodyNameMin),
+  batchSizeGallons: zod
+    .number()
+    .gt(createEquipmentProfileBodyBatchSizeGallonsExclusiveMin),
+  efficiencyPercent: zod
+    .number()
+    .gt(createEquipmentProfileBodyEfficiencyPercentExclusiveMin)
+    .max(createEquipmentProfileBodyEfficiencyPercentMax),
+  boilOffGallonsPerHour: zod
+    .number()
+    .min(createEquipmentProfileBodyBoilOffGallonsPerHourMin),
+  trubLossGallons: zod
+    .number()
+    .min(createEquipmentProfileBodyTrubLossGallonsMin),
+  boilTimeMinutes: zod
+    .int()
+    .min(createEquipmentProfileBodyBoilTimeMinutesMin)
+    .optional(),
+  isDefault: zod.boolean().optional(),
+  notes: zod.string().nullish(),
+});
+
+export const CreateEquipmentProfileResponse = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    batchSizeGallons: zod.number(),
+    efficiencyPercent: zod.number().describe("Brewhouse efficiency"),
+    boilOffGallonsPerHour: zod.number(),
+    trubLossGallons: zod
+      .number()
+      .describe("Wort left behind in the kettle and chiller"),
+    boilTimeMinutes: zod.int(),
+    isDefault: zod.boolean(),
+    notes: zod.string().nullish(),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+  })
+  .describe(
+    "A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.",
+  );
+
+/**
+ * @summary Update an equipment profile. Setting isDefault clears it on every other profile.
+ */
+export const UpdateEquipmentProfileParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const updateEquipmentProfileBodyNameMin = 1;
+
+export const updateEquipmentProfileBodyBatchSizeGallonsExclusiveMin = 0;
+
+export const updateEquipmentProfileBodyEfficiencyPercentExclusiveMin = 0;
+export const updateEquipmentProfileBodyEfficiencyPercentMax = 100;
+
+export const updateEquipmentProfileBodyBoilOffGallonsPerHourMin = 0;
+
+export const updateEquipmentProfileBodyTrubLossGallonsMin = 0;
+
+export const updateEquipmentProfileBodyBoilTimeMinutesMin = 0;
+
+export const UpdateEquipmentProfileBody = zod.object({
+  name: zod.string().min(updateEquipmentProfileBodyNameMin).optional(),
+  batchSizeGallons: zod
+    .number()
+    .gt(updateEquipmentProfileBodyBatchSizeGallonsExclusiveMin)
+    .optional(),
+  efficiencyPercent: zod
+    .number()
+    .gt(updateEquipmentProfileBodyEfficiencyPercentExclusiveMin)
+    .max(updateEquipmentProfileBodyEfficiencyPercentMax)
+    .optional(),
+  boilOffGallonsPerHour: zod
+    .number()
+    .min(updateEquipmentProfileBodyBoilOffGallonsPerHourMin)
+    .optional(),
+  trubLossGallons: zod
+    .number()
+    .min(updateEquipmentProfileBodyTrubLossGallonsMin)
+    .optional(),
+  boilTimeMinutes: zod
+    .int()
+    .min(updateEquipmentProfileBodyBoilTimeMinutesMin)
+    .optional(),
+  isDefault: zod.boolean().optional(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateEquipmentProfileResponse = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    batchSizeGallons: zod.number(),
+    efficiencyPercent: zod.number().describe("Brewhouse efficiency"),
+    boilOffGallonsPerHour: zod.number(),
+    trubLossGallons: zod
+      .number()
+      .describe("Wort left behind in the kettle and chiller"),
+    boilTimeMinutes: zod.int(),
+    isDefault: zod.boolean(),
+    notes: zod.string().nullish(),
+    createdAt: zod.iso.datetime({ offset: true }),
+    updatedAt: zod.iso.datetime({ offset: true }),
+  })
+  .describe(
+    "A brewhouse setup. Volumes are in gallons; batch volume is what goes into the fermenter.",
+  );
+
+/**
+ * @summary Delete an equipment profile. Recipes using it keep their numbers and lose the link; if it was the default, the oldest remaining profile takes over.
+ */
+export const DeleteEquipmentProfileParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteEquipmentProfileResponse = zod.void();
 
 /**
  * @summary List all registered sensor devices with latest reading and assignment
@@ -7244,12 +7525,16 @@ export const SetBrewTempSensorBody = zod.object({
     ),
 });
 
+export const setBrewTempSensorResponseAppearanceAromaScoreMin = 1;
 export const setBrewTempSensorResponseAppearanceAromaScoreMax = 5;
 
+export const setBrewTempSensorResponseFlavorBalanceScoreMin = 1;
 export const setBrewTempSensorResponseFlavorBalanceScoreMax = 5;
 
+export const setBrewTempSensorResponseMouthfeelScoreMin = 1;
 export const setBrewTempSensorResponseMouthfeelScoreMax = 5;
 
+export const setBrewTempSensorResponseOverallScoreMin = 1;
 export const setBrewTempSensorResponseOverallScoreMax = 10;
 
 export const SetBrewTempSensorResponse = zod.object({
@@ -7288,22 +7573,22 @@ export const SetBrewTempSensorResponse = zod.object({
   abvActual: zod.number().nullish(),
   appearanceAromaScore: zod
     .int()
-    .min(1)
+    .min(setBrewTempSensorResponseAppearanceAromaScoreMin)
     .max(setBrewTempSensorResponseAppearanceAromaScoreMax)
     .nullish(),
   flavorBalanceScore: zod
     .int()
-    .min(1)
+    .min(setBrewTempSensorResponseFlavorBalanceScoreMin)
     .max(setBrewTempSensorResponseFlavorBalanceScoreMax)
     .nullish(),
   mouthfeelScore: zod
     .int()
-    .min(1)
+    .min(setBrewTempSensorResponseMouthfeelScoreMin)
     .max(setBrewTempSensorResponseMouthfeelScoreMax)
     .nullish(),
   overallScore: zod
     .int()
-    .min(1)
+    .min(setBrewTempSensorResponseOverallScoreMin)
     .max(setBrewTempSensorResponseOverallScoreMax)
     .nullish()
     .describe(
@@ -7756,13 +8041,14 @@ export const GetSystemStatsResponse = zod.object({
  * @summary Get recent periodic system health samples for trend charts
  */
 export const getSystemHealthHistoryQueryHoursDefault = 24;
+export const getSystemHealthHistoryQueryHoursMin = 1;
 export const getSystemHealthHistoryQueryHoursMax = 336;
 
 export const GetSystemHealthHistoryQueryParams = zod.object({
   hours: zod.coerce
     .number()
     .int()
-    .min(1)
+    .min(getSystemHealthHistoryQueryHoursMin)
     .max(getSystemHealthHistoryQueryHoursMax)
     .default(getSystemHealthHistoryQueryHoursDefault),
 });
@@ -7826,15 +8112,25 @@ export const GetHttpsStatusResponse = zod.object({
  */
 export const enableHttpsBodyNamesMax = 5;
 
+export const enableHttpsBodyHttpPortMin = 1;
 export const enableHttpsBodyHttpPortMax = 65535;
 
+export const enableHttpsBodyHttpsPortMin = 1;
 export const enableHttpsBodyHttpsPortMax = 65535;
 
 export const EnableHttpsBody = zod.object({
   ip: zod.string().describe("This host's LAN IPv4 address"),
   names: zod.array(zod.string()).max(enableHttpsBodyNamesMax).optional(),
-  httpPort: zod.int().min(1).max(enableHttpsBodyHttpPortMax).optional(),
-  httpsPort: zod.int().min(1).max(enableHttpsBodyHttpsPortMax).optional(),
+  httpPort: zod
+    .int()
+    .min(enableHttpsBodyHttpPortMin)
+    .max(enableHttpsBodyHttpPortMax)
+    .optional(),
+  httpsPort: zod
+    .int()
+    .min(enableHttpsBodyHttpsPortMin)
+    .max(enableHttpsBodyHttpsPortMax)
+    .optional(),
 });
 
 export const EnableHttpsResponse = zod.object({
@@ -7971,12 +8267,15 @@ export const ListOutputDevicesResponse = zod.array(
 /**
  * @summary Add a Shelly device. Its generation and model are detected from the device.
  */
+export const createOutputDeviceBodyNameMin = 1;
+
+export const createOutputDeviceBodyHostMin = 1;
 
 export const createOutputDeviceBodyChannelMin = 0;
 
 export const CreateOutputDeviceBody = zod.object({
-  name: zod.string().min(1),
-  host: zod.string().min(1),
+  name: zod.string().min(createOutputDeviceBodyNameMin),
+  host: zod.string().min(createOutputDeviceBodyHostMin),
   channel: zod.int().min(createOutputDeviceBodyChannelMin).optional(),
   username: zod.string().nullish(),
   password: zod.string().nullish(),
@@ -8099,9 +8398,10 @@ export const CreateOutputDeviceResponse = zod.object({
 /**
  * @summary Check that an address answers as a Shelly device (any generation), before adding it
  */
+export const probeOutputDeviceBodyHostMin = 1;
 
 export const ProbeOutputDeviceBody = zod.object({
-  host: zod.string().min(1),
+  host: zod.string().min(probeOutputDeviceBodyHostMin),
   username: zod.string().nullish(),
   password: zod.string().nullish(),
 });
@@ -8259,13 +8559,17 @@ export const UpdateOutputDeviceParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const updateOutputDeviceBodyNameMin = 1;
+
+export const updateOutputDeviceBodyHostMin = 1;
+
 export const updateOutputDeviceBodyChannelMin = 0;
 
 export const updateOutputDeviceBodyControlProbeIdMin = 0;
 
 export const UpdateOutputDeviceBody = zod.object({
-  name: zod.string().min(1).optional(),
-  host: zod.string().min(1).optional(),
+  name: zod.string().min(updateOutputDeviceBodyNameMin).optional(),
+  host: zod.string().min(updateOutputDeviceBodyHostMin).optional(),
   channel: zod.int().min(updateOutputDeviceBodyChannelMin).optional(),
   username: zod.string().nullish(),
   password: zod.string().nullish(),
@@ -8416,13 +8720,14 @@ export const SetOutputDeviceRelayParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const setOutputDeviceRelayBodyDurationSecMin = 1;
 export const setOutputDeviceRelayBodyDurationSecMax = 86400;
 
 export const SetOutputDeviceRelayBody = zod.object({
   on: zod.boolean(),
   durationSec: zod
     .int()
-    .min(1)
+    .min(setOutputDeviceRelayBodyDurationSecMin)
     .max(setOutputDeviceRelayBodyDurationSecMax)
     .optional()
     .describe(
@@ -8757,10 +9062,11 @@ export const ListFlowsResponse = zod.array(ListFlowsResponseItem);
 /**
  * @summary Create a flow. It starts disabled; enable it once it has no problems.
  */
+export const createFlowBodyNameMin = 1;
 export const createFlowBodyNameMax = 100;
 
 export const CreateFlowBody = zod.object({
-  name: zod.string().min(1).max(createFlowBodyNameMax),
+  name: zod.string().min(createFlowBodyNameMin).max(createFlowBodyNameMax),
   description: zod.string().nullish(),
   graph: zod
     .object({
@@ -8987,10 +9293,15 @@ export const UpdateFlowParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const updateFlowBodyNameMin = 1;
 export const updateFlowBodyNameMax = 100;
 
 export const UpdateFlowBody = zod.object({
-  name: zod.string().min(1).max(updateFlowBodyNameMax).optional(),
+  name: zod
+    .string()
+    .min(updateFlowBodyNameMin)
+    .max(updateFlowBodyNameMax)
+    .optional(),
   description: zod.string().nullish(),
   graph: zod
     .object({
@@ -9334,13 +9645,14 @@ export const ListFlowRunsParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const listFlowRunsQueryLimitMin = 1;
 export const listFlowRunsQueryLimitMax = 200;
 
 export const ListFlowRunsQueryParams = zod.object({
   limit: zod.coerce
     .number()
     .int()
-    .min(1)
+    .min(listFlowRunsQueryLimitMin)
     .max(listFlowRunsQueryLimitMax)
     .optional(),
 });

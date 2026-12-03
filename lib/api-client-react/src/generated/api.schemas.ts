@@ -2752,9 +2752,7 @@ export type GetSystemHealthHistoryParams = {
 };
 
 export type DeleteOutputDeviceParams = {
-  /**
-   * Remove it even if the relay can't be switched off first
-   */
+  /** Remove it even if the relay can't be switched off first */
   force?: boolean;
 };
 

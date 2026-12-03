@@ -34,7 +34,7 @@
     "esbuild": "^0.28.1",
     "esbuild-plugin-pino": "^2.3.3",
     "pino-pretty": "^13",
-    "thread-stream": "4.2.0",
-    "vitest": "^5.0.5"
+    "thread-stream": "4.2.1",
+    "vitest": "^5.1.1"
   }
 }

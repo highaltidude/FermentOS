@@ -4591,14 +4591,25 @@ components:
         days:
           type: integer
           nullable: true
-      required: [days]
+          description: Days to keep readings from packaged batches; null keeps them forever
+        unassignedDays:
+          type: integer
+          nullable: true
+          description: Days to keep sensor readings tied to no brew session (default 30); null keeps them forever
+      required: [days, unassignedDays]
 
     ReadingRetentionBody:
       type: object
+      description: Send either field or both; an omitted field is left unchanged
       properties:
         days:
           type: integer
           nullable: true
+          description: 0 or null keeps forever; otherwise 90, 180, 365 or 730
+        unassignedDays:
+          type: integer
+          nullable: true
+          description: 0 or null keeps forever; otherwise 7, 14, 30 or 90
 
     DefaultReadingsShownResponse:
       type: object

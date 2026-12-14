@@ -80,7 +80,7 @@ install to a tracked first batch.
 - **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Recipe scaling and batch cost are planned
 - **System health** — Live CPU, memory, disk, and network for the host, refreshed every 5 seconds, with historical trend charts (CPU history is the average over each 5-minute sample interval)
 - **Brew page layout** — Choose the order of the cards on a brew's page and hide the ones you don't use, such as the Heating & cooling chart if you have no relays. Set once in Settings, the same on every device
-- **Reading retention** — Optionally delete old readings from packaged batches each night to keep the database small. Off by default
+- **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
 - **Backups** — Local backups and scheduled SFTP export, restore from a file or from history, and a coverage audit that checks every database table is actually accounted for
 - **Updates and rollback** — Update from inside the app with a live progress bar, read the release notes in place, and roll back to a previous deploy in one click (bare-metal installs; Docker updates by rebuilding the image)
 - **API tokens** — Optionally lock the API so only clients you approve can reach it, with per-token read or write scopes. The browser UI keeps working either way
@@ -907,11 +907,18 @@ Only Brew Day, Fermenting, and Conditioning batches with a sensor assigned are
 monitored for alerts. Once a batch is **Packaged** it is finished, and a stale
 probe reading will never wake you up about it.
 
-Two housekeeping settings under **Settings → Brewing**: **Reading Retention**
-deletes readings older than the age you choose from packaged batches, along
-with old sensor readings that belong to no batch, every night. It is off until
-you turn it on, and what it deletes is gone. The default
-number of readings shown on a session page is set there too.
+Two housekeeping settings under **Settings → Brewing**. **Reading Retention**
+has two windows, both applied every night:
+- **Packaged batches** deletes readings older than the age you choose from
+  batches marked Packaged. It is off until you turn it on.
+- **Sensors not assigned to a brew** deletes readings older than 30 days from a
+  probe or iSpindel that isn't assigned to any batch, such as one left plugged
+  in between brews. Choose 7, 14, 30 or 90 days, or Forever to keep them all.
+  This one is on by default.
+
+Readings from active batches are never deleted, and every sensor keeps its most
+recent reading. What retention deletes is gone. The default number of readings
+shown on a session page is set there too.
 
 **Settings → Brewing → Brew Page Layout** sets the order of the cards on a brew's
 page, top to bottom: move a card with its arrows, or switch it off to hide it.
@@ -1843,7 +1850,7 @@ Each of these follows the same `GET`/`PUT` pattern, returning and accepting the 
 | Endpoint | Body | Notes |
 |----------|------|-------|
 | `/api/settings/inventory-enforcement` | `{ "enabled": boolean }` | Blocks starting a brew day if required ingredients aren't in stock |
-| `/api/settings/reading-retention` | `{ "days": 0 \| 90 \| 180 \| 365 \| 730 \| null }` | Nightly, deletes readings older than N days that belong to packaged sessions, and sensor readings not tied to any session; `0`/`null` keeps forever |
+| `/api/settings/reading-retention` | `{ "days": 0 \| 90 \| 180 \| 365 \| 730 \| null }` | Nightly retention. `days`: readings older than N days from packaged sessions (default off). `unassignedDays` (`0`, `7`, `14`, `30`, `90` or `null`): sensor readings tied to no session (default 30). An omitted field is left unchanged; `0`/`null` keeps forever. Each sensor's newest reading is always kept. GET returns both |
 | `/api/settings/brewery-name` | `{ "name": string \| null }` | Shown in the UI header |
 | `/api/settings/default-readings-shown` | `{ "count": 5 \| 10 \| 25 \| 50 \| 100 }` | Default number of readings shown on a fresh fermentation chart |
 | `/api/settings/brew-layout` | `{ "order": ["water", "dryHops", "tasting", …], "hidden": ["heatingCooling"] }` | The brew page's cards top to bottom, and the ones hidden. Sections: `water`, `dryHops`, `tasting`, `recipeAsBrewed`, `stageHistory`, `tempControl`, `heatingCooling`, `telemetry`, `sensors`, `sensorReadings`, `fermentationChart`, `referenceCharts`, `readings`. An unknown section is a `400`; one left out of `order` keeps its default place, so `GET` always lists all of them |

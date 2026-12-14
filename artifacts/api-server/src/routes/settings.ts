@@ -9,6 +9,7 @@ import {
   SetBreweryNameBody,
   SetSourceWaterBody,
   SetBrewLayoutBody,
+  SetReadingRetentionBody,
 } from "@workspace/api-zod";
 import { parseIdParam } from "../lib/http";
 import { normalizeBrewLayout, parseBrewLayout } from "../lib/brewLayout";
@@ -17,7 +18,13 @@ import {
   setInventoryEnforcementEnabled,
 } from "../services/inventoryEnforcement";
 import { getUnitSystem, setUnitSystem } from "../services/unitSystem";
-import { getRetentionDays, setRetentionDays } from "../services/readingRetention.js";
+import {
+  getRetentionDays,
+  setRetentionDays,
+  getUnassignedRetentionDays,
+  setUnassignedRetentionDays,
+} from "../services/readingRetention.js";
+import { VALID_RETENTION_DAYS, VALID_UNASSIGNED_RETENTION_DAYS } from "../services/retentionDays.js";
 import { getConfigValue, setConfigValue } from "../services/appConfig";
 import { getBreweryName, setBreweryName } from "../services/breweryName";
 import { getAutoConditioning, setAutoConditioning } from "../services/autoConditioning";
@@ -106,21 +113,28 @@ router.delete("/settings/styles/:id", async (req, res) => {
   return res.status(204).send();
 });
 
-const VALID_RETENTION_DAYS = new Set([0, 90, 180, 365, 730]);
+async function readingRetention() {
+  const [days, unassignedDays] = await Promise.all([getRetentionDays(), getUnassignedRetentionDays()]);
+  return { days, unassignedDays };
+}
 
 router.get("/settings/reading-retention", async (_req, res) => {
-  const days = await getRetentionDays();
-  return res.json({ days });
+  return res.json(await readingRetention());
 });
 
 router.put("/settings/reading-retention", async (req, res) => {
-  const { days } = req.body as { days: unknown };
-  if (days !== null && (typeof days !== "number" || !VALID_RETENTION_DAYS.has(days))) {
+  const body = SetReadingRetentionBody.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "days and unassignedDays must be whole numbers or null" });
+  const { days, unassignedDays } = body.data;
+  if (days != null && !VALID_RETENTION_DAYS.has(days)) {
     return res.status(400).json({ error: "days must be null, 0, 90, 180, 365, or 730" });
   }
-  await setRetentionDays(days as number | null);
-  const saved = await getRetentionDays();
-  return res.json({ days: saved });
+  if (unassignedDays != null && !VALID_UNASSIGNED_RETENTION_DAYS.has(unassignedDays)) {
+    return res.status(400).json({ error: "unassignedDays must be null, 0, 7, 14, 30, or 90" });
+  }
+  if (days !== undefined) await setRetentionDays(days);
+  if (unassignedDays !== undefined) await setUnassignedRetentionDays(unassignedDays);
+  return res.json(await readingRetention());
 });
 
 router.get("/settings/brewery-name", async (_req, res) => {

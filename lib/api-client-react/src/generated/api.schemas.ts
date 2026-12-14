@@ -1798,13 +1798,32 @@ export interface SourceWater {
 }
 
 export interface ReadingRetentionResponse {
-  /** @nullable */
+  /**
+   * Days to keep readings from packaged batches; null keeps them forever
+   * @nullable
+   */
   days: number | null;
+  /**
+   * Days to keep sensor readings tied to no brew session (default 30); null keeps them forever
+   * @nullable
+   */
+  unassignedDays: number | null;
 }
 
+/**
+ * Send either field or both; an omitted field is left unchanged
+ */
 export interface ReadingRetentionBody {
-  /** @nullable */
+  /**
+   * 0 or null keeps forever; otherwise 90, 180, 365 or 730
+   * @nullable
+   */
   days?: number | null;
+  /**
+   * 0 or null keeps forever; otherwise 7, 14, 30 or 90
+   * @nullable
+   */
+  unassignedDays?: number | null;
 }
 
 export interface DefaultReadingsShownResponse {

@@ -1,5 +1,5 @@
 import cron from "node-cron";
-import { eq, lt, and, isNull, or, inArray } from "drizzle-orm";
+import { eq, lt, and, isNull, inArray, notInArray, sql } from "drizzle-orm";
 import {
   db,
   sensorReadingsTable,
@@ -10,73 +10,111 @@ import {
 } from "@workspace/db";
 import { logger } from "../lib/logger.js";
 import { getConfigValue, setConfigValue } from "./appConfig.js";
+import { DEFAULT_UNASSIGNED_RETENTION_DAYS, parseRetentionDays } from "./retentionDays.js";
 
 // Fixed retention window for system health history samples, independent of
-// the user-configurable reading_retention_days setting above.
+// the user-configurable reading retention settings below.
 const SYSTEM_HEALTH_RETENTION_DAYS = 14;
 // Brew Flow run log, likewise fixed.
 const FLOW_RUN_RETENTION_DAYS = 14;
 
+// Readings from packaged batches. Off until the user turns it on.
 const CONFIG_KEY = "reading_retention_days";
+// Sensor readings tied to no brew session: a probe left plugged in between
+// batches, or an iSpindel logging before it was assigned. Kept for a short
+// window for troubleshooting, then dropped. On by default.
+const UNASSIGNED_CONFIG_KEY = "unassigned_reading_retention_days";
 
 export async function getRetentionDays(): Promise<number | null> {
-  const value = await getConfigValue(CONFIG_KEY);
-  if (!value) return null;
-  const days = parseInt(value, 10);
-  if (!Number.isFinite(days) || days <= 0) return null;
-  return days;
+  return parseRetentionDays(await getConfigValue(CONFIG_KEY), null);
 }
 
 export async function setRetentionDays(days: number | null): Promise<void> {
-  const value = days == null || days <= 0 ? "0" : String(days);
-  await setConfigValue(CONFIG_KEY, value);
+  await setConfigValue(CONFIG_KEY, days == null || days <= 0 ? "0" : String(days));
 }
 
-async function runRetentionCleanup(): Promise<{ deletedFermentation: number; deletedSensor: number }> {
-  const days = await getRetentionDays();
-  if (!days) return { deletedFermentation: 0, deletedSensor: 0 };
+export async function getUnassignedRetentionDays(): Promise<number | null> {
+  return parseRetentionDays(await getConfigValue(UNASSIGNED_CONFIG_KEY), DEFAULT_UNASSIGNED_RETENTION_DAYS);
+}
 
-  const cutoff = new Date(Date.now() - days * 86_400_000);
+export async function setUnassignedRetentionDays(days: number | null): Promise<void> {
+  await setConfigValue(UNASSIGNED_CONFIG_KEY, days == null || days <= 0 ? "0" : String(days));
+}
 
-  // Find all packaged brew session IDs
-  const packagedSessions = await db
-    .select({ id: brewSessionsTable.id })
-    .from(brewSessionsTable)
-    .where(eq(brewSessionsTable.status, "packaged"));
-  const packagedIds = packagedSessions.map((r) => r.id);
+// Each device's newest reading is never deleted, so a sensor that has been
+// offline longer than the window still shows its last value.
+function newestReadingPerDevice() {
+  return db
+    .select({ id: sql<number>`max(${sensorReadingsTable.id})` })
+    .from(sensorReadingsTable)
+    .groupBy(sensorReadingsTable.deviceId);
+}
 
-  // Delete fermentation readings older than cutoff that belong to packaged sessions
+async function runRetentionCleanup(): Promise<{
+  deletedFermentation: number;
+  deletedSensor: number;
+  deletedUnassigned: number;
+}> {
+  const [days, unassignedDays] = await Promise.all([getRetentionDays(), getUnassignedRetentionDays()]);
   let deletedFermentation = 0;
-  if (packagedIds.length > 0) {
-    const fermentResult = await db
-      .delete(fermentationReadingsTable)
-      .where(
-        and(
-          lt(fermentationReadingsTable.readingAt, cutoff),
-          inArray(fermentationReadingsTable.brewSessionId, packagedIds),
-        ),
-      )
-      .returning({ id: fermentationReadingsTable.id });
-    deletedFermentation = fermentResult.length;
+  let deletedSensor = 0;
+  let deletedUnassigned = 0;
+
+  if (days) {
+    const cutoff = new Date(Date.now() - days * 86_400_000);
+
+    const packagedSessions = await db
+      .select({ id: brewSessionsTable.id })
+      .from(brewSessionsTable)
+      .where(eq(brewSessionsTable.status, "packaged"));
+    const packagedIds = packagedSessions.map((r) => r.id);
+
+    if (packagedIds.length > 0) {
+      const fermentResult = await db
+        .delete(fermentationReadingsTable)
+        .where(
+          and(
+            lt(fermentationReadingsTable.readingAt, cutoff),
+            inArray(fermentationReadingsTable.brewSessionId, packagedIds),
+          ),
+        )
+        .returning({ id: fermentationReadingsTable.id });
+      deletedFermentation = fermentResult.length;
+
+      const sensorResult = await db
+        .delete(sensorReadingsTable)
+        .where(
+          and(
+            lt(sensorReadingsTable.receivedAt, cutoff),
+            inArray(sensorReadingsTable.brewSessionId, packagedIds),
+            notInArray(sensorReadingsTable.id, newestReadingPerDevice()),
+          ),
+        )
+        .returning({ id: sensorReadingsTable.id });
+      deletedSensor = sensorResult.length;
+    }
   }
 
-  // Delete sensor readings older than cutoff where brewSessionId is null or belongs to a packaged session
-  let deletedSensor = 0;
-  const sensorResult = await db
-    .delete(sensorReadingsTable)
-    .where(
-      and(
-        lt(sensorReadingsTable.receivedAt, cutoff),
-        packagedIds.length > 0
-          ? or(isNull(sensorReadingsTable.brewSessionId), inArray(sensorReadingsTable.brewSessionId, packagedIds))
-          : isNull(sensorReadingsTable.brewSessionId),
-      ),
-    )
-    .returning({ id: sensorReadingsTable.id });
-  deletedSensor = sensorResult.length;
+  if (unassignedDays) {
+    const cutoff = new Date(Date.now() - unassignedDays * 86_400_000);
+    const result = await db
+      .delete(sensorReadingsTable)
+      .where(
+        and(
+          lt(sensorReadingsTable.receivedAt, cutoff),
+          isNull(sensorReadingsTable.brewSessionId),
+          notInArray(sensorReadingsTable.id, newestReadingPerDevice()),
+        ),
+      )
+      .returning({ id: sensorReadingsTable.id });
+    deletedUnassigned = result.length;
+  }
 
-  logger.info({ cutoff, deletedFermentation, deletedSensor }, "Reading retention cleanup complete");
-  return { deletedFermentation, deletedSensor };
+  logger.info(
+    { days, unassignedDays, deletedFermentation, deletedSensor, deletedUnassigned },
+    "Reading retention cleanup complete",
+  );
+  return { deletedFermentation, deletedSensor, deletedUnassigned };
 }
 
 async function pruneSystemHealthSamples(): Promise<{ deleted: number }> {

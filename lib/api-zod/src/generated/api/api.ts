@@ -5784,18 +5784,49 @@ export const SetSourceWaterResponse = zod.object({
  * @summary Get the reading retention window
  */
 export const GetReadingRetentionResponse = zod.object({
-  days: zod.int().nullable(),
+  days: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep readings from packaged batches; null keeps them forever",
+    ),
+  unassignedDays: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep sensor readings tied to no brew session (default 30); null keeps them forever",
+    ),
 });
 
 /**
  * @summary Set the reading retention window
  */
-export const SetReadingRetentionBody = zod.object({
-  days: zod.int().nullish(),
-});
+export const SetReadingRetentionBody = zod
+  .object({
+    days: zod
+      .int()
+      .nullish()
+      .describe("0 or null keeps forever; otherwise 90, 180, 365 or 730"),
+    unassignedDays: zod
+      .int()
+      .nullish()
+      .describe("0 or null keeps forever; otherwise 7, 14, 30 or 90"),
+  })
+  .describe("Send either field or both; an omitted field is left unchanged");
 
 export const SetReadingRetentionResponse = zod.object({
-  days: zod.int().nullable(),
+  days: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep readings from packaged batches; null keeps them forever",
+    ),
+  unassignedDays: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep sensor readings tied to no brew session (default 30); null keeps them forever",
+    ),
 });
 
 /**

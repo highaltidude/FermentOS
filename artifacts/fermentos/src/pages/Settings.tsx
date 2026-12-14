@@ -170,7 +170,7 @@ export default function Settings() {
                 <h2 className="text-sm font-semibold text-foreground">Reading Retention</h2>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Automatically delete old fermentation and sensor readings from packaged sessions to keep your database small.
+                Automatically delete old readings from packaged batches and unassigned sensors to keep your database small.
               </p>
             </div>
             <div className="p-4">

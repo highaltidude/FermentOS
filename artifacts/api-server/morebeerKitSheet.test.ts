@@ -158,6 +158,30 @@ function sheet(sections: { heading: string; x: number; y: number; lines: string[
 }
 
 describe("other sheet shapes", () => {
+  const kit = (extra: string): PdfPage[] => {
+    const pages = sheet([
+      { heading: "ALL-GRAIN KIT", x: 60, y: 200, lines: ["10 lbs 2-Row"] },
+      { heading: "HOPS", x: 60, y: 300, lines: ["1 oz Cascade – Boil 60 min"] },
+    ]);
+    pages[0]!.items.push({ str: extra, x: 60, y: 600, width: 400, height: 10 });
+    return pages;
+  };
+
+  it("doesn't take a volume of water in the tips for the batch size", () => {
+    const draft = parsed(kit("Steep the grains in 2.5 gallons of water at 155°F for 30 minutes."));
+    expect(draft.batchSizeGallons).toBe(5);
+    expect(draft.batchSizeAssumed).toBe(true);
+    expect(draft.warnings.map((w) => w.code)).toContain("assumed_batch_size");
+  });
+
+  it("reads a batch size the sheet does state", () => {
+    for (const text of ["This is a 10 gallon batch.", "A 10-gallon kit", "Makes 10 gallons of beer"]) {
+      const draft = parsed(kit(text));
+      expect(draft.batchSizeGallons, text).toBe(10);
+      expect(draft.batchSizeAssumed, text).toBe(false);
+    }
+  });
+
   it("reads a single-version sheet as an ordinary recipe", () => {
     const draft = parsed(
       sheet([

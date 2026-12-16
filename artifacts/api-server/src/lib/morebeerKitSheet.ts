@@ -708,8 +708,12 @@ export function parseMorebeerKitSheet(rawPages: PdfPage[]): KitSheetParseResult 
   };
 
   // ── Batch size ──
+  // Only wording that states a batch size counts. Any "N gallons" would also
+  // catch the tips' "steep the grains in 2.5 gallons of water".
   const allText = pages.flat().map((i) => i.str).join(" ");
-  const gallons = /(\d+(?:\.\d+)?)[\s-]*gal(?:lon)?s?\b/i.exec(allText);
+  const gallons =
+    /(\d+(?:\.\d+)?)[\s-]*gal(?:lon)?s?\.?\s+(?:batch|kit|recipe)\b/i.exec(allText) ??
+    /\b(?:makes|yields)\s+(?:a\s+)?(\d+(?:\.\d+)?)[\s-]*gal/i.exec(allText);
   const batchSizeGallons = gallons ? Number(gallons[1]) : DEFAULT_BATCH_GALLONS;
   if (!gallons) {
     warnings.push({

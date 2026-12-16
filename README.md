@@ -215,7 +215,8 @@ When the sheet covers the LME, DME and All-Grain kits, all three are saved as
 **one recipe with three versions**. Shared ingredients appear once; the ones
 that differ are marked with the versions they belong to. The recipe page shows
 one version at a time, and each ingredient's **Used in** setting can be changed
-when you edit it. MoreBeer kits are 5 gallons, which is what the import assumes.
+when you edit it. MoreBeer kits are 5 gallons, which is what the import assumes unless the sheet
+states a batch size ("10 gallon batch"). Volumes of water in the tips don't count.
 
 A Northern Brewer sheet is one version: extract and all-grain kits come with
 their own sheets. Its hop times, stats box and suggested yeasts are read from

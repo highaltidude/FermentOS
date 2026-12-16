@@ -65,6 +65,7 @@ install to a tracked first batch.
 - **Optional HTTPS** — Turn it on from Settings (or with one command) to put FermentOS behind HTTPS with its own local certificate authority, for the full app install and the screen staying awake during the boil. iSpindel and Home Assistant stay on plain HTTP. See [Serve FermentOS over HTTPS](#serve-fermentos-over-https-optional)
 - **Tasting and rating** — Score a finished batch on appearance and aroma, flavor and balance, and mouthfeel and carbonation (1–5 each) plus an overall 1–10, tag off-flavors, note whether you would brew it again, and attach a photo. Scores roll up to an average on the recipe, so each recipe carries the record of every batch brewed from it
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
+- **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
 - **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
@@ -77,7 +78,7 @@ install to a tracked first batch.
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
-- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Recipe scaling and batch cost are planned
+- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Batch cost is planned
 - **System health** — Live CPU, memory, disk, and network for the host, refreshed every 5 seconds, with historical trend charts (CPU history is the average over each 5-minute sample interval)
 - **Brew page layout** — Choose the order of the cards on a brew's page and hide the ones you don't use, such as the Heating & cooling chart if you have no relays. Set once in Settings, the same on every device
 - **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
@@ -285,7 +286,9 @@ otherwise the cheapest is shown. You can skip this entirely and come back to it.
 It becomes required only if you turn on **Settings → Brewing → Ingredient
 Enforcement**, which stops you starting a brew day when you are short of
 something and tells you exactly what is missing. When the brew does start, the
-recipe's ingredients are deducted from stock, oldest purchase first. It applies
+recipe's ingredients are deducted from stock, oldest purchase first, scaled to
+the session's batch size: a 10 gal batch of a 5 gal recipe takes twice as much.
+It applies
 only to sessions started from a recipe, and an ingredient matches stock only
 when the name, type and unit are all the same — there is no unit conversion.
 An ingredient listed more than once — a hop at 45 minutes, at flameout and as a
@@ -298,6 +301,12 @@ deducted.
 Open the recipe and click **Start Brew Session**, or go to **Brew Log → New
 Session** and choose the recipe from the dropdown. Either way FermentOS fills in
 the name, batch size, and fermentation and conditioning temperature ranges for you.
+
+If you change the batch size when you start the session, the ingredient amounts
+follow it. The boil timer, its alerts and the dry hop reminders show the amounts
+for this batch, with a note that they were scaled, and the stock check uses them
+too. Changing the batch size later updates what the boil timer and reminders
+show, but stock that was already deducted stays as it was.
 
 If the recipe has several versions (an imported kit), you are asked **which
 version you are brewing**. That choice decides what is taken from stock and
@@ -392,6 +401,15 @@ recipe. You get a copy (named "… v2" by default) with the same ingredients,
 steps and Brew Flow links to change as you like. The recipe page links a fork to
 the recipe it came from and lists its own forks, and the Batch History card adds
 the batch count and average score across every version.
+
+To brew a recipe at a different size, click **Scale**. Enter the new batch size
+(in gallons, or litres on a metric setup) and the dialog shows every ingredient's
+old and new amount before you save. You get a copy, named like "Pale Ale
+(10 gal)", linked to the original as a fork. Every amount and the water salts
+change by the same ratio, so OG, IBU and colour stay the same. Whole items such
+as yeast packs and Whirlfloc tabs round up. Step text is copied as written, so
+check any amounts typed into it. If the recipe uses a brewhouse profile, the
+dialog shows the new pre-boil volume so you can check it fits your kettle.
 
 ---
 
@@ -1382,7 +1400,7 @@ response shape, is [`lib/api-spec/openapi.yaml`](lib/api-spec/openapi.yaml).
 | GET | `/api/recipes/:id` | Get a recipe with its ingredients, steps, batch rating summary, and fork lineage |
 | PUT | `/api/recipes/:id` | Update a recipe |
 | DELETE | `/api/recipes/:id` | Delete a recipe (its forks move up to its own parent) |
-| POST | `/api/recipes/:id/fork` | Copy a recipe, its ingredients, steps and Brew Flow links into a new recipe forked from it |
+| POST | `/api/recipes/:id/fork` | Copy a recipe, its ingredients, steps and Brew Flow links into a new recipe forked from it, optionally scaled to a new batch size |
 | GET | `/api/recipes/:id/history` | The recipe's brews, newest first, with what changed between each and since the last one |
 | GET | `/api/recipes/styles` | Recipe counts grouped by style |
 | GET | `/api/recipes/:id/ingredients` | List ingredients for a recipe |
@@ -1453,7 +1471,12 @@ Ingredients are returned in the order they were added.
 
 **Forks and version history.** `POST /api/recipes/:id/fork` takes an optional
 `{ "name": "Pacific IPA v2" }` (the default is the parent's name with the next
-version number) and returns `201` with the new recipe. Every recipe carries
+version number) and returns `201` with the new recipe. Add `"batchSizeGallons"`
+(a number above 0) to scale the copy: ingredient amounts and water salts
+change by the ratio of the new batch size to the old, items in whole units
+(`pkg`, `each`, `tab` and the like) round up, and OG, IBU and colour are copied
+unchanged. The default name for a scaled copy is the parent's name with the new
+size, e.g. "Pacific IPA (10 gal)". Every recipe carries
 `parentRecipeId`; `GET /api/recipes/:id` adds `parent` and `forks` (each
 `{ id, name }`) and `familyStats` (`recipeCount`, `batchCount`,
 `ratedBatchCount`, `avgScore` across the recipe and every recipe related to it

@@ -31,6 +31,7 @@ import {
   type BoilAlertGroup,
 } from "@/lib/boil";
 import { ingredientsForVariant, resolveSessionVariant, VARIANT_LABELS } from "@/lib/recipeVariants";
+import { scaleFactor, scaleIngredients } from "@/lib/recipeScale";
 import { unlockBoilAudio, boilBeep, boilVibrate, useWakeLock, wakeLockSupported } from "@/lib/boilAlerts";
 
 function groupLabel(g: BoilAlertGroup): string {
@@ -123,11 +124,13 @@ export default function BoilSession() {
   const now = useNow(phase === "running", 250);
   const wakeLockHeld = useWakeLock(phase === "running" || phase === "paused");
 
-  // Only the additions for the version of the recipe this batch is brewing.
+  // Only the additions for the version of the recipe this batch is brewing,
+  // scaled to this batch's size when it differs from the recipe's.
   const variant = resolveSessionVariant(recipe?.variants, session?.recipeVariant);
+  const factor = scaleFactor(recipe?.batchSizeGallons, session?.batchSizeGallons);
   const ingredients = useMemo(
-    () => ingredientsForVariant(recipe?.ingredients ?? [], variant),
-    [recipe?.ingredients, variant],
+    () => scaleIngredients(ingredientsForVariant(recipe?.ingredients ?? [], variant), factor),
+    [recipe?.ingredients, variant, factor],
   );
   const suggested = recipe ? suggestedBoilMinutes(recipe.steps, ingredients) : 60;
   const [minutesInput, setMinutesInput] = useState<string>("");
@@ -212,6 +215,13 @@ export default function BoilSession() {
           <p className="text-xs text-muted-foreground flex items-center gap-1"><Flame className="w-3 h-3 text-orange-500" />Boil</p>
         </div>
       </div>
+
+      {factor !== 1 && recipe && (
+        <p className="text-xs text-muted-foreground">
+          Amounts scaled from the <Link href={`/recipes/${recipe.id}`} className="underline">recipe's</Link>{" "}
+          {recipe.batchSizeGallons} gal to this {session.batchSizeGallons} gal batch.
+        </p>
+      )}
 
       {/* Countdown */}
       <div className="bg-card border border-card-border rounded-lg p-5 text-center space-y-3">

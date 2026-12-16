@@ -18,6 +18,7 @@ import {
   type DryHopItem,
 } from "../lib/dryHopSchedule.js";
 import { ingredientsForVariant, resolveSessionVariant } from "../lib/recipeVariants.js";
+import { scaleFactor, scaleIngredients } from "../lib/recipeScale.js";
 import { getNotifyConfig } from "./notifications.js";
 import { recordFiringAlert, resolveAlert } from "./alertState.js";
 import { stageStartedAt } from "./brewStage.js";
@@ -32,10 +33,15 @@ import { stageStartedAt } from "./brewStage.js";
  * stage". A batch with no such entry has nothing scheduled yet.
  */
 
-async function loadDryHopIngredients(recipeId: number | null, sessionVariant: string | null): Promise<DryHopIngredient[]> {
+/** Scaled to the session's batch size, which can differ from the recipe's. */
+async function loadDryHopIngredients(
+  recipeId: number | null,
+  sessionVariant: string | null,
+  sessionGallons: number,
+): Promise<DryHopIngredient[]> {
   if (recipeId == null) return [];
   const [recipe] = await db
-    .select({ variants: recipesTable.variants })
+    .select({ variants: recipesTable.variants, batchSizeGallons: recipesTable.batchSizeGallons })
     .from(recipesTable)
     .where(eq(recipesTable.id, recipeId));
   const ingredients = await db
@@ -51,13 +57,16 @@ async function loadDryHopIngredients(recipeId: number | null, sessionVariant: st
     .from(recipeIngredientsTable)
     .where(and(eq(recipeIngredientsTable.recipeId, recipeId), eq(recipeIngredientsTable.use, "dry_hop")))
     .orderBy(asc(recipeIngredientsTable.id));
-  return ingredientsForVariant(ingredients, resolveSessionVariant(recipe?.variants, sessionVariant));
+  return scaleIngredients(
+    ingredientsForVariant(ingredients, resolveSessionVariant(recipe?.variants, sessionVariant)),
+    scaleFactor(recipe?.batchSizeGallons, sessionGallons),
+  );
 }
 
-type SessionFields = Pick<BrewSession, "id" | "recipeId" | "recipeVariant" | "status" | "dryHopAddedIds">;
+type SessionFields = Pick<BrewSession, "id" | "recipeId" | "recipeVariant" | "status" | "dryHopAddedIds" | "batchSizeGallons">;
 
 export async function scheduleForSession(session: SessionFields, now = Date.now()): Promise<DryHopItem[]> {
-  const ingredients = await loadDryHopIngredients(session.recipeId, session.recipeVariant);
+  const ingredients = await loadDryHopIngredients(session.recipeId, session.recipeVariant, session.batchSizeGallons);
   if (ingredients.length === 0) return [];
   return dryHopSchedule(ingredients, {
     conditioningStartedAt: await stageStartedAt(session.id, "conditioning"),
@@ -92,6 +101,7 @@ export async function runDryHopCheck(): Promise<void> {
       recipeVariant: brewSessionsTable.recipeVariant,
       status: brewSessionsTable.status,
       dryHopAddedIds: brewSessionsTable.dryHopAddedIds,
+      batchSizeGallons: brewSessionsTable.batchSizeGallons,
     })
     .from(brewSessionsTable)
     .where(inArray(brewSessionsTable.status, [...ACTIVE_BREW_STATUSES]));

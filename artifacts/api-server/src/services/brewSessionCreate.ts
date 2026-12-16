@@ -76,7 +76,7 @@ export async function createBrewSession(data: CreateBrewSessionInput): Promise<C
 
   if (recipeId && (await isInventoryEnforcementEnabled())) {
     return db.transaction(async (tx) => {
-      const result = await consumeRecipeIngredientsTx(tx, recipeId, recipeVariant);
+      const result = await consumeRecipeIngredientsTx(tx, recipeId, recipeVariant, data.batchSizeGallons ?? null);
       if (!result.ok) {
         // Rolling back is required so the FOR UPDATE locks release without
         // half-applying any deductions. Throwing aborts the transaction.

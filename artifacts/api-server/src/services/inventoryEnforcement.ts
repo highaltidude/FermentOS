@@ -3,10 +3,12 @@ import {
   db,
   inventoryTable,
   recipeIngredientsTable,
+  recipesTable,
 } from "@workspace/db";
 import { getConfigValue, setConfigValue } from "./appConfig";
 import { planInventoryConsumption, type InventoryShortage } from "../lib/inventoryPlan";
 import { ingredientsForVariant, type RecipeVariant } from "../lib/recipeVariants";
+import { scaleFactor, scaleIngredients } from "../lib/recipeScale";
 
 export type { InventoryShortage };
 
@@ -33,21 +35,32 @@ export async function setInventoryEnforcementEnabled(value: boolean): Promise<vo
  *
  * For a recipe with several versions, pass the one being brewed so only its
  * ingredients are counted. The matching rules live in planInventoryConsumption.
+ *
+ * Amounts are scaled to the batch being brewed: a 10 gal brew of a 5 gal
+ * recipe takes twice the stock. Pass null to use the recipe's own amounts.
  */
 export async function consumeRecipeIngredientsTx(
   tx: Tx,
   recipeId: number,
   variant: RecipeVariant | null,
+  batchSizeGallons: number | null,
 ): Promise<
   | { ok: true; consumed: number }
   | { ok: false; shortages: InventoryShortage[] }
 > {
-  const ingredients = ingredientsForVariant(
-    await tx
-      .select()
-      .from(recipeIngredientsTable)
-      .where(eq(recipeIngredientsTable.recipeId, recipeId)),
-    variant,
+  const [recipe] = await tx
+    .select({ batchSizeGallons: recipesTable.batchSizeGallons })
+    .from(recipesTable)
+    .where(eq(recipesTable.id, recipeId));
+  const ingredients = scaleIngredients(
+    ingredientsForVariant(
+      await tx
+        .select()
+        .from(recipeIngredientsTable)
+        .where(eq(recipeIngredientsTable.recipeId, recipeId)),
+      variant,
+    ),
+    scaleFactor(recipe?.batchSizeGallons, batchSizeGallons),
   );
 
   if (ingredients.length === 0) return { ok: true, consumed: 0 };

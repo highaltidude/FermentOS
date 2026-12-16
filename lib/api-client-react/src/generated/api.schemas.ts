@@ -877,8 +877,13 @@ export type RecipeWithIngredients = Recipe & {
 };
 
 export interface ForkRecipeBody {
-  /** Name for the fork. Defaults to the parent's name with the next version number, e.g. "Pale Ale v2". */
+  /** Name for the fork. Defaults to the parent's name with the next version number, e.g. "Pale Ale v2", or with the new batch size when scaling, e.g. "Pale Ale (10 gal)". */
   name?: string;
+  /**
+   * Scale the fork to this batch size. Ingredient amounts and water salts change by the same ratio; whole items such as yeast packs round up. Gravity, IBU and colour are copied unchanged.
+   * @exclusiveMinimum 0
+   */
+  batchSizeGallons?: number;
 }
 
 export interface RecipeSnapshotIngredient {

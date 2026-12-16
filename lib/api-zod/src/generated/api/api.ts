@@ -4517,6 +4517,7 @@ export const UpdateBrewSessionResponse = zod.object({
 });
 
 /**
+ * A batch still on brew day gives back the stock ingredient enforcement took for it. Past brew day the ingredients were used, so stock stays as is.
  * @summary Delete a brew session
  */
 export const DeleteBrewSessionParams = zod.object({

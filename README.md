@@ -66,7 +66,7 @@ install to a tracked first batch.
 - **Tasting and rating** — Score a finished batch on appearance and aroma, flavor and balance, and mouthfeel and carbonation (1–5 each) plus an overall 1–10, tag off-flavors, note whether you would brew it again, and attach a photo. Scores roll up to an average on the recipe, so each recipe carries the record of every batch brewed from it
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
-- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one
+- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
 - **Auto-advance to Conditioning** — Move a sensor-monitored batch on once it has attenuated and its gravity has stopped moving. It is checked in the background every five minutes, whether or not anyone has the app open, can notify you when it happens, and can be set globally or per batch
@@ -295,6 +295,16 @@ An ingredient listed more than once — a hop at 45 minutes, at flameout and as 
 dry hop — is added up first, so the check is against the total. For a recipe
 with several versions, only the version you are brewing is checked and
 deducted.
+
+The deduction follows the batch afterwards. Point a session at another recipe
+or version and the old ingredients go back to stock and the new ones are taken
+instead; change its batch size while it is still on brew day and the amounts
+are redone for the new size. If the new amounts are short, nothing changes and
+you are told what is missing. Delete a session on brew day — made by mistake,
+or not brewed after all — and what it took goes back. Past brew day the
+ingredients were used, so deleting the session or editing its batch size leaves
+stock alone. Sessions started before this was tracked, or with enforcement
+off, never touch stock when edited.
 
 **4. Start a brew session**
 
@@ -1604,8 +1614,8 @@ Must contain every step ID belonging to the recipe, or the request is rejected.
 | POST | `/api/brew-sessions` | Create a brew session |
 | GET | `/api/brew-sessions/:id` | Get a brew session with status log |
 | GET | `/api/brew-sessions/:id/recipe-snapshot` | The recipe as this batch was brewed, and what has changed in it since |
-| PUT | `/api/brew-sessions/:id` | Update a brew session |
-| DELETE | `/api/brew-sessions/:id` | Delete a brew session |
+| PUT | `/api/brew-sessions/:id` | Update a brew session (`409` if a new recipe, version or brew-day batch size is short of stock) |
+| DELETE | `/api/brew-sessions/:id` | Delete a brew session (on brew day, its deducted stock goes back) |
 | GET | `/api/brew-sessions/:id/readings` | List fermentation readings |
 | POST | `/api/brew-sessions/:id/readings` | Add a fermentation reading |
 | DELETE | `/api/readings/:id` | Delete a fermentation reading |
@@ -1659,8 +1669,13 @@ version's ingredients are counted.
 
 `PUT /api/brew-sessions/:id` accepts the same fields, plus
 `autoAdvanceToConditioning` (`true` | `false` | `null` to follow the global
-setting) and `tastingNotes`. Changing `recipeVariant` afterwards changes what
-the boil timer lists but does not return or re-deduct stock. Setting `status` to `packaged` unassigns any sensor
+setting) and `tastingNotes`. Changing `recipeId` or `recipeVariant` afterwards
+changes what the boil timer lists, and on a session that took stock it gives
+the old ingredients back and takes the new ones; so does changing
+`batchSizeGallons` while the session is on brew day. If the new amounts are
+short it returns `409` with `shortages`, as above, and changes nothing.
+`DELETE /api/brew-sessions/:id` gives the stock back for a session still on
+brew day. Setting `status` to `packaged` unassigns any sensor
 on the session. Setting `status` from `conditioning` back to `fermenting` while
 auto-advance is on for the batch also sets `autoAdvanceToConditioning` to
 `false`, unless the same request sets it.

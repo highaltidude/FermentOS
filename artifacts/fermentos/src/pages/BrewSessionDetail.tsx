@@ -53,6 +53,7 @@ import { RecipeAsBrewedCard } from "@/components/RecipeAsBrewedCard";
 import { BrewSensorsCard } from "@/components/BrewSensorsCard";
 import { ReferenceSensorChart } from "@/components/ReferenceSensorChart";
 import { RelayUsageChart } from "@/components/RelayUsageChart";
+import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 
 function StatusProgress({ status, onStatusChange, isPending }: { status: BrewStatus; onStatusChange: (s: BrewStatus) => void; isPending?: boolean }) {
   const idx = BREW_STATUSES.indexOf(status);
@@ -196,6 +197,16 @@ export default function BrewSessionDetail() {
             description: `${(data as any).devicesUnassigned} sensor device${(data as any).devicesUnassigned > 1 ? "s have" : " has"} been unassigned now that this batch is packaged.`,
           });
         }
+      },
+      onError: (err: unknown) => {
+        // 409 + shortages[] when a brew-day batch size goes up past the stock
+        // ingredient enforcement can take for it.
+        const shortages = shortageLines(err);
+        if (shortages) {
+          toast({ title: "Insufficient inventory", description: shortages.join("\n"), variant: "destructive" });
+          return;
+        }
+        toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
       },
     },
   });
@@ -467,7 +478,12 @@ export default function BrewSessionDetail() {
               <Star className="w-3.5 h-3.5 mr-1.5" />Rate this Batch
             </Button>
             <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>
-            <Button variant="destructive" size="sm" onClick={() => { if (confirm("Delete this session?")) deleteMutation.mutate({ id }); }}>
+            <Button variant="destructive" size="sm" onClick={() => {
+              const message = session.status === "brew_day"
+                ? "Delete this session? Ingredients it took from inventory go back to stock."
+                : "Delete this session?";
+              if (confirm(message)) deleteMutation.mutate({ id });
+            }}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </>

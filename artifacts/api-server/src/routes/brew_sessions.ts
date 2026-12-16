@@ -23,6 +23,13 @@ import { getAutoConditioning } from "../services/autoConditioning";
 import { overrulesAutoAdvance } from "../lib/autoAdvance";
 import { diffRecipeSnapshots } from "../lib/recipeHistory";
 import { brewRelayRuns, anyRelays } from "../services/relayRuns";
+import {
+  consumeRecipeIngredientsTx,
+  isInventoryEnforcementEnabled,
+  restoreDeductionsTx,
+  ShortageAbort,
+} from "../services/inventoryEnforcement";
+import { redoesDeduction, type Deduction } from "../lib/inventoryLedger";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -251,7 +258,52 @@ router.put("/brew-sessions/:id", async (req, res) => {
     if (snapshot) updatePayload.recipeSnapshot = snapshot;
   }
 
-  const [session] = await db.update(brewSessionsTable).set(updatePayload).where(eq(brewSessionsTable.id, id)).returning();
+  // A batch that took stock gives it back and takes what the new recipe,
+  // version or brew-day batch size needs instead: all of it, or none if the
+  // new amounts are short.
+  const nextBatchSize: number = updatePayload.batchSizeGallons ?? existing[0].batchSizeGallons;
+  const redo = redoesDeduction({
+    deductions: existing[0].inventoryDeductions,
+    status: existing[0].status,
+    before: { recipeId: existing[0].recipeId, recipeVariant: existing[0].recipeVariant, batchSizeGallons: existing[0].batchSizeGallons },
+    after: { recipeId: nextRecipeId ?? null, recipeVariant: nextVariant ?? null, batchSizeGallons: nextBatchSize },
+  });
+
+  let session: typeof brewSessionsTable.$inferSelect | undefined;
+  if (redo && nextRecipeId != null) {
+    const enforce = await isInventoryEnforcementEnabled();
+    try {
+      session = await db.transaction(async (tx) => {
+        // Re-read under a lock so two edits at once can't both give the stock back.
+        const [locked] = await tx
+          .select({ inventoryDeductions: brewSessionsTable.inventoryDeductions })
+          .from(brewSessionsTable)
+          .where(eq(brewSessionsTable.id, id))
+          .for("update");
+        if (!locked) return undefined;
+        await restoreDeductionsTx(tx, locked.inventoryDeductions ?? []);
+        let inventoryDeductions: Deduction[] | null = null;
+        if (enforce) {
+          const result = await consumeRecipeIngredientsTx(tx, nextRecipeId, nextVariant ?? null, nextBatchSize);
+          if (!result.ok) throw new ShortageAbort(result.shortages);
+          inventoryDeductions = result.deductions;
+        }
+        const [row] = await tx
+          .update(brewSessionsTable)
+          .set({ ...updatePayload, inventoryDeductions })
+          .where(eq(brewSessionsTable.id, id))
+          .returning();
+        return row;
+      });
+    } catch (err) {
+      if (err instanceof ShortageAbort) {
+        return res.status(409).json({ error: "Insufficient inventory", shortages: err.shortages });
+      }
+      throw err;
+    }
+  } else {
+    [session] = await db.update(brewSessionsTable).set(updatePayload).where(eq(brewSessionsTable.id, id)).returning();
+  }
   if (!session) return res.status(404).json({ error: "Brew session not found" });
 
   // A running boil's alerts were built from the old version's additions.
@@ -291,7 +343,17 @@ router.delete("/brew-sessions/:id", async (req, res) => {
   const id = parseIdParam(req, res);
   if (id === undefined) return;
 
-  await db.delete(brewSessionsTable).where(eq(brewSessionsTable.id, id));
+  // A batch deleted on brew day was most likely made by mistake, so the stock
+  // it took goes back. Past brew day the ingredients really were used.
+  await db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(brewSessionsTable)
+      .where(eq(brewSessionsTable.id, id))
+      .returning({ status: brewSessionsTable.status, inventoryDeductions: brewSessionsTable.inventoryDeductions });
+    if (gone?.status === "brew_day" && gone.inventoryDeductions?.length) {
+      await restoreDeductionsTx(tx, gone.inventoryDeductions);
+    }
+  });
   clearBoilAlerts(id);
   return res.status(204).send();
 });

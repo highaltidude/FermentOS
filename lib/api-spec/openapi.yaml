@@ -614,6 +614,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BrewSession"
+        "409":
+          description: >-
+            Ingredient enforcement is on and inventory is short for the recipe.
+            The body also carries `shortages`, one entry per ingredient that is short.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /brew-sessions/{id}:
     get:
@@ -654,6 +662,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BrewSession"
+        "409":
+          description: >-
+            Ingredient enforcement is on and inventory is short for the new recipe, version or brew-day batch size. Nothing is
+            changed: the batch keeps its earlier deduction. The
+            body also carries `shortages`, one entry per ingredient that is short.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Not found
           content:
@@ -664,6 +681,9 @@ paths:
       operationId: deleteBrewSession
       tags: [brew-sessions]
       summary: Delete a brew session
+      description: >-
+        A batch still on brew day gives back the stock ingredient enforcement
+        took for it. Past brew day the ingredients were used, so stock stays as is.
       parameters:
         - $ref: "#/components/parameters/IdParam"
       responses:

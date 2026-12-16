@@ -29,8 +29,11 @@ export async function captureRecipeSnapshot(
 /**
  * A brew session without its recipe snapshot. The snapshot is only for
  * version history, which has its own endpoint, so session responses skip it.
+ * The inventory ledger is internal bookkeeping and is left out too.
  */
-export function withoutSnapshot<T extends { recipeSnapshot?: unknown }>(session: T): Omit<T, "recipeSnapshot"> {
-  const { recipeSnapshot: _snapshot, ...rest } = session;
+export function withoutSnapshot<T extends { recipeSnapshot?: unknown; inventoryDeductions?: unknown }>(
+  session: T,
+): Omit<T, "recipeSnapshot" | "inventoryDeductions"> {
+  const { recipeSnapshot: _snapshot, inventoryDeductions: _deductions, ...rest } = session;
   return rest;
 }

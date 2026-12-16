@@ -2529,7 +2529,7 @@ export const getCreateBrewSessionMutationKey = () =>
   ["createBrewSession"] as const;
 
 export const getCreateBrewSessionMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2570,14 +2570,14 @@ export type CreateBrewSessionMutationResult = NonNullable<
   Awaited<ReturnType<typeof createBrewSession>>
 >;
 export type CreateBrewSessionMutationBody = BodyType<CreateBrewSessionBody>;
-export type CreateBrewSessionMutationError = ErrorType<unknown>;
+export type CreateBrewSessionMutationError = ErrorType<ErrorResponse>;
 export type CreateBrewSessionMutationVariables = {
   data: BodyType<CreateBrewSessionBody>;
 };
 
 /** @summary Create a new brew session */
 export const useCreateBrewSession = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2780,6 +2780,7 @@ export const getDeleteBrewSessionUrl = (id: number) => {
 };
 
 /**
+ * A batch still on brew day gives back the stock ingredient enforcement took for it. Past brew day the ingredients were used, so stock stays as is.
  * @summary Delete a brew session
  */
 export const deleteBrewSession = async (
@@ -2840,7 +2841,10 @@ export type DeleteBrewSessionMutationResult = NonNullable<
 export type DeleteBrewSessionMutationError = ErrorType<unknown>;
 export type DeleteBrewSessionMutationVariables = { id: number };
 
-/** @summary Delete a brew session */
+/**
+ * A batch still on brew day gives back the stock ingredient enforcement took for it. Past brew day the ingredients were used, so stock stays as is.
+ * @summary Delete a brew session
+ */
 export const useDeleteBrewSession = <
   TError = ErrorType<unknown>,
   TContext = unknown,

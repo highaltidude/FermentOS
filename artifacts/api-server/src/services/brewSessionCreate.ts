@@ -5,6 +5,7 @@ import { isMultiVariant, type RecipeVariant } from "../lib/recipeVariants";
 import {
   isInventoryEnforcementEnabled,
   consumeRecipeIngredientsTx,
+  ShortageAbort,
   type InventoryShortage,
 } from "./inventoryEnforcement";
 import { captureRecipeSnapshot } from "./recipeSnapshot";
@@ -24,11 +25,6 @@ export async function recipeVariantsOf(recipeId: number | null | undefined): Pro
     .from(recipesTable)
     .where(eq(recipesTable.id, recipeId));
   return isMultiVariant(recipe?.variants) ? [...recipe.variants] : null;
-}
-
-// Sentinel error used only to abort the transaction with a typed payload.
-class ShortageAbort extends Error {
-  constructor(public shortages: InventoryShortage[]) { super("inventory shortage"); }
 }
 
 async function insertSession(
@@ -82,7 +78,8 @@ export async function createBrewSession(data: CreateBrewSessionInput): Promise<C
         // half-applying any deductions. Throwing aborts the transaction.
         throw new ShortageAbort(result.shortages);
       }
-      return { kind: "created" as const, session: await insertSession(tx, values) };
+      // Kept so the stock can be given back or re-taken if the batch changes.
+      return { kind: "created" as const, session: await insertSession(tx, { ...values, inventoryDeductions: result.deductions }) };
     }).catch((err: unknown) => {
       if (err instanceof ShortageAbort) {
         return { kind: "shortage" as const, shortages: err.shortages };

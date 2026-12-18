@@ -26,6 +26,7 @@ phone when a batch needs attention.
 - Automatic gravity and temperature logging from an iSpindel
 - Alerts to your phone when a ferment goes off the rails
 - Installs to your home screen like an app
+- Kegerator Mode: a tap list for a tablet by your kegerator
 - Home Assistant integration, backups, and one-click updates
 
 **New here?** Start with [Getting started](#getting-started) — it takes you from
@@ -50,6 +51,16 @@ install to a tracked first batch.
 
 ![Settings](docs/screenshots/settings.jpg)
 *Settings — manage beer styles, unit system, ingredient enforcement, scheduled SFTP backups, accounts and sign-in, API access, in-app updates, and host reboots*
+
+![Kegerator Mode, Modern theme](docs/screenshots/kegerator-modern.jpg)
+*Kegerator Mode — a full-screen tap list for a tablet by the kegerator, here in the Modern theme with the Brewing now panel graphing what is fermenting and conditioning*
+
+![Kegerator Mode, English Pub theme](docs/screenshots/kegerator-pub.jpg)
+*The English Pub theme: wood panelling, bottle-green boards and brass*
+
+<p align="center"><img src="docs/screenshots/kegerator-portrait.jpg" alt="Kegerator Mode on an upright tablet" width="420"></p>
+
+*Held upright, the taps line up above the Brewing now panel (Plain theme)*
 
 ## Features
 
@@ -552,6 +563,9 @@ so day-to-day use is not waiting on the Pi.
 ### Show what's on tap
 
 Kegerator Mode turns a tablet into a tap list for your kegerator.
+
+![The On Tap page](docs/screenshots/on-tap.jpg)
+*The On Tap page: which batch is on each tap, and how the board looks*
 
 1. Open **On Tap** in the sidebar (on a phone, the **On Tap** button at the top
    of the Brew Log) and **Add tap** once for each faucet, left to right. Give a
@@ -1278,6 +1292,8 @@ By default no authentication is required — the API is designed for trusted loc
 
 Anyone who can reach FermentOS on your network can use it until you turn
 sign-in on. Then every page asks for a username and password first.
+
+<p align="center"><img src="docs/screenshots/sign-in.jpg" alt="The sign-in screen" width="560"></p>
 
 1. Open **Settings → System → Integrations → Accounts** and add your account.
    The first one you add also signs this browser in.

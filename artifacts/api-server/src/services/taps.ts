@@ -2,6 +2,7 @@ import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { db, tapsTable, brewSessionsTable, recipesTable } from "@workspace/db";
 import { boardBeer, localDate, type TapBeer } from "../lib/tapBoard";
 import { getBreweryName } from "./breweryName";
+import { getConfigValue, setConfigValue } from "./appConfig";
 
 /** More faucets than any home kegerator, so a runaway client can't fill the table. */
 export const MAX_TAPS = 24;
@@ -27,8 +28,23 @@ export interface TapView {
   batch: TapBatch | null;
 }
 
+export const KEGERATOR_THEMES = ["plain", "pub"] as const;
+export type KegeratorTheme = (typeof KEGERATOR_THEMES)[number];
+const THEME_KEY = "kegerator_theme";
+
+/** How Kegerator Mode looks; plain unless a theme was chosen. */
+export async function getKegeratorTheme(): Promise<KegeratorTheme> {
+  const v = await getConfigValue(THEME_KEY);
+  return (KEGERATOR_THEMES as readonly string[]).includes(v ?? "") ? (v as KegeratorTheme) : "plain";
+}
+
+export async function setKegeratorTheme(theme: KegeratorTheme): Promise<void> {
+  await setConfigValue(THEME_KEY, theme);
+}
+
 export interface TapBoard {
   title: string | null;
+  theme: KegeratorTheme;
   taps: { position: number; label: string | null; beer: TapBeer | null }[];
 }
 
@@ -73,9 +89,10 @@ async function getTapView(id: number): Promise<TapView | null> {
 }
 
 export async function getTapBoard(): Promise<TapBoard> {
-  const [rows, title] = await Promise.all([tapsWithSessions(), getBreweryName()]);
+  const [rows, title, theme] = await Promise.all([tapsWithSessions(), getBreweryName(), getKegeratorTheme()]);
   return {
     title,
+    theme,
     taps: rows.map((r) => ({
       position: r.tap.position,
       label: r.tap.label,

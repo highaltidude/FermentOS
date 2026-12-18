@@ -1,8 +1,8 @@
 import { Router } from "express";
 import path from "path";
-import { AddTapBody, UpdateTapBody, UpdateTapParams, DeleteTapParams, GetTapBoardPhotoParams } from "@workspace/api-zod";
+import { AddTapBody, UpdateTapBody, UpdateTapSettingsBody, UpdateTapParams, DeleteTapParams, GetTapBoardPhotoParams } from "@workspace/api-zod";
 import { SESSION_UPLOADS_DIR } from "../lib/paths";
-import { addTap, deleteTap, getTapBoard, listTaps, photoOnTap, updateTap } from "../services/taps";
+import { addTap, deleteTap, getTapBoard, listTaps, photoOnTap, setKegeratorTheme, updateTap } from "../services/taps";
 
 const router = Router();
 
@@ -16,6 +16,14 @@ router.post("/taps", async (req, res) => {
   const result = await addTap(body.data.label ?? null);
   if (!result.ok) return res.status(400).json({ error: result.error });
   return res.status(201).json(result.tap);
+});
+
+// Before /taps/:id, which would otherwise take "settings" for an id.
+router.put("/taps/settings", async (req, res) => {
+  const body = UpdateTapSettingsBody.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Invalid input" });
+  await setKegeratorTheme(body.data.theme);
+  return res.json({ theme: body.data.theme });
 });
 
 router.put("/taps/:id", async (req, res) => {

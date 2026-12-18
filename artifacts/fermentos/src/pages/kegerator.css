@@ -144,19 +144,18 @@
   }
   .keg-text {
     flex: 1 1 auto;
-    justify-content: center;
-    /* If it can't all fit, clip the bottom rather than the name. */
-    justify-content: safe center;
   }
 }
 
-/* Only the notes give way when space runs short; the beer itself never does. */
+/* Nothing squeezes: when space runs short the notes are dropped whole
+   (see useNotesFit) rather than cut off mid-line. */
 .keg-text > * {
   flex-shrink: 0;
 }
 
-.keg-text > .keg-notes {
-  flex-shrink: 1;
+/* Takes the spare height, keeping "On tap since" at the bottom. */
+.keg-text > .keg-spacer {
+  flex: 1 1 0;
   min-height: 0;
 }
 
@@ -249,7 +248,6 @@
 }
 
 .keg-since {
-  margin-top: auto;
   font-size: calc(var(--u) * 4.8);
   color: #8c8173;
 }
@@ -307,4 +305,149 @@
   font-size: 0.875rem;
   font-weight: 600;
   backdrop-filter: blur(6px);
+}
+
+/* Bubbles rise from the bottom of the glass to the foam, fading in and out. */
+.keg-bubble {
+  fill: rgba(255, 255, 255, 0.55);
+  animation-name: keg-rise;
+  animation-timing-function: ease-in;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes keg-rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(1.5px, -55px);
+  }
+  88% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-1px, -112px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keg-bubble {
+    display: none;
+  }
+}
+
+/*
+ * English Pub: dark wood panelling, bottle-green boards framed in brass,
+ * cream serif lettering. System serif fonts only, so it works offline.
+ */
+.keg-board[data-theme="pub"] {
+  --pub-brass: #c79a4b;
+  --pub-brass-dark: #7a5a24;
+  --pub-cream: #f3e6c4;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+  color: var(--pub-cream);
+  background-color: #24150b;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 22vmin),
+    repeating-linear-gradient(90deg, rgba(255, 220, 170, 0.035) 0 1px, transparent 1px 9px, rgba(0, 0, 0, 0.05) 9px 11px, transparent 11px 17px),
+    linear-gradient(180deg, #3d2513 0%, #2a180c 55%, #1b0f07 100%);
+}
+
+.keg-board[data-theme="pub"] > header {
+  padding-bottom: clamp(0.4rem, 1.2vmin, 0.9rem);
+  border-bottom: 3px double var(--pub-brass);
+}
+
+.keg-board[data-theme="pub"] .keg-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--pub-cream);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.keg-board[data-theme="pub"] .keg-subtitle {
+  color: var(--pub-brass);
+  font-style: italic;
+  letter-spacing: 0.3em;
+}
+
+.keg-board[data-theme="pub"] .keg-clock {
+  color: var(--pub-brass);
+  font-weight: 400;
+}
+
+.keg-board[data-theme="pub"] .keg-card {
+  background:
+    radial-gradient(ellipse at 30% 0%, rgba(255, 255, 255, 0.06), transparent 60%),
+    linear-gradient(180deg, #17352a 0%, #0f251d 100%);
+  border: 3px solid var(--pub-brass);
+  border-radius: clamp(0.25rem, 0.8vmin, 0.6rem);
+  box-shadow:
+    inset 0 0 0 3px #0f251d,
+    inset 0 0 0 4px rgba(199, 154, 75, 0.55),
+    0 0.6vmin 1.8vmin rgba(0, 0, 0, 0.55);
+}
+
+.keg-board[data-theme="pub"] .keg-card[data-empty="true"] {
+  background: rgba(15, 37, 29, 0.45);
+  border: 3px solid var(--pub-brass-dark);
+  box-shadow: inset 0 0 0 3px rgba(15, 37, 29, 0.6), inset 0 0 0 4px rgba(122, 90, 36, 0.5);
+}
+
+.keg-board[data-theme="pub"] .keg-tapno {
+  color: var(--pub-brass);
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+.keg-board[data-theme="pub"] .keg-tapno b {
+  font-style: normal;
+  background: radial-gradient(circle at 35% 30%, #f1d38f, var(--pub-brass) 55%, var(--pub-brass-dark));
+  color: #241608;
+  box-shadow: 0 0.3cqmin 0.8cqmin rgba(0, 0, 0, 0.5);
+}
+
+.keg-board[data-theme="pub"] .keg-name {
+  font-weight: 700;
+  color: var(--pub-cream);
+  letter-spacing: 0;
+}
+
+.keg-board[data-theme="pub"] .keg-style {
+  font-style: italic;
+  color: var(--pub-brass);
+}
+
+.keg-board[data-theme="pub"] .keg-abv {
+  color: var(--pub-cream);
+  font-weight: 700;
+}
+
+.keg-board[data-theme="pub"] .keg-abv small,
+.keg-board[data-theme="pub"] .keg-stat {
+  color: #d8c9a3;
+}
+
+.keg-board[data-theme="pub"] .keg-stat b {
+  color: var(--pub-cream);
+}
+
+.keg-board[data-theme="pub"] .keg-notes {
+  color: #c9bb97;
+}
+
+.keg-board[data-theme="pub"] .keg-since,
+.keg-board[data-theme="pub"] .keg-empty {
+  color: #9c8a63;
+}
+
+.keg-board[data-theme="pub"] .keg-photo {
+  border-color: var(--pub-brass);
 }

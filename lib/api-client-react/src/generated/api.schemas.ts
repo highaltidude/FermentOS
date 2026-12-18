@@ -501,6 +501,17 @@ export interface TapBoardTap {
   beer: TapBeer | null;
 }
 
+/**
+ * How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.
+ */
+export type KegeratorTheme =
+  (typeof KegeratorTheme)[keyof typeof KegeratorTheme];
+
+export const KegeratorTheme = {
+  plain: "plain",
+  pub: "pub",
+} as const;
+
 export interface TapBoard {
   /**
    * The brewery name from Settings, if one is set.
@@ -508,6 +519,11 @@ export interface TapBoard {
    */
   title: string | null;
   taps: TapBoardTap[];
+  theme: KegeratorTheme;
+}
+
+export interface TapSettings {
+  theme: KegeratorTheme;
 }
 
 export interface AuthUser {

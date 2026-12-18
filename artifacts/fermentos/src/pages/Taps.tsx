@@ -9,6 +9,10 @@ import {
   useUpdateTap,
   useDeleteTap,
   useListBrewSessions,
+  useGetTapBoard,
+  getGetTapBoardQueryKey,
+  useUpdateTapSettings,
+  type KegeratorTheme,
   type Tap,
   type BrewSession,
 } from "@workspace/api-client-react";
@@ -96,6 +100,8 @@ export default function Taps() {
         <Plus className="w-4 h-4 mr-1.5" />
         Add tap
       </Button>
+
+      <ThemePicker />
 
       {!packaged.isLoading && batches.length === 0 && list.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -200,5 +206,69 @@ function TapRow({ tap, batches, taps, onChanged }: { tap: Tap; batches: BrewSess
         </Button>
       </div>
     </div>
+  );
+}
+
+const THEMES: { value: KegeratorTheme; name: string; blurb: string; preview: React.CSSProperties; card: React.CSSProperties }[] = [
+  {
+    value: "plain",
+    name: "Plain",
+    blurb: "Dark and simple",
+    preview: { background: "radial-gradient(ellipse at top, #241d18 0%, #0f0c0a 70%)" },
+    card: { background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 6 },
+  },
+  {
+    value: "pub",
+    name: "English Pub",
+    blurb: "Wood, bottle green and brass",
+    preview: {
+      background:
+        "repeating-linear-gradient(90deg, rgba(0,0,0,0.35) 0 2px, transparent 2px 28px), linear-gradient(180deg, #3d2513, #1b0f07)",
+    },
+    card: { background: "linear-gradient(180deg, #17352a, #0f251d)", border: "2px solid #c79a4b", borderRadius: 3 },
+  },
+];
+
+/** How Kegerator Mode looks. Saved on the server, so the tablet follows on its next refresh. */
+function ThemePicker() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const board = useGetTapBoard({ query: { queryKey: getGetTapBoardQueryKey() } });
+  const current = board.data?.theme ?? "plain";
+  const save = useUpdateTapSettings({
+    mutation: {
+      onSuccess: () => qc.invalidateQueries({ queryKey: getGetTapBoardQueryKey() }),
+      onError: (err) => toast({ title: "Couldn't change the theme", description: errorText(err), variant: "destructive" }),
+    },
+  });
+
+  return (
+    <section className="space-y-2 pt-2">
+      <h2 className="text-sm font-semibold text-foreground">Kegerator Mode theme</h2>
+      <div className="grid grid-cols-2 gap-3 max-w-md" role="radiogroup" aria-label="Kegerator Mode theme">
+        {THEMES.map((t) => {
+          const selected = current === t.value;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={board.isLoading || save.isPending}
+              onClick={() => !selected && save.mutate({ data: { theme: t.value } })}
+              className={`rounded-lg border p-2 text-left transition-colors ${selected ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/50"}`}
+            >
+              <div className="h-16 rounded-md p-2 flex gap-1.5" style={t.preview}>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex-1" style={t.card} />
+                ))}
+              </div>
+              <div className="mt-2 text-sm font-medium text-foreground">{t.name}</div>
+              <div className="text-xs text-muted-foreground">{t.blurb}</div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

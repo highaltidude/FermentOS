@@ -119,6 +119,7 @@ import type {
   SystemStats,
   Tap,
   TapBoard,
+  TapSettings,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
   UnitSystemBody,
@@ -355,6 +356,99 @@ export const useAddTap = <
   TContext
 > => {
   return useMutation(getAddTapMutationOptions(options));
+};
+
+export const getUpdateTapSettingsUrl = () => {
+  return `/api/taps/settings`;
+};
+
+/**
+ * @summary Choose Kegerator Mode's theme
+ */
+export const updateTapSettings = async (
+  tapSettings: TapSettings,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TapSettings> => {
+  return customFetch<TapSettings>(getUpdateTapSettingsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(tapSettings),
+  });
+};
+
+export const getUpdateTapSettingsMutationKey = () =>
+  ["updateTapSettings"] as const;
+
+export const getUpdateTapSettingsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTapSettings>>,
+    TError,
+    UpdateTapSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTapSettings>>,
+  TError,
+  UpdateTapSettingsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateTapSettingsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTapSettings>>,
+    UpdateTapSettingsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateTapSettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTapSettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTapSettings>>
+>;
+export type UpdateTapSettingsMutationBody = BodyType<TapSettings>;
+export type UpdateTapSettingsMutationError = ErrorType<ErrorResponse>;
+export type UpdateTapSettingsMutationVariables = {
+  data: BodyType<TapSettings>;
+};
+
+/** @summary Choose Kegerator Mode's theme */
+export const useUpdateTapSettings = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTapSettings>>,
+    TError,
+    UpdateTapSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTapSettings>>,
+  TError,
+  UpdateTapSettingsMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateTapSettingsMutationOptions(options));
 };
 
 export const getUpdateTapUrl = (id: number) => {

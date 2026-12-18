@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Maximize } from "lucide-react";
 import {
@@ -85,21 +85,49 @@ function useFullscreen(): { active: boolean; supported: boolean; enter: () => vo
 
 const fmt = (n: number | null | undefined, digits: number) => (n == null ? null : n.toFixed(digits));
 
-/** A pint glass filled with the beer's colour, with a head of foam. */
-function Glass({ srm }: { srm: number | null }) {
+// Bubbles rising through the beer: [x, radius, seconds to rise, start offset].
+// Fixed rather than random so every render of a glass looks the same; each
+// tap shifts the offsets so neighbouring glasses don't fizz in step.
+const BUBBLES: ReadonlyArray<readonly [number, number, number, number]> = [
+  [30, 1.4, 4.2, 0], [38, 1.0, 3.4, 1.6], [45, 1.8, 5.0, 0.7], [52, 1.1, 3.8, 2.9],
+  [58, 1.5, 4.6, 1.2], [64, 0.9, 3.1, 3.6], [70, 1.3, 4.4, 2.2], [35, 0.8, 2.9, 4.1],
+  [49, 1.2, 3.6, 3.3], [61, 1.7, 5.2, 0.3], [42, 0.9, 3.0, 2.5], [67, 1.0, 3.9, 4.6],
+];
+
+/** A pint glass filled with the beer's colour, with a head of foam and rising bubbles. */
+function Glass({ srm, seed }: { srm: number | null; seed: number }) {
   const color = srmToHex(srm);
-  const id = `keg-beer-${color.slice(1)}`;
+  const id = `keg${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const beer = "M14 34 L86 34 L78 142 Q77 146 73 146 L27 146 Q23 146 22 142 Z";
   return (
     <svg viewBox="0 0 100 150" aria-hidden="true">
       <defs>
-        <linearGradient id={id} x1="0" x2="1">
+        <linearGradient id={`${id}-fill`} x1="0" x2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.85" />
           <stop offset="0.45" stopColor={color} />
           <stop offset="1" stopColor={color} stopOpacity="0.7" />
         </linearGradient>
+        <clipPath id={`${id}-clip`}>
+          <path d={beer} />
+        </clipPath>
       </defs>
       {/* beer */}
-      <path d="M14 34 L86 34 L78 142 Q77 146 73 146 L27 146 Q23 146 22 142 Z" fill={`url(#${id})`} />
+      <path d={beer} fill={`url(#${id}-fill)`} />
+      <g clipPath={`url(#${id}-clip)`}>
+        {BUBBLES.map(([x, r, dur, offset], i) => (
+          <circle
+            key={i}
+            className="keg-bubble"
+            cx={x}
+            cy={146}
+            r={r}
+            style={{
+              animationDuration: `${dur}s`,
+              animationDelay: `${-((offset + seed * 0.83) % dur)}s`,
+            }}
+          />
+        ))}
+      </g>
       {/* foam */}
       <path
         d="M10 14 Q10 6 20 7 Q26 1 35 5 Q43 0 51 5 Q60 0 67 5 Q76 2 81 8 Q91 7 90 15 L86 36 L14 36 Z"
@@ -112,7 +140,64 @@ function Glass({ srm }: { srm: number | null }) {
   );
 }
 
+/**
+ * What a card can drop when its text doesn't fit, least important first:
+ * the "On tap since" line, then the tasting notes. CSS can't tell when a
+ * card's text overflows, so this watches the text block: one more thing goes
+ * each time it overflows, and comes back once the spare space (the spacer
+ * above the date) could hold it again. The beer's name and numbers stay.
+ */
+type Droppable = "since" | "notes";
+
+function useCardFit() {
+  const textRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const sinceRef = useRef<HTMLDivElement>(null);
+  const notesRef = useRef<HTMLDivElement>(null);
+  // What was dropped, in order, and how tall it was, so it only comes back when it fits.
+  const dropped = useRef<{ kind: Droppable; height: number }[]>([]);
+  const [hidden, setHidden] = useState<Droppable[]>([]);
+
+  const check = useCallback(() => {
+    const text = textRef.current;
+    if (!text) return;
+    const list = dropped.current;
+    if (text.scrollHeight > text.clientHeight + 1) {
+      const candidates: [Droppable, HTMLDivElement | null][] = [["since", sinceRef.current], ["notes", notesRef.current]];
+      const next = candidates.find(([kind, el]) => el && !list.some((d) => d.kind === kind));
+      if (!next) return;
+      dropped.current = [...list, { kind: next[0], height: next[1]!.offsetHeight }];
+    } else if (list.length > 0 && (spacerRef.current?.offsetHeight ?? 0) > list[list.length - 1].height + 8) {
+      dropped.current = list.slice(0, -1);
+    } else {
+      return;
+    }
+    setHidden(dropped.current.map((d) => d.kind));
+  }, []);
+
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    if (!text) return;
+    const ro = new ResizeObserver(check);
+    ro.observe(text);
+    return () => ro.disconnect();
+  }, [check]);
+
+  // After each change, look again: one step may not be enough.
+  useLayoutEffect(check, [hidden, check]);
+
+  return {
+    textRef,
+    spacerRef,
+    sinceRef,
+    notesRef,
+    showSince: !hidden.includes("since"),
+    showNotes: !hidden.includes("notes"),
+  };
+}
+
 function TapCard({ tap }: { tap: TapBoardTap }) {
+  const fit = useCardFit();
   const label = (
     <div className="keg-tapno">
       <b>{tap.position}</b>
@@ -146,7 +231,7 @@ function TapCard({ tap }: { tap: TapBoardTap }) {
     <div className="keg-card">
       <div className="keg-inner">
         <div className="keg-glass">
-          <Glass srm={beer.srm} />
+          <Glass srm={beer.srm} seed={tap.position} />
           {photo && (
             <img
               className="keg-photo"
@@ -158,7 +243,7 @@ function TapCard({ tap }: { tap: TapBoardTap }) {
             />
           )}
         </div>
-        <div className="keg-text">
+        <div className="keg-text" ref={fit.textRef}>
           {label}
           <div className="keg-name">{beer.name}</div>
           {beer.style && <div className="keg-style">{beer.style}</div>}
@@ -179,8 +264,17 @@ function TapCard({ tap }: { tap: TapBoardTap }) {
               </span>
             )}
           </div>
-          {beer.tastingNotes && <div className="keg-notes">{beer.tastingNotes}</div>}
-          {beer.tappedAt && <div className="keg-since">On tap since {formatDate(beer.tappedAt)}</div>}
+          {beer.tastingNotes && fit.showNotes && (
+            <div className="keg-notes" ref={fit.notesRef}>
+              {beer.tastingNotes}
+            </div>
+          )}
+          <div className="keg-spacer" ref={fit.spacerRef} />
+          {beer.tappedAt && fit.showSince && (
+            <div className="keg-since" ref={fit.sinceRef}>
+              On tap since {formatDate(beer.tappedAt)}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -231,7 +325,7 @@ export default function Kegerator() {
   const offline = board.isError;
 
   return (
-    <div className="keg-board" data-idle={idle}>
+    <div className="keg-board" data-idle={idle} data-theme={board.data?.theme ?? "plain"}>
       <header className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           {board.data?.title?.trim() && <div className="keg-subtitle">On Tap</div>}
@@ -261,7 +355,7 @@ export default function Kegerator() {
       ) : (
         <main className="keg-grid" style={boardGrid(taps.length)}>
           {taps.map((tap) => (
-            <TapCard key={tap.position} tap={tap} />
+            <TapCard key={`${tap.position}|${tap.beer?.name ?? ""}|${tap.beer?.tastingNotes ?? ""}`} tap={tap} />
           ))}
         </main>
       )}

@@ -79,6 +79,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /taps/settings:
+    put:
+      operationId: updateTapSettings
+      tags: [taps]
+      summary: Choose Kegerator Mode's theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TapSettings"
+      responses:
+        "200":
+          description: The saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TapSettings"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /taps/{id}:
     put:
       operationId: updateTap
@@ -3450,7 +3475,21 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TapBoardTap"
-      required: [title, taps]
+        theme:
+          $ref: "#/components/schemas/KegeratorTheme"
+      required: [title, taps, theme]
+
+    KegeratorTheme:
+      type: string
+      enum: [plain, pub]
+      description: How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.
+
+    TapSettings:
+      type: object
+      properties:
+        theme:
+          $ref: "#/components/schemas/KegeratorTheme"
+      required: [theme]
 
     AuthUser:
       type: object

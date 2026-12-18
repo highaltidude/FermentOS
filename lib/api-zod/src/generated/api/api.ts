@@ -61,6 +61,25 @@ export const AddTapResponse = zod.object({
 });
 
 /**
+ * @summary Choose Kegerator Mode's theme
+ */
+export const UpdateTapSettingsBody = zod.object({
+  theme: zod
+    .enum(["plain", "pub"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.",
+    ),
+});
+
+export const UpdateTapSettingsResponse = zod.object({
+  theme: zod
+    .enum(["plain", "pub"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.",
+    ),
+});
+
+/**
  * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
  * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
  */
@@ -138,6 +157,11 @@ export const GetTapBoardResponse = zod.object({
       ]),
     }),
   ),
+  theme: zod
+    .enum(["plain", "pub"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.",
+    ),
 });
 
 /**

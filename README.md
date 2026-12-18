@@ -67,7 +67,7 @@ install to a tracked first batch.
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
 - **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
-- **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour, your tasting notes and photo. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
+- **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a bubbling glass in the beer's colour, your tasting notes and photo. Choose a plain look or an English pub one. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
 - **Auto-advance to Conditioning** — Move a sensor-monitored batch on once it has attenuated and its gravity has stopped moving. It is checked in the background every five minutes, whether or not anyone has the app open, can notify you when it happens, and can be set globally or per batch
@@ -563,13 +563,18 @@ Kegerator Mode turns a tablet into a tap list for your kegerator.
    add it to the home screen. Tap **Full screen** (browsers that allow it), and
    tap the screen to bring back **Full screen** and **Exit**.
 
-The board shows each tap's beer: a glass in the colour of the recipe's SRM, the
+The board shows each tap's beer: a glass in the colour of the recipe's SRM, with bubbles rising through it, the
 name and style, ABV (measured, or the recipe's target), IBU, original and final
 gravity, your tasting notes, the batch photo and the date it went on tap. Tall
 screens stack the taps, wide screens line them up, and the text scales to the
 tablet. It checks for changes every minute; if FermentOS can't be reached, the
 last list stays up with an amber dot by the clock. The heading is your brewery
 name from **Settings → Brewing**, if you set one.
+
+Pick the board's look under **Kegerator Mode theme** on the On Tap page:
+**Plain** (dark and simple) or **English Pub** (wood panelling, bottle-green
+boards framed in brass, serif lettering). The tablet changes over at its next
+refresh. Bubbles are left out if the tablet is set to reduce motion.
 
 - **No sign-in needed.** With [sign-in](#sign-in-and-accounts) on, the tap list
   still opens without an account, so a shared tablet needs none. It shows only
@@ -2223,7 +2228,8 @@ sign-in screen back when a session ends.
 | POST | `/api/taps` | Add an empty tap after the last one — optional body `{ "label" }`. Up to 24 taps |
 | PUT | `/api/taps/:id` | Body `{ "label"?, "brewSessionId"? }`. A batch id puts that batch on the tap (taking it off any other) and sets `tappedAt` to today; `null` empties the tap. `400` if the batch isn't packaged |
 | DELETE | `/api/taps/:id` | Remove a tap; the taps after it move up one |
-| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, taps: [{ position, label, beer }] }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. Always open |
+| PUT | `/api/taps/settings` | Choose Kegerator Mode's look — body `{ "theme": "plain" | "pub" }` |
+| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, theme, taps: [{ position, label, beer }] }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. Always open |
 | GET | `/api/tap-board/photo/:position` | The photo of the batch on that tap. `404` for an empty tap or no photo. Always open |
 
 ---

@@ -36,6 +36,15 @@ const ALWAYS_ALLOWED: ReadonlyArray<{ method: string; path: string }> = [
   { method: "GET", path: "/auth/me" },
   { method: "POST", path: "/auth/login" },
   { method: "POST", path: "/auth/logout" },
+  // Kegerator Mode's tap board: a wall tablet shows it without an account.
+  // Read-only; names, styles and numbers of what's on tap, nothing private.
+  { method: "GET", path: "/tap-board" },
+];
+
+// The one parameterised exemption: the photo of the batch on tap N. Digits
+// only, so nothing else under /tap-board/ is opened by accident.
+const ALWAYS_ALLOWED_PATTERNS: ReadonlyArray<{ method: string; pattern: RegExp }> = [
+  { method: "GET", pattern: /^\/tap-board\/photo\/\d{1,3}$/ },
 ];
 
 export function isAlwaysAllowed(method: string, path: string): boolean {
@@ -43,5 +52,8 @@ export function isAlwaysAllowed(method: string, path: string): boolean {
   const m = method.toUpperCase() === "HEAD" ? "GET" : method.toUpperCase();
   // Express's non-strict routing sends `/ha/status/` to the same handler.
   const p = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-  return ALWAYS_ALLOWED.some((e) => e.method === m && e.path === p);
+  return (
+    ALWAYS_ALLOWED.some((e) => e.method === m && e.path === p) ||
+    ALWAYS_ALLOWED_PATTERNS.some((e) => e.method === m && e.pattern.test(p))
+  );
 }

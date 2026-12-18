@@ -8,6 +8,149 @@
 import * as zod from "zod";
 
 /**
+ * @summary The kegerator's taps in handle order, with the batch on each
+ */
+export const ListTapsResponseItem = zod.object({
+  id: zod.int(),
+  position: zod.int(),
+  label: zod.string().nullable(),
+  tappedAt: zod.iso.date().nullable(),
+  batch: zod.union([
+    zod
+      .object({
+        id: zod.int(),
+        recipeName: zod.string(),
+        packagedDate: zod.iso.date().nullable(),
+        packagingMethod: zod
+          .union([zod.literal("keg"), zod.literal("bottle"), zod.literal(null)])
+          .nullable(),
+      })
+      .describe("The batch on a tap, as the Taps page lists it."),
+    zod.null(),
+  ]),
+});
+export const ListTapsResponse = zod.array(ListTapsResponseItem);
+
+/**
+ * @summary Add an empty tap after the last one
+ */
+export const addTapBodyLabelMax = 40;
+
+export const AddTapBody = zod.object({
+  label: zod.string().max(addTapBodyLabelMax).nullish(),
+});
+
+export const AddTapResponse = zod.object({
+  id: zod.int(),
+  position: zod.int(),
+  label: zod.string().nullable(),
+  tappedAt: zod.iso.date().nullable(),
+  batch: zod.union([
+    zod
+      .object({
+        id: zod.int(),
+        recipeName: zod.string(),
+        packagedDate: zod.iso.date().nullable(),
+        packagingMethod: zod
+          .union([zod.literal("keg"), zod.literal("bottle"), zod.literal(null)])
+          .nullable(),
+      })
+      .describe("The batch on a tap, as the Taps page lists it."),
+    zod.null(),
+  ]),
+});
+
+/**
+ * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
+ * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
+ */
+export const UpdateTapParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const updateTapBodyLabelMax = 40;
+
+export const UpdateTapBody = zod.object({
+  label: zod.string().max(updateTapBodyLabelMax).nullish(),
+  brewSessionId: zod
+    .int()
+    .nullish()
+    .describe("The batch to put on the tap; null empties it."),
+});
+
+export const UpdateTapResponse = zod.object({
+  id: zod.int(),
+  position: zod.int(),
+  label: zod.string().nullable(),
+  tappedAt: zod.iso.date().nullable(),
+  batch: zod.union([
+    zod
+      .object({
+        id: zod.int(),
+        recipeName: zod.string(),
+        packagedDate: zod.iso.date().nullable(),
+        packagingMethod: zod
+          .union([zod.literal("keg"), zod.literal("bottle"), zod.literal(null)])
+          .nullable(),
+      })
+      .describe("The batch on a tap, as the Taps page lists it."),
+    zod.null(),
+  ]),
+});
+
+/**
+ * @summary Remove a tap; the taps after it move up one
+ */
+export const DeleteTapParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteTapResponse = zod.void();
+
+/**
+ * Open without sign-in or an API token, so a wall tablet needs no account. Read-only, and carries only what a guest would see.
+ * @summary What's on tap, for Kegerator Mode
+ */
+export const GetTapBoardResponse = zod.object({
+  title: zod
+    .string()
+    .nullable()
+    .describe("The brewery name from Settings, if one is set."),
+  taps: zod.array(
+    zod.object({
+      position: zod.int(),
+      label: zod.string().nullable(),
+      beer: zod.union([
+        zod.object({
+          name: zod.string(),
+          style: zod.string().nullable(),
+          abv: zod.number().nullable(),
+          ibu: zod.number().nullable(),
+          srm: zod.number().nullable(),
+          originalGravity: zod.number().nullable(),
+          finalGravity: zod.number().nullable(),
+          tastingNotes: zod.string().nullable(),
+          tappedAt: zod.iso.date().nullable(),
+          packagedDate: zod.iso.date().nullable(),
+          hasPhoto: zod.boolean(),
+        }),
+        zod.null(),
+      ]),
+    }),
+  ),
+});
+
+/**
+ * Open without sign-in, like the board itself.
+ * @summary The photo of the batch on a tap, for Kegerator Mode
+ */
+export const GetTapBoardPhotoParams = zod.object({
+  position: zod.coerce.number().int(),
+});
+
+export const GetTapBoardPhotoResponse = zod.unknown();
+
+/**
  * Open to everyone, so the sign-in screen can ask.
  * @summary Whether sign-in is on, and who this browser is signed in as
  */

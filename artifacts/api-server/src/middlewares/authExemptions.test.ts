@@ -12,6 +12,8 @@ describe("isAlwaysAllowed", () => {
     ["GET", "/auth/me"],
     ["POST", "/auth/login"],
     ["POST", "/auth/logout"],
+    ["GET", "/tap-board"],
+    ["GET", "/tap-board/photo/3"],
   ];
 
   it.each(allowed)("allows %s %s", (method, path) => {
@@ -32,6 +34,14 @@ describe("isAlwaysAllowed", () => {
   });
 
   const protectedRoutes: Array<[string, string]> = [
+    ["GET", "/taps"],
+    ["PUT", "/taps/1"],
+    ["POST", "/tap-board"],
+    ["GET", "/tap-board/photo/abc"],
+    ["GET", "/tap-board/photo/../x"],
+    ["GET", "/tap-board/photo/3/x"],
+    ["GET", "/tap-board/photo/"],
+    ["DELETE", "/tap-board/photo/3"],
     ["GET", "/integrations/ispindel/settings"],
     ["PUT", "/integrations/ispindel/settings"],
     ["POST", "/integrations/ispindel/simulate"],

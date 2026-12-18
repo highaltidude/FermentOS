@@ -1,6 +1,6 @@
 import { Link, useRoute } from "wouter";
 import { useEffect, useState } from "react";
-import { Beer, BookOpen, Package, LayoutDashboard, Wrench, Settings, Sun, Moon, Calculator, Workflow, LogOut, UserRound } from "lucide-react";
+import { Beer, BookOpen, Package, LayoutDashboard, Wrench, Settings, Sun, Moon, Calculator, Workflow, LogOut, UserRound, GlassWater } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useSignOut } from "@/hooks/useSignOut";
 import { useSystemHealth } from "@/hooks/useSystemHealth";
@@ -41,14 +41,18 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/recipes", label: "Recipes", icon: BookOpen },
   { href: "/brew-sessions", label: "Brew Log", icon: Beer },
+  { href: "/taps", label: "On Tap", icon: GlassWater },
   { href: "/ingredients", label: "Ingredients", icon: Package },
   { href: "/equipment", label: "Equipment", icon: Wrench },
   { href: "/flows", label: "Flows", icon: Workflow, badge: "Exp" },
   { href: "/calculators", label: "Calculators", icon: Calculator },
 ];
 
-// The bottom bar has no room for Calculators or Flows; the Dashboard links to Flows instead.
-const bottomNavItems = navItems.filter((item) => item.href !== "/calculators" && item.href !== "/flows");
+// The bottom bar has no room for Calculators, Flows or On Tap; the Dashboard
+// links to Flows and the Brew Log to On Tap instead.
+const bottomNavItems = navItems.filter(
+  (item) => item.href !== "/calculators" && item.href !== "/flows" && item.href !== "/taps",
+);
 
 type Indicator = "warning" | "critical";
 

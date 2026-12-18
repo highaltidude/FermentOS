@@ -18,12 +18,13 @@ import integrationsRouter from "./integrations";
 import httpsRouter from "./https";
 import devicesRouter from "./devices";
 import flowsRouter from "./flows";
+import tapsRouter from "./taps";
 import { apiAuth } from "../middlewares/apiAuth";
 
 const router: IRouter = Router();
 
 // Auth gate runs first. It exempts a fixed list of health, recovery, Home
-// Assistant and iSpindel endpoints (middlewares/authExemptions.ts). The
+// Assistant, iSpindel and Kegerator Mode endpoints (middlewares/authExemptions.ts). The
 // /admin/auth/* routes are not exempt; the web UI reaches them through the
 // same-origin check, so the user can always recover from a lockdown.
 router.use(apiAuth);
@@ -47,5 +48,6 @@ router.use(sensorsRouter);
 router.use("/integrations", integrationsRouter);
 router.use("/devices", devicesRouter);
 router.use("/flows", flowsRouter);
+router.use(tapsRouter);
 
 export default router;

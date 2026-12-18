@@ -417,6 +417,99 @@ export interface ErrorResponse {
   error: string;
 }
 
+/**
+ * @nullable
+ */
+export type TapBatchPackagingMethod =
+  (typeof TapBatchPackagingMethod)[keyof typeof TapBatchPackagingMethod] | null;
+
+export const TapBatchPackagingMethod = {
+  keg: "keg",
+  bottle: "bottle",
+} as const;
+
+/**
+ * The batch on a tap, as the Taps page lists it.
+ */
+export interface TapBatch {
+  id: number;
+  recipeName: string;
+  /** @nullable */
+  packagedDate: string | null;
+  /** @nullable */
+  packagingMethod: TapBatchPackagingMethod;
+}
+
+export interface Tap {
+  id: number;
+  position: number;
+  /** @nullable */
+  label: string | null;
+  /** @nullable */
+  tappedAt: string | null;
+  batch: TapBatch | null;
+}
+
+export interface AddTapBody {
+  /**
+   * @maxLength 40
+   * @nullable
+   */
+  label?: string | null;
+}
+
+export interface UpdateTapBody {
+  /**
+   * @maxLength 40
+   * @nullable
+   */
+  label?: string | null;
+  /**
+   * The batch to put on the tap; null empties it.
+   * @nullable
+   */
+  brewSessionId?: number | null;
+}
+
+export interface TapBeer {
+  name: string;
+  /** @nullable */
+  style: string | null;
+  /** @nullable */
+  abv: number | null;
+  /** @nullable */
+  ibu: number | null;
+  /** @nullable */
+  srm: number | null;
+  /** @nullable */
+  originalGravity: number | null;
+  /** @nullable */
+  finalGravity: number | null;
+  /** @nullable */
+  tastingNotes: string | null;
+  /** @nullable */
+  tappedAt: string | null;
+  /** @nullable */
+  packagedDate: string | null;
+  hasPhoto: boolean;
+}
+
+export interface TapBoardTap {
+  position: number;
+  /** @nullable */
+  label: string | null;
+  beer: TapBeer | null;
+}
+
+export interface TapBoard {
+  /**
+   * The brewery name from Settings, if one is set.
+   * @nullable
+   */
+  title: string | null;
+  taps: TapBoardTap[];
+}
+
 export interface AuthUser {
   id: number;
   username: string;

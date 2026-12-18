@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { Plus, Beer, ChevronRight } from "lucide-react";
+import { Plus, Beer, ChevronRight, GlassWater } from "lucide-react";
 import { useListBrewSessions } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,12 +21,21 @@ export default function BrewSessions() {
           <h1 className="text-xl font-bold text-foreground">Brew Log</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{sessions?.length ?? 0} recorded sessions</p>
         </div>
-        <Link href="/brew-sessions/new">
-          <Button size="sm">
-            <Plus className="w-4 h-4 mr-1.5" />
-            New Session
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          {/* The bottom bar has no On Tap item, so phones get here from the log. */}
+          <Link href="/taps" className="md:hidden">
+            <Button size="sm" variant="outline">
+              <GlassWater className="w-4 h-4 mr-1.5" />
+              On Tap
+            </Button>
+          </Link>
+          <Link href="/brew-sessions/new">
+            <Button size="sm">
+              <Plus className="w-4 h-4 mr-1.5" />
+              New Session
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap">

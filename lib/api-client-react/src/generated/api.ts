@@ -18,6 +18,7 @@ import type {
 
 import type {
   ActiveBrew,
+  AddTapBody,
   AssignDeviceBody,
   AuthMe,
   AuthUser,
@@ -116,6 +117,8 @@ import type {
   StyleCount,
   SystemHealthSample,
   SystemStats,
+  Tap,
+  TapBoard,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
   UnitSystemBody,
@@ -131,6 +134,7 @@ import type {
   UpdateRecipeIngredientBody,
   UpdateRecipeStepBody,
   UpdateSensorDeviceBody,
+  UpdateTapBody,
   UpsertBrewRatingBody,
 } from "./api.schemas";
 
@@ -198,6 +202,508 @@ const withQueryKey = <T extends object, K>(
   }
   return result;
 };
+
+export const getListTapsUrl = () => {
+  return `/api/taps`;
+};
+
+/**
+ * @summary The kegerator's taps in handle order, with the batch on each
+ */
+export const listTaps = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Tap[]> => {
+  return customFetch<Tap[]>(getListTapsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListTapsQueryKey = () => {
+  return [`/api/taps`] as const;
+};
+
+export const getListTapsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTapsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTaps>>> = ({
+    signal,
+  }) => listTaps({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTaps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListTapsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTaps>>
+>;
+export type ListTapsQueryError = ErrorType<unknown>;
+
+/** @summary The kegerator's taps in handle order, with the batch on each */
+export function useListTaps<
+  TData = Awaited<ReturnType<typeof listTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListTapsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAddTapUrl = () => {
+  return `/api/taps`;
+};
+
+/**
+ * @summary Add an empty tap after the last one
+ */
+export const addTap = async (
+  addTapBody?: AddTapBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Tap> => {
+  return customFetch<Tap>(getAddTapUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(addTapBody),
+  });
+};
+
+export const getAddTapMutationKey = () => ["addTap"] as const;
+
+export const getAddTapMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addTap>>,
+    TError,
+    AddTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addTap>>,
+  TError,
+  AddTapMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAddTapMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addTap>>,
+    AddTapMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addTap(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddTapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addTap>>
+>;
+export type AddTapMutationBody = BodyType<AddTapBody> | undefined;
+export type AddTapMutationError = ErrorType<ErrorResponse>;
+export type AddTapMutationVariables = { data?: BodyType<AddTapBody> };
+
+/** @summary Add an empty tap after the last one */
+export const useAddTap = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addTap>>,
+    TError,
+    AddTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addTap>>,
+  TError,
+  AddTapMutationVariables,
+  TContext
+> => {
+  return useMutation(getAddTapMutationOptions(options));
+};
+
+export const getUpdateTapUrl = (id: number) => {
+  return `/api/taps/${id}`;
+};
+
+/**
+ * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
+ * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
+ */
+export const updateTap = async (
+  id: number,
+  updateTapBody: UpdateTapBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Tap> => {
+  return customFetch<Tap>(getUpdateTapUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateTapBody),
+  });
+};
+
+export const getUpdateTapMutationKey = () => ["updateTap"] as const;
+
+export const getUpdateTapMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTap>>,
+    TError,
+    UpdateTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTap>>,
+  TError,
+  UpdateTapMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateTapMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTap>>,
+    UpdateTapMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateTap(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTap>>
+>;
+export type UpdateTapMutationBody = BodyType<UpdateTapBody>;
+export type UpdateTapMutationError = ErrorType<ErrorResponse>;
+export type UpdateTapMutationVariables = {
+  id: number;
+  data: BodyType<UpdateTapBody>;
+};
+
+/**
+ * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
+ * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
+ */
+export const useUpdateTap = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTap>>,
+    TError,
+    UpdateTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTap>>,
+  TError,
+  UpdateTapMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateTapMutationOptions(options));
+};
+
+export const getDeleteTapUrl = (id: number) => {
+  return `/api/taps/${id}`;
+};
+
+/**
+ * @summary Remove a tap; the taps after it move up one
+ */
+export const deleteTap = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteTapUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteTapMutationKey = () => ["deleteTap"] as const;
+
+export const getDeleteTapMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTap>>,
+    TError,
+    DeleteTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTap>>,
+  TError,
+  DeleteTapMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteTapMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTap>>,
+    DeleteTapMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteTap(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTap>>
+>;
+
+export type DeleteTapMutationError = ErrorType<ErrorResponse>;
+export type DeleteTapMutationVariables = { id: number };
+
+/** @summary Remove a tap; the taps after it move up one */
+export const useDeleteTap = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTap>>,
+    TError,
+    DeleteTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTap>>,
+  TError,
+  DeleteTapMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteTapMutationOptions(options));
+};
+
+export const getGetTapBoardUrl = () => {
+  return `/api/tap-board`;
+};
+
+/**
+ * Open without sign-in or an API token, so a wall tablet needs no account. Read-only, and carries only what a guest would see.
+ * @summary What's on tap, for Kegerator Mode
+ */
+export const getTapBoard = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TapBoard> => {
+  return customFetch<TapBoard>(getGetTapBoardUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTapBoardQueryKey = () => {
+  return [`/api/tap-board`] as const;
+};
+
+export const getGetTapBoardQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTapBoard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTapBoardQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTapBoard>>> = ({
+    signal,
+  }) => getTapBoard({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoard>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTapBoardQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTapBoard>>
+>;
+export type GetTapBoardQueryError = ErrorType<unknown>;
+
+/**
+ * Open without sign-in or an API token, so a wall tablet needs no account. Read-only, and carries only what a guest would see.
+ * @summary What's on tap, for Kegerator Mode
+ */
+export function useGetTapBoard<
+  TData = Awaited<ReturnType<typeof getTapBoard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTapBoardQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetTapBoardPhotoUrl = (position: number) => {
+  return `/api/tap-board/photo/${position}`;
+};
+
+/**
+ * Open without sign-in, like the board itself.
+ * @summary The photo of the batch on a tap, for Kegerator Mode
+ */
+export const getTapBoardPhoto = async (
+  position: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Blob> => {
+  return customFetch<Blob>(getGetTapBoardPhotoUrl(position), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTapBoardPhotoQueryKey = (position: number) => {
+  return [`/api/tap-board/photo/${position}`] as const;
+};
+
+export const getGetTapBoardPhotoQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTapBoardPhoto>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  position: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTapBoardPhoto>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTapBoardPhotoQueryKey(position);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTapBoardPhoto>>
+  > = ({ signal }) => getTapBoardPhoto(position, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: position !== null && position !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoardPhoto>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTapBoardPhotoQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTapBoardPhoto>>
+>;
+export type GetTapBoardPhotoQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * Open without sign-in, like the board itself.
+ * @summary The photo of the batch on a tap, for Kegerator Mode
+ */
+export function useGetTapBoardPhoto<
+  TData = Awaited<ReturnType<typeof getTapBoardPhoto>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  position: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTapBoardPhoto>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTapBoardPhotoQueryOptions(position, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getGetMeUrl = () => {
   return `/api/auth/me`;

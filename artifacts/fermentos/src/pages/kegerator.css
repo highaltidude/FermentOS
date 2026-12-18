@@ -1,0 +1,310 @@
+/*
+ * Kegerator Mode. Each tap card is a size container, so its layout and type
+ * follow the card's own shape rather than the screen's: tall cards (a
+ * landscape row of taps) stack the glass over the text, wide cards (a
+ * portrait column) put the glass beside it. Type is sized in cqmin, a share
+ * of the card's shorter side, so it fits a 7" tablet and a 13" one alike.
+ */
+
+.keg-board {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(0.5rem, 1.6vmin, 1.25rem);
+  padding: clamp(0.75rem, 2.4vmin, 2rem);
+  padding-bottom: max(clamp(0.75rem, 2.4vmin, 2rem), env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at top, #241d18 0%, #0f0c0a 70%);
+  color: #f5efe6;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.keg-board[data-idle="true"] {
+  cursor: none;
+}
+
+.keg-title {
+  font-size: clamp(1.5rem, 5vmin, 3.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.keg-subtitle {
+  font-size: clamp(0.75rem, 2vmin, 1.25rem);
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: #c9a56a;
+  font-weight: 600;
+}
+
+.keg-clock {
+  font-size: clamp(1.25rem, 4.5vmin, 3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #e9dfd0;
+}
+
+.keg-grid {
+  display: grid;
+  gap: clamp(0.5rem, 1.6vmin, 1.25rem);
+  min-height: 0;
+  grid-template-columns: var(--keg-cols-l);
+  grid-template-rows: var(--keg-rows-l);
+}
+
+@media (orientation: portrait) {
+  .keg-grid {
+    grid-template-columns: var(--keg-cols-p);
+    grid-template-rows: var(--keg-rows-p);
+  }
+}
+
+.keg-card {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  border-radius: clamp(0.75rem, 2vmin, 1.5rem);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.keg-card[data-empty="true"] {
+  background: transparent;
+  border: 2px dashed rgba(255, 255, 255, 0.12);
+}
+
+.keg-inner {
+  /* One type unit: a share of the card's shorter side. */
+  --u: 1cqmin;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 6);
+}
+
+/* Tall card: the glass gives way before the beer's details do. */
+.keg-glass {
+  flex: 0 1 34cqh;
+  min-height: 12cqh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  position: relative;
+}
+
+.keg-glass svg {
+  height: 100%;
+  width: auto;
+  filter: drop-shadow(0 calc(var(--u) * 1.5) calc(var(--u) * 3) rgba(0, 0, 0, 0.5));
+}
+
+.keg-photo {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(calc(var(--u) * 22), 18cqh);
+  height: min(calc(var(--u) * 22), 18cqh);
+  border-radius: 9999px;
+  object-fit: cover;
+  border: calc(var(--u) * 0.8) solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 3) rgba(0, 0, 0, 0.5);
+}
+
+.keg-text {
+  flex: 1 0 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 2.2);
+  overflow: hidden;
+}
+
+/* Wide or squarish card: glass on the left, text beside it. */
+@container (min-aspect-ratio: 4 / 5) {
+  .keg-inner {
+    flex-direction: row;
+    align-items: stretch;
+    gap: calc(var(--u) * 6);
+  }
+  .keg-glass {
+    flex: 0 0 26cqw;
+    min-height: 0;
+    align-items: center;
+  }
+  .keg-glass svg {
+    height: auto;
+    width: 100%;
+    max-height: 100%;
+  }
+  .keg-text {
+    flex: 1 1 auto;
+    justify-content: center;
+    /* If it can't all fit, clip the bottom rather than the name. */
+    justify-content: safe center;
+  }
+}
+
+/* Only the notes give way when space runs short; the beer itself never does. */
+.keg-text > * {
+  flex-shrink: 0;
+}
+
+.keg-text > .keg-notes {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.keg-tapno {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2.5);
+  font-size: calc(var(--u) * 6);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #c9a56a;
+}
+
+.keg-tapno b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--u) * 10);
+  height: calc(var(--u) * 10);
+  padding: 0 calc(var(--u) * 2);
+  border-radius: 9999px;
+  background: #c9a56a;
+  color: #1a1410;
+  font-size: calc(var(--u) * 6.5);
+  letter-spacing: 0;
+}
+
+.keg-name {
+  font-size: calc(var(--u) * 11);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.keg-style {
+  font-size: calc(var(--u) * 6.5);
+  color: #cfc3b2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.keg-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: calc(var(--u) * 5);
+  row-gap: calc(var(--u) * 1);
+  font-variant-numeric: tabular-nums;
+}
+
+.keg-abv {
+  font-size: calc(var(--u) * 15);
+  font-weight: 800;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.keg-abv small {
+  font-size: calc(var(--u) * 6);
+  font-weight: 600;
+  color: #cfc3b2;
+  margin-left: calc(var(--u) * 1);
+}
+
+.keg-stat {
+  font-size: calc(var(--u) * 6);
+  color: #cfc3b2;
+}
+
+.keg-stat b {
+  color: #f5efe6;
+  font-weight: 700;
+}
+
+.keg-notes {
+  font-size: calc(var(--u) * 5.6);
+  line-height: 1.35;
+  color: #b9ad9c;
+  font-style: italic;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.keg-since {
+  margin-top: auto;
+  font-size: calc(var(--u) * 4.8);
+  color: #8c8173;
+}
+
+.keg-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 3);
+  color: #6f665b;
+}
+
+.keg-empty span {
+  font-size: calc(var(--u) * 9);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+/* Short cards (many taps, or a phone): drop the extras before the beer. */
+@container (max-height: 150px) {
+  .keg-notes,
+  .keg-since,
+  .keg-photo {
+    display: none;
+  }
+}
+
+.keg-controls {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 0.5rem;
+  transition: opacity 0.3s;
+}
+
+.keg-controls[data-hidden="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.keg-controls button,
+.keg-controls a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 9999px;
+  background: rgba(30, 24, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f5efe6;
+  font-size: 0.875rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}

@@ -22,6 +22,8 @@ import Calculators from "@/pages/Calculators";
 import Settings from "@/pages/Settings";
 import Flows from "@/pages/Flows";
 import FlowEditor from "@/pages/FlowEditor";
+import Taps from "@/pages/Taps";
+import Kegerator from "@/pages/Kegerator";
 import NotFound from "@/pages/not-found";
 
 // A request that comes back "sign in required" means the session ended
@@ -79,6 +81,7 @@ function Router() {
         <Route path="/flows/new" component={FlowEditor} />
         <Route path="/flows/:id" component={FlowEditor} />
         <Route path="/flows" component={Flows} />
+        <Route path="/taps" component={Taps} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>
@@ -91,9 +94,16 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-        <SignInGate>
-          <Router />
-        </SignInGate>
+        <Switch>
+          {/* Kegerator Mode is a full-screen board for a wall tablet: no app
+              shell, and open without signing in (its API is too). */}
+          <Route path="/kegerator" component={Kegerator} />
+          <Route>
+            <SignInGate>
+              <Router />
+            </SignInGate>
+          </Route>
+        </Switch>
       </WouterRouter>
       <Toaster />
       <SonnerToaster />

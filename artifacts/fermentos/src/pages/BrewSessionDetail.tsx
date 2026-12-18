@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useRef } from "react";
-import { useRoute, useLocation } from "wouter";
-import { ArrowLeft, Plus, Trash2, Check, X, Thermometer, Droplets, History, Camera, ImageOff, NotebookPen, Star, ChevronDown, ChevronRight, Activity, Wifi, WifiOff, Flame } from "lucide-react";
+import { useRoute, useLocation, Link } from "wouter";
+import { ArrowLeft, Plus, Trash2, Check, X, Thermometer, Droplets, History, Camera, ImageOff, NotebookPen, Star, ChevronDown, ChevronRight, Activity, Wifi, WifiOff, Flame, GlassWater } from "lucide-react";
 import {
   useGetBrewSession,
   useUpdateBrewSession,
@@ -23,6 +23,8 @@ import {
   type BrewStatus,
   type PackagingMethod,
   type BrewLayoutSection,
+  useListTaps,
+  getListTapsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_BREW_LAYOUT } from "@/lib/brewLayout";
@@ -142,6 +144,9 @@ export default function BrewSessionDetail() {
   // Polled so a page left open picks up the server moving the batch on to
   // Conditioning, rather than showing Fermenting until reloaded.
   const { data: session, isLoading } = useGetBrewSession(id, { query: { enabled: !!id, refetchInterval: 60_000, queryKey: getGetBrewSessionQueryKey(id) } });
+  // Only a packaged batch can be on tap, so only it asks which tap.
+  const taps = useListTaps({ query: { queryKey: getListTapsQueryKey(), enabled: session?.status === "packaged" } });
+  const onTap = session?.status === "packaged" ? taps.data?.find((t) => t.batch?.id === session.id) : undefined;
 
   const { data: telemetry } = useGetBrewSensorTelemetry(id, {
     query: { enabled: !!id, refetchInterval: 30_000, queryKey: getGetBrewSensorTelemetryQueryKey(id) },
@@ -502,6 +507,15 @@ export default function BrewSessionDetail() {
             <div className="flex items-center gap-2 mb-3">
               <BrewStatusBadge status={session.status} />
               <ScoreBadge value={session.overallScore} />
+              {onTap && (
+                <Link
+                  href="/taps"
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2 py-0.5 text-xs font-medium hover:bg-primary/20"
+                >
+                  <GlassWater className="w-3 h-3" />
+                  On tap {onTap.position}
+                </Link>
+              )}
             </div>
             <div className="mb-3 overflow-x-auto">
               <StatusProgress status={session.status} onStatusChange={handleStatusClick} isPending={quickStatusMutation.isPending} />

@@ -30,6 +30,7 @@ export const BACKUP_REGISTRY = [
   "flows",
   "flow_recipes",
   "relay_runs",
+  "taps",
 ] as const;
 
 export type BackedUpTable = (typeof BACKUP_REGISTRY)[number];

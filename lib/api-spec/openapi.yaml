@@ -38,7 +38,141 @@ tags:
     description: Host system stats and health history
   - name: auth
     description: Signing in to the web UI, and the accounts that can
+  - name: taps
+    description: The kegerator's taps, and the Kegerator Mode board
 paths:
+  /taps:
+    get:
+      operationId: listTaps
+      tags: [taps]
+      summary: The kegerator's taps in handle order, with the batch on each
+      responses:
+        "200":
+          description: Taps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Tap"
+    post:
+      operationId: addTap
+      tags: [taps]
+      summary: Add an empty tap after the last one
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddTapBody"
+      responses:
+        "201":
+          description: The new tap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tap"
+        "400":
+          description: Invalid input, or already at the tap limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /taps/{id}:
+    put:
+      operationId: updateTap
+      tags: [taps]
+      summary: Rename a tap, put a packaged batch on it, or empty it (kicked)
+      description: >-
+        A batch already on another tap moves to this one. Only packaged
+        batches can go on a tap.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTapBody"
+      responses:
+        "200":
+          description: The updated tap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tap"
+        "400":
+          description: Invalid input, or the batch isn't packaged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tap or batch not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteTap
+      tags: [taps]
+      summary: Remove a tap; the taps after it move up one
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: Tap not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tap-board:
+    get:
+      operationId: getTapBoard
+      tags: [taps]
+      summary: What's on tap, for Kegerator Mode
+      description: >-
+        Open without sign-in or an API token, so a wall tablet needs no
+        account. Read-only, and carries only what a guest would see.
+      responses:
+        "200":
+          description: The tap board
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TapBoard"
+
+  /tap-board/photo/{position}:
+    get:
+      operationId: getTapBoardPhoto
+      tags: [taps]
+      summary: The photo of the batch on a tap, for Kegerator Mode
+      description: Open without sign-in, like the board itself.
+      parameters:
+        - name: position
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The photo
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Empty tap, or no photo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /auth/me:
     get:
       operationId: getMe
@@ -3194,6 +3328,129 @@ components:
         error:
           type: string
       required: [error]
+
+    TapBatch:
+      type: object
+      description: The batch on a tap, as the Taps page lists it.
+      properties:
+        id:
+          type: integer
+        recipeName:
+          type: string
+        packagedDate:
+          type: string
+          format: date
+          nullable: true
+        packagingMethod:
+          type: string
+          enum: [keg, bottle]
+          nullable: true
+      required: [id, recipeName, packagedDate, packagingMethod]
+
+    Tap:
+      type: object
+      properties:
+        id:
+          type: integer
+        position:
+          type: integer
+        label:
+          type: string
+          nullable: true
+        tappedAt:
+          type: string
+          format: date
+          nullable: true
+        batch:
+          allOf:
+            - $ref: "#/components/schemas/TapBatch"
+          nullable: true
+      required: [id, position, label, tappedAt, batch]
+
+    AddTapBody:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 40
+          nullable: true
+
+    UpdateTapBody:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 40
+          nullable: true
+        brewSessionId:
+          type: integer
+          nullable: true
+          description: The batch to put on the tap; null empties it.
+
+    TapBeer:
+      type: object
+      properties:
+        name:
+          type: string
+        style:
+          type: string
+          nullable: true
+        abv:
+          type: number
+          nullable: true
+        ibu:
+          type: number
+          nullable: true
+        srm:
+          type: number
+          nullable: true
+        originalGravity:
+          type: number
+          nullable: true
+        finalGravity:
+          type: number
+          nullable: true
+        tastingNotes:
+          type: string
+          nullable: true
+        tappedAt:
+          type: string
+          format: date
+          nullable: true
+        packagedDate:
+          type: string
+          format: date
+          nullable: true
+        hasPhoto:
+          type: boolean
+      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto]
+
+    TapBoardTap:
+      type: object
+      properties:
+        position:
+          type: integer
+        label:
+          type: string
+          nullable: true
+        beer:
+          allOf:
+            - $ref: "#/components/schemas/TapBeer"
+          nullable: true
+      required: [position, label, beer]
+
+    TapBoard:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+          description: The brewery name from Settings, if one is set.
+        taps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TapBoardTap"
+      required: [title, taps]
 
     AuthUser:
       type: object

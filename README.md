@@ -67,6 +67,7 @@ install to a tracked first batch.
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
 - **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
+- **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour, your tasting notes and photo. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
 - **Auto-advance to Conditioning** — Move a sensor-monitored batch on once it has attenuated and its gravity has stopped moving. It is checked in the background every five minutes, whether or not anyone has the app open, can notify you when it happens, and can be set globally or per batch
@@ -545,6 +546,38 @@ the screen awake during the boil already work once FermentOS is on HTTPS; see
 
 Repeat visits are quick either way: the app's assets are cached by your browser,
 so day-to-day use is not waiting on the Pi.
+
+---
+
+### Show what's on tap
+
+Kegerator Mode turns a tablet into a tap list for your kegerator.
+
+1. Open **On Tap** in the sidebar (on a phone, the **On Tap** button at the top
+   of the Brew Log) and **Add tap** once for each faucet, left to right. Give a
+   tap a name if it helps, such as "Nitro".
+2. Pick the batch on each tap. Only packaged batches are offered, kegged ones
+   first. Putting a batch on a tap takes it off any other, and **Kicked** empties
+   the tap when the keg runs dry. A batch on tap shows **On tap N** on its page.
+3. On the tablet, open `http://<host-ip>:<port>/kegerator` and bookmark it or
+   add it to the home screen. Tap **Full screen** (browsers that allow it), and
+   tap the screen to bring back **Full screen** and **Exit**.
+
+The board shows each tap's beer: a glass in the colour of the recipe's SRM, the
+name and style, ABV (measured, or the recipe's target), IBU, original and final
+gravity, your tasting notes, the batch photo and the date it went on tap. Tall
+screens stack the taps, wide screens line them up, and the text scales to the
+tablet. It checks for changes every minute; if FermentOS can't be reached, the
+last list stays up with an amber dot by the clock. The heading is your brewery
+name from **Settings → Brewing**, if you set one.
+
+- **No sign-in needed.** With [sign-in](#sign-in-and-accounts) on, the tap list
+  still opens without an account, so a shared tablet needs none. It shows only
+  what's on tap: no notes, scores or anything else from the app. Leaving the
+  board goes back to the sign-in screen.
+- **Keeping the screen on.** Over [HTTPS](#serve-fermentos-over-https-optional)
+  the board keeps the tablet's screen awake by itself. Over plain HTTP, set the
+  tablet's own screen timeout to never, or use its kiosk or guided-access mode.
 
 ---
 
@@ -1246,7 +1279,7 @@ else's password from the account list signs them out everywhere.
 
 With sign-in on:
 
-- **Home Assistant, iSpindel and the health check keep working.** The
+- **Home Assistant, iSpindel, Kegerator Mode and the health check keep working.** The
   always-exempt endpoints listed below stay open, so you don't need to change
   anything on those devices.
 - **Scripts need an API token.** Being on the same host no longer counts, so
@@ -1295,6 +1328,7 @@ Authorization: Bearer <token>
 - `GET /api/admin/repair-script`, `GET /api/admin/sudoers-line` — recovery scripts, must stay reachable from a plain `curl` on the host even if you lock yourself out
 - `GET /api/ha/status` — read-only Home Assistant polling target
 - `POST /api/integrations/ispindel`, `GET /api/integrations/ispindel/status` — the iSpindel device itself can't send a bearer token
+- `GET /api/tap-board`, `GET /api/tap-board/photo/:position` — Kegerator Mode's read-only tap list, so a wall tablet needs no account or token
 
 Note: `/api/admin/auth/*` (the token-management endpoints themselves) are **not** exempt, even under lockdown — otherwise an external caller could mint itself a token or disable the lock entirely.
 
@@ -2178,6 +2212,19 @@ With sign-in on, a request that isn't signed in and carries no valid token gets
 `401 { "error": "Sign in required", "signIn": true }`. The `signIn` flag is how
 the web UI tells it apart from the token lockdown's `401`, and brings the
 sign-in screen back when a session ends.
+
+---
+
+### Taps and Kegerator Mode
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/taps` | The taps in handle order: `{ id, position, label, tappedAt, batch }`, where `batch` is `{ id, recipeName, packagedDate, packagingMethod }` or `null` for an empty tap |
+| POST | `/api/taps` | Add an empty tap after the last one — optional body `{ "label" }`. Up to 24 taps |
+| PUT | `/api/taps/:id` | Body `{ "label"?, "brewSessionId"? }`. A batch id puts that batch on the tap (taking it off any other) and sets `tappedAt` to today; `null` empties the tap. `400` if the batch isn't packaged |
+| DELETE | `/api/taps/:id` | Remove a tap; the taps after it move up one |
+| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, taps: [{ position, label, beer }] }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. Always open |
+| GET | `/api/tap-board/photo/:position` | The photo of the batch on that tap. `404` for an empty tap or no photo. Always open |
 
 ---
 

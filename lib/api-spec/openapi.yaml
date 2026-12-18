@@ -80,16 +80,28 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /taps/settings:
+    get:
+      operationId: getTapSettings
+      tags: [taps]
+      summary: Kegerator Mode's theme, and whether it shows what's brewing
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TapSettings"
     put:
       operationId: updateTapSettings
       tags: [taps]
-      summary: Choose Kegerator Mode's theme
+      summary: Change Kegerator Mode's theme, or whether it shows what's brewing
+      description: Send either or both; the other is kept.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TapSettings"
+              $ref: "#/components/schemas/UpdateTapSettingsBody"
       responses:
         "200":
           description: The saved settings
@@ -3477,19 +3489,94 @@ components:
             $ref: "#/components/schemas/TapBoardTap"
         theme:
           $ref: "#/components/schemas/KegeratorTheme"
-      required: [title, taps, theme]
+        brewing:
+          type: array
+          description: >-
+            Batches fermenting or conditioning, newest first and at most three,
+            when Show what's brewing is on; otherwise empty.
+          items:
+            $ref: "#/components/schemas/TapBoardBrew"
+      required: [title, taps, theme, brewing]
+
+    TapBoardBrew:
+      type: object
+      properties:
+        name:
+          type: string
+        style:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [fermenting, conditioning]
+        stageSince:
+          type: string
+          format: date-time
+          description: When the batch entered its current stage.
+        originalGravity:
+          type: number
+          nullable: true
+        unit:
+          type: string
+          enum: [F, C]
+          description: The unit of every temperature here, from the fermentation temperature setting.
+        tempRange:
+          type: object
+          nullable: true
+          description: The stage's temperature range, when one is set.
+          properties:
+            min:
+              type: number
+              nullable: true
+            max:
+              type: number
+              nullable: true
+          required: [min, max]
+        points:
+          type: array
+          description: Readings oldest first, averaged down to at most 200 points.
+          items:
+            $ref: "#/components/schemas/TapBoardReading"
+      required: [name, style, status, stageSince, originalGravity, unit, tempRange, points]
+
+    TapBoardReading:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        temp:
+          type: number
+          nullable: true
+        gravity:
+          type: number
+          nullable: true
+      required: [at, temp, gravity]
 
     KegeratorTheme:
       type: string
-      enum: [plain, pub]
-      description: How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.
+      enum: [plain, pub, modern]
+      description: >-
+        How Kegerator Mode looks. plain is the default; pub is an English pub,
+        in wood, green and brass; modern is frosted glass lit by each beer's colour.
 
     TapSettings:
       type: object
       properties:
         theme:
           $ref: "#/components/schemas/KegeratorTheme"
-      required: [theme]
+        showBrewing:
+          type: boolean
+          description: Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.
+      required: [theme, showBrewing]
+
+    UpdateTapSettingsBody:
+      type: object
+      properties:
+        theme:
+          $ref: "#/components/schemas/KegeratorTheme"
+        showBrewing:
+          type: boolean
 
     AuthUser:
       type: object

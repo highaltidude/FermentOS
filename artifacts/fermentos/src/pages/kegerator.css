@@ -21,6 +21,18 @@
   -webkit-user-select: none;
 }
 
+/* Chart and panel colours; each theme can change them. */
+.keg-board {
+  --keg-temp: #f59e0b;
+  --keg-gravity: #60a5fa;
+  --keg-grid: rgba(255, 255, 255, 0.08);
+  --keg-axis: #8c8173;
+  --keg-panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+  --keg-panel-border: 1px solid rgba(255, 255, 255, 0.09);
+  --keg-muted: #b9ad9c;
+  --keg-accent: #c9a56a;
+}
+
 .keg-board[data-idle="true"] {
   cursor: none;
 }
@@ -47,15 +59,44 @@
   color: #e9dfd0;
 }
 
-.keg-grid {
+/* Taps, and the Brewing now panel when it is on: beside the taps on a wide
+   screen, below them on a tall one. */
+.keg-main {
+  min-height: 0;
   display: grid;
   gap: clamp(0.5rem, 1.6vmin, 1.25rem);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+@media (orientation: landscape) {
+  .keg-main[data-brewing="true"] {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+}
+
+@media (orientation: portrait) {
+  .keg-main[data-brewing="true"] {
+    grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+
+/* The taps follow the shape of their own area, which the panel changes. */
+.keg-taps {
+  container-type: size;
+  min-width: 0;
   min-height: 0;
+}
+
+.keg-grid {
+  height: 100%;
+  display: grid;
+  gap: clamp(0.5rem, 1.6vmin, 1.25rem);
   grid-template-columns: var(--keg-cols-l);
   grid-template-rows: var(--keg-rows-l);
 }
 
-@media (orientation: portrait) {
+@container (orientation: portrait) {
   .keg-grid {
     grid-template-columns: var(--keg-cols-p);
     grid-template-rows: var(--keg-rows-p);
@@ -450,4 +491,246 @@
 
 .keg-board[data-theme="pub"] .keg-photo {
   border-color: var(--pub-brass);
+}
+
+/* Brewing now: one card per brew, stacked in a tall panel, side by side in a wide one. */
+.keg-brewing {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.4rem, 1.2vmin, 0.9rem);
+}
+
+.keg-section-title {
+  font-size: clamp(0.75rem, 1.8vmin, 1.1rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--keg-accent);
+}
+
+.keg-brews {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: clamp(0.5rem, 1.6vmin, 1.25rem);
+  grid-template-rows: repeat(var(--keg-brew-count), minmax(0, 1fr));
+}
+
+@container (min-aspect-ratio: 3 / 2) {
+  .keg-brews {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: repeat(var(--keg-brew-count), minmax(0, 1fr));
+  }
+}
+
+.keg-brew {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3cqh;
+  padding: clamp(0.6rem, 1.6vmin, 1.1rem);
+  border-radius: clamp(0.75rem, 2vmin, 1.5rem);
+  background: var(--keg-panel-bg);
+  border: var(--keg-panel-border);
+  overflow: hidden;
+}
+
+.keg-brew-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.keg-brew-name {
+  font-size: clamp(0.95rem, min(9cqh, 6.5cqw), 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.keg-brew-stage {
+  font-size: clamp(0.7rem, min(5.5cqh, 4cqw), 1.15rem);
+  color: var(--keg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.keg-brew-now {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.keg-brew-temp,
+.keg-brew-gravity {
+  font-size: clamp(0.9rem, min(8cqh, 6cqw), 1.8rem);
+  font-weight: 800;
+}
+
+.keg-brew-temp {
+  color: var(--keg-temp);
+}
+
+.keg-brew-gravity {
+  color: var(--keg-gravity);
+}
+
+.keg-brew-chart {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.keg-brew-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--keg-muted);
+  font-size: clamp(0.8rem, 1.8vmin, 1.1rem);
+}
+
+/* A brew card too short for a readable graph keeps just its numbers. */
+@container (max-height: 110px) {
+  .keg-brew-chart {
+    display: none;
+  }
+}
+
+.keg-board[data-theme="pub"] {
+  --keg-temp: #e9a94b;
+  --keg-gravity: #9fc4b5;
+  --keg-grid: rgba(199, 154, 75, 0.18);
+  --keg-axis: #b8a77c;
+  --keg-panel-bg: linear-gradient(180deg, #17352a 0%, #0f251d 100%);
+  --keg-panel-border: 3px solid #c79a4b;
+  --keg-muted: #c9bb97;
+  --keg-accent: #c79a4b;
+}
+
+.keg-board[data-theme="pub"] .keg-brew {
+  border-radius: clamp(0.25rem, 0.8vmin, 0.6rem);
+  box-shadow: inset 0 0 0 3px #0f251d, inset 0 0 0 4px rgba(199, 154, 75, 0.55);
+}
+
+.keg-board[data-theme="pub"] .keg-section-title {
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0.08em;
+}
+
+/*
+ * Modern: frosted glass over a dark, softly coloured backdrop, each tap lit
+ * by its own beer. Clean sans type, big numbers, thin lines.
+ */
+.keg-board[data-theme="modern"] {
+  --keg-temp: #fbbf24;
+  --keg-gravity: #38bdf8;
+  --keg-grid: rgba(255, 255, 255, 0.07);
+  --keg-axis: #8b93a7;
+  --keg-panel-bg: rgba(255, 255, 255, 0.055);
+  --keg-panel-border: 1px solid rgba(255, 255, 255, 0.12);
+  --keg-muted: #a3abbd;
+  --keg-accent: #a5b4fc;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #f4f6fb;
+  background:
+    radial-gradient(60vmax 45vmax at 0% 0%, rgba(99, 102, 241, 0.22), transparent 60%),
+    radial-gradient(55vmax 45vmax at 100% 100%, rgba(245, 158, 11, 0.16), transparent 60%),
+    radial-gradient(40vmax 30vmax at 85% 10%, rgba(20, 184, 166, 0.12), transparent 60%),
+    #0a0c12;
+}
+
+.keg-board[data-theme="modern"] .keg-title {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.keg-board[data-theme="modern"] .keg-subtitle {
+  color: var(--keg-accent);
+  letter-spacing: 0.3em;
+}
+
+.keg-board[data-theme="modern"] .keg-clock {
+  font-weight: 300;
+  color: #e6e9f2;
+}
+
+.keg-board[data-theme="modern"] .keg-card,
+.keg-board[data-theme="modern"] .keg-brew {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: clamp(1rem, 2.6vmin, 2rem);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 1.2vmin 4vmin rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* The beer lights its own card from behind the glass. */
+.keg-board[data-theme="modern"] .keg-card {
+  background:
+    radial-gradient(70% 55% at 22% 30%, color-mix(in srgb, var(--beer, transparent) 32%, transparent), transparent 70%),
+    rgba(255, 255, 255, 0.05);
+}
+
+.keg-board[data-theme="modern"] .keg-card[data-empty="true"] {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+.keg-board[data-theme="modern"] .keg-tapno {
+  color: #c7cde0;
+  letter-spacing: 0.18em;
+}
+
+.keg-board[data-theme="modern"] .keg-tapno b {
+  background: transparent;
+  color: #f4f6fb;
+  border: 0.4cqmin solid color-mix(in srgb, var(--beer, #a5b4fc) 70%, white);
+}
+
+.keg-board[data-theme="modern"] .keg-name {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.keg-board[data-theme="modern"] .keg-style {
+  color: color-mix(in srgb, var(--beer, #a5b4fc) 55%, white);
+  font-weight: 500;
+}
+
+.keg-board[data-theme="modern"] .keg-abv {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.keg-board[data-theme="modern"] .keg-abv small,
+.keg-board[data-theme="modern"] .keg-stat {
+  color: #a3abbd;
+}
+
+.keg-board[data-theme="modern"] .keg-notes {
+  color: #c2c8d6;
+  font-style: normal;
+}
+
+.keg-board[data-theme="modern"] .keg-since,
+.keg-board[data-theme="modern"] .keg-empty {
+  color: #737b8f;
+}
+
+.keg-board[data-theme="modern"] .keg-glass svg {
+  filter: drop-shadow(0 0 4cqmin color-mix(in srgb, var(--beer, transparent) 45%, transparent));
 }

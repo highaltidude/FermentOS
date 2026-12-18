@@ -1,6 +1,14 @@
-import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
-import { db, tapsTable, brewSessionsTable, recipesTable } from "@workspace/db";
-import { boardBeer, localDate, type TapBeer } from "../lib/tapBoard";
+import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import {
+  db,
+  tapsTable,
+  brewSessionsTable,
+  recipesTable,
+  fermentationReadingsTable,
+  brewSessionStatusLogTable,
+} from "@workspace/db";
+import { boardBeer, boardReadings, localDate, type BoardReading, type TapBeer } from "../lib/tapBoard";
+import { tempReadings } from "../lib/tempSource";
 import { getBreweryName } from "./breweryName";
 import { getConfigValue, setConfigValue } from "./appConfig";
 
@@ -28,7 +36,7 @@ export interface TapView {
   batch: TapBatch | null;
 }
 
-export const KEGERATOR_THEMES = ["plain", "pub"] as const;
+export const KEGERATOR_THEMES = ["plain", "pub", "modern"] as const;
 export type KegeratorTheme = (typeof KEGERATOR_THEMES)[number];
 const THEME_KEY = "kegerator_theme";
 
@@ -38,13 +46,111 @@ export async function getKegeratorTheme(): Promise<KegeratorTheme> {
   return (KEGERATOR_THEMES as readonly string[]).includes(v ?? "") ? (v as KegeratorTheme) : "plain";
 }
 
-export async function setKegeratorTheme(theme: KegeratorTheme): Promise<void> {
-  await setConfigValue(THEME_KEY, theme);
+const SHOW_BREWING_KEY = "kegerator_show_brewing";
+
+export interface TapSettings {
+  theme: KegeratorTheme;
+  showBrewing: boolean;
+}
+
+export async function getTapSettings(): Promise<TapSettings> {
+  const [theme, showBrewing] = await Promise.all([getKegeratorTheme(), getConfigValue(SHOW_BREWING_KEY)]);
+  return { theme, showBrewing: showBrewing === "true" };
+}
+
+export async function updateTapSettings(change: Partial<TapSettings>): Promise<TapSettings> {
+  if (change.theme !== undefined) await setConfigValue(THEME_KEY, change.theme);
+  if (change.showBrewing !== undefined) await setConfigValue(SHOW_BREWING_KEY, change.showBrewing ? "true" : "false");
+  return getTapSettings();
+}
+
+/** Most brews the board shows at once; more would leave each graph too small to read. */
+const MAX_BOARD_BREWS = 3;
+
+export interface BoardBrew {
+  name: string;
+  style: string | null;
+  status: "fermenting" | "conditioning";
+  stageSince: string;
+  originalGravity: number | null;
+  unit: "F" | "C";
+  tempRange: { min: number | null; max: number | null } | null;
+  points: BoardReading[];
+}
+
+/**
+ * What is fermenting or conditioning, for the kiosk: newest brews first,
+ * each with its graph. The temperatures follow the same rules as the brew
+ * page (the brew's chosen sensor, plus anything entered by hand) and come
+ * in the fermentation temperature unit, as the stage's range is stored.
+ */
+export async function getBoardBrewing(): Promise<BoardBrew[]> {
+  const rows = await db
+    .select({ session: brewSessionsTable, recipe: recipesTable })
+    .from(brewSessionsTable)
+    .leftJoin(recipesTable, eq(brewSessionsTable.recipeId, recipesTable.id))
+    .where(inArray(brewSessionsTable.status, ["fermenting", "conditioning"]))
+    .orderBy(desc(brewSessionsTable.brewDate), desc(brewSessionsTable.id))
+    .limit(MAX_BOARD_BREWS);
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.session.id);
+
+  const [readings, log, unitSetting] = await Promise.all([
+    db
+      .select({
+        brewSessionId: fermentationReadingsTable.brewSessionId,
+        readingAt: fermentationReadingsTable.readingAt,
+        temperatureFahrenheit: fermentationReadingsTable.temperatureFahrenheit,
+        gravity: fermentationReadingsTable.gravity,
+        sensorDeviceId: fermentationReadingsTable.sensorDeviceId,
+      })
+      .from(fermentationReadingsTable)
+      .where(inArray(fermentationReadingsTable.brewSessionId, ids)),
+    db
+      .select({
+        brewSessionId: brewSessionStatusLogTable.brewSessionId,
+        status: brewSessionStatusLogTable.status,
+        changedAt: brewSessionStatusLogTable.changedAt,
+      })
+      .from(brewSessionStatusLogTable)
+      .where(inArray(brewSessionStatusLogTable.brewSessionId, ids)),
+    getConfigValue("ferment_temp_unit"),
+  ]);
+  const unit: "F" | "C" = unitSetting === "C" ? "C" : "F";
+
+  return rows.map(({ session, recipe }) => {
+    const status = session.status as "fermenting" | "conditioning";
+    const mine = readings.filter((r) => r.brewSessionId === session.id);
+    // Temperatures from the chosen sensor only; gravity from every reading.
+    const forTemp = new Set(tempReadings(mine, session.tempSensorId, (r) => r.sensorDeviceId));
+    const points = boardReadings(
+      mine.map((r) => ({ ...r, temperatureFahrenheit: forTemp.has(r) ? r.temperatureFahrenheit : null })),
+      unit,
+    );
+    const entered = log
+      .filter((e) => e.brewSessionId === session.id && e.status === status)
+      .sort((a, b) => b.changedAt.getTime() - a.changedAt.getTime())[0];
+    const cond = status === "conditioning";
+    const min = (cond ? session.conditionTempMin : session.fermentTempMin) ?? (cond ? recipe?.conditionTempMin : recipe?.fermentTempMin) ?? null;
+    const max = (cond ? session.conditionTempMax : session.fermentTempMax) ?? (cond ? recipe?.conditionTempMax : recipe?.fermentTempMax) ?? null;
+    const planned = session.recipeSnapshot?.recipe ?? recipe;
+    return {
+      name: session.recipeName,
+      style: planned?.style?.trim() || null,
+      status,
+      stageSince: (entered?.changedAt ?? new Date(`${session.brewDate}T00:00:00`)).toISOString(),
+      originalGravity: session.originalGravityActual ?? planned?.originalGravity ?? null,
+      unit,
+      tempRange: min == null && max == null ? null : { min, max },
+      points,
+    };
+  });
 }
 
 export interface TapBoard {
   title: string | null;
   theme: KegeratorTheme;
+  brewing: BoardBrew[];
   taps: { position: number; label: string | null; beer: TapBeer | null }[];
 }
 
@@ -89,10 +195,11 @@ async function getTapView(id: number): Promise<TapView | null> {
 }
 
 export async function getTapBoard(): Promise<TapBoard> {
-  const [rows, title, theme] = await Promise.all([tapsWithSessions(), getBreweryName(), getKegeratorTheme()]);
+  const [rows, title, settings] = await Promise.all([tapsWithSessions(), getBreweryName(), getTapSettings()]);
   return {
     title,
-    theme,
+    theme: settings.theme,
+    brewing: settings.showBrewing ? await getBoardBrewing() : [],
     taps: rows.map((r) => ({
       position: r.tap.position,
       label: r.tap.label,

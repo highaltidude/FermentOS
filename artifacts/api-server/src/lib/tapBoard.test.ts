@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardBeer, localDate, type BoardSession } from "./tapBoard";
+import { boardBeer, boardReadings, fahrenheitTo, localDate, type BoardSession } from "./tapBoard";
 
 const session = (over: Partial<BoardSession> = {}): BoardSession => ({
   recipeName: "Porch Pale",
@@ -63,5 +63,50 @@ describe("boardBeer", () => {
 describe("localDate", () => {
   it("formats the local calendar date", () => {
     expect(localDate(new Date(2026, 0, 5, 23, 30))).toBe("2026-01-05");
+  });
+});
+
+describe("boardReadings", () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 1, h));
+
+  it("keeps every reading when there are few, oldest first, in the display unit", () => {
+    const pts = boardReadings(
+      [
+        { readingAt: at(2), temperatureFahrenheit: 68, gravity: 1.04 },
+        { readingAt: at(1), temperatureFahrenheit: 50, gravity: null },
+      ],
+      "C",
+    );
+    expect(pts).toEqual([
+      { at: at(1).toISOString(), temp: 10, gravity: null },
+      { at: at(2).toISOString(), temp: 20, gravity: 1.04 },
+    ]);
+  });
+
+  it("drops readings with neither temperature nor gravity", () => {
+    expect(boardReadings([{ readingAt: at(1), temperatureFahrenheit: null, gravity: null }], "F")).toEqual([]);
+  });
+
+  it("averages many readings down to at most maxPoints, spanning the whole time", () => {
+    const many = Array.from({ length: 1000 }, (_, i) => ({
+      readingAt: new Date(at(0).getTime() + i * 60_000),
+      temperatureFahrenheit: 60 + (i % 2) * 2,
+      gravity: i < 500 ? 1.05 : null,
+    }));
+    const pts = boardReadings(many, "F", 100);
+    expect(pts.length).toBeLessThanOrEqual(100);
+    expect(pts.length).toBeGreaterThan(90);
+    expect(pts[0].temp).toBe(61);
+    expect(pts[0].gravity).toBe(1.05);
+    expect(pts[pts.length - 1].gravity).toBeNull();
+    expect(new Date(pts[pts.length - 1].at).getTime()).toBeGreaterThan(at(16).getTime());
+  });
+});
+
+describe("fahrenheitTo", () => {
+  it("converts to Celsius to one place, and leaves Fahrenheit alone", () => {
+    expect(fahrenheitTo("C", 212)).toBe(100);
+    expect(fahrenheitTo("C", 65)).toBe(18.3);
+    expect(fahrenheitTo("F", 65.04)).toBe(65);
   });
 });

@@ -61,21 +61,45 @@ export const AddTapResponse = zod.object({
 });
 
 /**
- * @summary Choose Kegerator Mode's theme
+ * @summary Kegerator Mode's theme, and whether it shows what's brewing
+ */
+export const GetTapSettingsResponse = zod.object({
+  theme: zod
+    .enum(["plain", "pub", "modern"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  showBrewing: zod
+    .boolean()
+    .describe(
+      "Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.",
+    ),
+});
+
+/**
+ * Send either or both; the other is kept.
+ * @summary Change Kegerator Mode's theme, or whether it shows what's brewing
  */
 export const UpdateTapSettingsBody = zod.object({
   theme: zod
-    .enum(["plain", "pub"])
+    .enum(["plain", "pub", "modern"])
+    .optional()
     .describe(
-      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.",
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
     ),
+  showBrewing: zod.boolean().optional(),
 });
 
 export const UpdateTapSettingsResponse = zod.object({
   theme: zod
-    .enum(["plain", "pub"])
+    .enum(["plain", "pub", "modern"])
     .describe(
-      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.",
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  showBrewing: zod
+    .boolean()
+    .describe(
+      "Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.",
     ),
 });
 
@@ -158,9 +182,47 @@ export const GetTapBoardResponse = zod.object({
     }),
   ),
   theme: zod
-    .enum(["plain", "pub"])
+    .enum(["plain", "pub", "modern"])
     .describe(
-      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.",
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  brewing: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        style: zod.string().nullable(),
+        status: zod.enum(["fermenting", "conditioning"]),
+        stageSince: zod.iso
+          .datetime({ offset: true })
+          .describe("When the batch entered its current stage."),
+        originalGravity: zod.number().nullable(),
+        unit: zod
+          .enum(["F", "C"])
+          .describe(
+            "The unit of every temperature here, from the fermentation temperature setting.",
+          ),
+        tempRange: zod
+          .object({
+            min: zod.number().nullable(),
+            max: zod.number().nullable(),
+          })
+          .nullable()
+          .describe("The stage's temperature range, when one is set."),
+        points: zod
+          .array(
+            zod.object({
+              at: zod.iso.datetime({ offset: true }),
+              temp: zod.number().nullable(),
+              gravity: zod.number().nullable(),
+            }),
+          )
+          .describe(
+            "Readings oldest first, averaged down to at most 200 points.",
+          ),
+      }),
+    )
+    .describe(
+      "Batches fermenting or conditioning, newest first and at most three, when Show what's brewing is on; otherwise empty.",
     ),
 });
 

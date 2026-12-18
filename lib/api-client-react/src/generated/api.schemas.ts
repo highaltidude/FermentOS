@@ -502,7 +502,7 @@ export interface TapBoardTap {
 }
 
 /**
- * How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass.
+ * How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.
  */
 export type KegeratorTheme =
   (typeof KegeratorTheme)[keyof typeof KegeratorTheme];
@@ -510,7 +510,66 @@ export type KegeratorTheme =
 export const KegeratorTheme = {
   plain: "plain",
   pub: "pub",
+  modern: "modern",
 } as const;
+
+export type TapBoardBrewStatus =
+  (typeof TapBoardBrewStatus)[keyof typeof TapBoardBrewStatus];
+
+export const TapBoardBrewStatus = {
+  fermenting: "fermenting",
+  conditioning: "conditioning",
+} as const;
+
+/**
+ * The unit of every temperature here, from the fermentation temperature setting.
+ */
+export type TapBoardBrewUnit =
+  (typeof TapBoardBrewUnit)[keyof typeof TapBoardBrewUnit];
+
+export const TapBoardBrewUnit = {
+  F: "F",
+  C: "C",
+} as const;
+
+export interface TapBoardReading {
+  at: string;
+  /** @nullable */
+  temp: number | null;
+  /** @nullable */
+  gravity: number | null;
+}
+
+/**
+ * The stage's temperature range, when one is set.
+ * @nullable
+ */
+export type TapBoardBrewTempRange = {
+  /** @nullable */
+  min: number | null;
+  /** @nullable */
+  max: number | null;
+} | null;
+
+export interface TapBoardBrew {
+  name: string;
+  /** @nullable */
+  style: string | null;
+  status: TapBoardBrewStatus;
+  /** When the batch entered its current stage. */
+  stageSince: string;
+  /** @nullable */
+  originalGravity: number | null;
+  /** The unit of every temperature here, from the fermentation temperature setting. */
+  unit: TapBoardBrewUnit;
+  /**
+   * The stage's temperature range, when one is set.
+   * @nullable
+   */
+  tempRange: TapBoardBrewTempRange;
+  /** Readings oldest first, averaged down to at most 200 points. */
+  points: TapBoardReading[];
+}
 
 export interface TapBoard {
   /**
@@ -520,10 +579,19 @@ export interface TapBoard {
   title: string | null;
   taps: TapBoardTap[];
   theme: KegeratorTheme;
+  /** Batches fermenting or conditioning, newest first and at most three, when Show what's brewing is on; otherwise empty. */
+  brewing: TapBoardBrew[];
 }
 
 export interface TapSettings {
   theme: KegeratorTheme;
+  /** Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph. */
+  showBrewing: boolean;
+}
+
+export interface UpdateTapSettingsBody {
+  theme?: KegeratorTheme;
+  showBrewing?: boolean;
 }
 
 export interface AuthUser {

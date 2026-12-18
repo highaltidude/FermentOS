@@ -7,7 +7,9 @@ import {
   getGetTapBoardPhotoUrl,
   type TapBoardTap,
   type TapBeer,
+  type TapBoardBrew,
 } from "@workspace/api-client-react";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { useWakeLock } from "@/lib/boilAlerts";
 import { srmToHex } from "@/lib/srmColor";
 import { formatDate } from "@/lib/format";
@@ -228,7 +230,8 @@ function TapCard({ tap }: { tap: TapBoardTap }) {
     : null;
 
   return (
-    <div className="keg-card">
+    // The beer's colour, for themes that light the card with it.
+    <div className="keg-card" style={{ "--beer": srmToHex(beer.srm) } as React.CSSProperties}>
       <div className="keg-inner">
         <div className="keg-glass">
           <Glass srm={beer.srm} seed={tap.position} />
@@ -281,6 +284,119 @@ function TapCard({ tap }: { tap: TapBoardTap }) {
   );
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+const shortDate = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+
+/** One brew in the "Brewing now" panel: where it is, its latest numbers, and its graph. */
+function BrewCard({ brew }: { brew: TapBoardBrew }) {
+  const day = Math.max(1, Math.floor((Date.now() - new Date(brew.stageSince).getTime()) / DAY) + 1);
+  const data = brew.points.map((p) => ({ t: new Date(p.at).getTime(), temp: p.temp, gravity: p.gravity }));
+  const lastTemp = [...brew.points].reverse().find((p) => p.temp != null)?.temp ?? null;
+  const lastGravity = [...brew.points].reverse().find((p) => p.gravity != null)?.gravity ?? null;
+  const hasTemp = lastTemp != null;
+  const hasGravity = lastGravity != null;
+  const range = brew.tempRange;
+
+  return (
+    <div className="keg-brew">
+      <div className="keg-brew-head">
+        <div className="min-w-0">
+          <div className="keg-brew-name">{brew.name}</div>
+          <div className="keg-brew-stage">
+            {brew.status === "fermenting" ? "Fermenting" : "Conditioning"} · day {day}
+            {brew.style ? ` · ${brew.style}` : ""}
+          </div>
+        </div>
+        <div className="keg-brew-now">
+          {hasTemp && (
+            <span className="keg-brew-temp">
+              {lastTemp.toFixed(1)}°{brew.unit}
+            </span>
+          )}
+          {hasGravity && <span className="keg-brew-gravity">{lastGravity.toFixed(3)}</span>}
+        </div>
+      </div>
+      <div className="keg-brew-chart">
+        {data.length < 2 ? (
+          <div className="keg-brew-empty">No readings yet</div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+              <CartesianGrid stroke="var(--keg-grid)" strokeDasharray="3 4" vertical={false} yAxisId={hasTemp ? "temp" : "gravity"} />
+              <XAxis
+                dataKey="t"
+                type="number"
+                scale="time"
+                domain={["dataMin", "dataMax"]}
+                tickFormatter={shortDate}
+                tickCount={4}
+                tick={{ fontSize: 11, fill: "var(--keg-axis)" }}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={24}
+              />
+              {hasTemp && (
+                <YAxis
+                  yAxisId="temp"
+                  domain={["auto", "auto"]}
+                  tick={{ fontSize: 11, fill: "var(--keg-temp)" }}
+                  tickFormatter={(v: number) => `${Math.round(v)}°`}
+                  tickLine={false}
+                  axisLine={false}
+                  width={34}
+                />
+              )}
+              {hasGravity && (
+                <YAxis
+                  yAxisId="gravity"
+                  orientation="right"
+                  domain={["auto", "auto"]}
+                  tick={{ fontSize: 11, fill: "var(--keg-gravity)" }}
+                  tickFormatter={(v: number) => v.toFixed(3)}
+                  tickLine={false}
+                  axisLine={false}
+                  width={44}
+                />
+              )}
+              {hasTemp && range && (range.min != null || range.max != null) && (
+                <ReferenceArea
+                  yAxisId="temp"
+                  y1={range.min ?? undefined}
+                  y2={range.max ?? undefined}
+                  fill="var(--keg-temp)"
+                  fillOpacity={0.12}
+                  stroke="none"
+                  ifOverflow="extendDomain"
+                />
+              )}
+              {hasTemp && (
+                <Line yAxisId="temp" dataKey="temp" stroke="var(--keg-temp)" strokeWidth={2.2} dot={false} connectNulls isAnimationActive={false} />
+              )}
+              {hasGravity && (
+                <Line yAxisId="gravity" dataKey="gravity" stroke="var(--keg-gravity)" strokeWidth={2.2} dot={false} connectNulls isAnimationActive={false} />
+              )}
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What's fermenting and conditioning, beside the taps (or below them, held upright). */
+function BrewingPanel({ brews }: { brews: TapBoardBrew[] }) {
+  return (
+    <section className="keg-brewing" aria-label="Brewing now">
+      <div className="keg-section-title">Brewing now</div>
+      <div className="keg-brews" style={{ "--keg-brew-count": brews.length } as React.CSSProperties}>
+        {brews.map((b) => (
+          <BrewCard key={`${b.name}|${b.stageSince}`} brew={b} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Kegerator Mode: a full-screen tap list for a tablet by the kegerator.
  * Outside the app shell and open without signing in. If the server goes
@@ -321,6 +437,7 @@ export default function Kegerator() {
   }, []);
 
   const taps = board.data?.taps ?? [];
+  const brewing = board.data?.brewing ?? [];
   const title = board.data?.title?.trim() || "On Tap";
   const offline = board.isError;
 
@@ -345,8 +462,11 @@ export default function Kegerator() {
 
       {board.isPending ? (
         <div />
-      ) : taps.length === 0 ? (
-        <div className="flex flex-col items-center justify-center text-center gap-3" style={{ color: "#8c8173" }}>
+      ) : (
+        <div className="keg-main" data-brewing={brewing.length > 0}>
+          <div className="keg-taps">
+      {taps.length === 0 ? (
+        <div className="h-full flex flex-col items-center justify-center text-center gap-3" style={{ color: "#8c8173" }}>
           <p className="keg-title" style={{ fontSize: "clamp(1.25rem, 4vmin, 2.5rem)" }}>
             {offline && !board.data ? "Can't reach FermentOS" : "Nothing on tap yet"}
           </p>
@@ -358,6 +478,10 @@ export default function Kegerator() {
             <TapCard key={`${tap.position}|${tap.beer?.name ?? ""}|${tap.beer?.tastingNotes ?? ""}`} tap={tap} />
           ))}
         </main>
+      )}
+          </div>
+          {brewing.length > 0 && <BrewingPanel brews={brewing} />}
+        </div>
       )}
 
       <div className="keg-controls" data-hidden={idle}>

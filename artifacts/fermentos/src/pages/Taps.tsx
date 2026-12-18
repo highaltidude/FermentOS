@@ -9,7 +9,8 @@ import {
   useUpdateTap,
   useDeleteTap,
   useListBrewSessions,
-  useGetTapBoard,
+  useGetTapSettings,
+  getGetTapSettingsQueryKey,
   getGetTapBoardQueryKey,
   useUpdateTapSettings,
   type KegeratorTheme,
@@ -18,6 +19,7 @@ import {
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -227,25 +229,56 @@ const THEMES: { value: KegeratorTheme; name: string; blurb: string; preview: Rea
     },
     card: { background: "linear-gradient(180deg, #17352a, #0f251d)", border: "2px solid #c79a4b", borderRadius: 3 },
   },
+  {
+    value: "modern",
+    name: "Modern",
+    blurb: "Frosted glass, lit by each beer",
+    preview: {
+      background:
+        "radial-gradient(80px 50px at 0% 0%, rgba(99,102,241,0.45), transparent 70%), radial-gradient(80px 50px at 100% 100%, rgba(245,158,11,0.35), transparent 70%), #0a0c12",
+    },
+    card: { background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 8 },
+  },
 ];
 
-/** How Kegerator Mode looks. Saved on the server, so the tablet follows on its next refresh. */
+/**
+ * How Kegerator Mode looks, and whether it shows what's brewing. Saved on the
+ * server, so the tablet follows on its next refresh.
+ */
 function ThemePicker() {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const board = useGetTapBoard({ query: { queryKey: getGetTapBoardQueryKey() } });
-  const current = board.data?.theme ?? "plain";
+  const settings = useGetTapSettings({ query: { queryKey: getGetTapSettingsQueryKey() } });
+  const current = settings.data?.theme ?? "plain";
   const save = useUpdateTapSettings({
     mutation: {
-      onSuccess: () => qc.invalidateQueries({ queryKey: getGetTapBoardQueryKey() }),
-      onError: (err) => toast({ title: "Couldn't change the theme", description: errorText(err), variant: "destructive" }),
+      onSuccess: (data) => {
+        qc.setQueryData(getGetTapSettingsQueryKey(), data);
+        qc.invalidateQueries({ queryKey: getGetTapBoardQueryKey() });
+      },
+      onError: (err) => toast({ title: "Couldn't save the change", description: errorText(err), variant: "destructive" }),
     },
   });
 
   return (
-    <section className="space-y-2 pt-2">
+    <section className="space-y-4 pt-2">
+      <div className="flex items-start justify-between gap-4 max-w-xl">
+        <span>
+          <span className="block text-sm font-semibold text-foreground">Show what's brewing</span>
+          <span className="block text-xs text-muted-foreground mt-0.5">
+            Adds a Brewing now panel with the temperature and gravity graph of each batch fermenting or
+            conditioning (up to three). Like the taps, anyone who can open the board can see it.
+          </span>
+        </span>
+        <Switch
+          checked={settings.data?.showBrewing ?? false}
+          disabled={settings.isLoading || save.isPending}
+          onChange={() => save.mutate({ data: { showBrewing: !(settings.data?.showBrewing ?? false) } })}
+          title="Show what's brewing"
+        />
+      </div>
       <h2 className="text-sm font-semibold text-foreground">Kegerator Mode theme</h2>
-      <div className="grid grid-cols-2 gap-3 max-w-md" role="radiogroup" aria-label="Kegerator Mode theme">
+      <div className="grid grid-cols-3 gap-3 max-w-xl" role="radiogroup" aria-label="Kegerator Mode theme">
         {THEMES.map((t) => {
           const selected = current === t.value;
           return (
@@ -254,7 +287,7 @@ function ThemePicker() {
               type="button"
               role="radio"
               aria-checked={selected}
-              disabled={board.isLoading || save.isPending}
+              disabled={settings.isLoading || save.isPending}
               onClick={() => !selected && save.mutate({ data: { theme: t.value } })}
               className={`rounded-lg border p-2 text-left transition-colors ${selected ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/50"}`}
             >

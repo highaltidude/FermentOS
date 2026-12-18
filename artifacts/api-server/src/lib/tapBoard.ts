@@ -68,3 +68,58 @@ export function boardBeer(session: BoardSession, recipe: PlannedBeer | null, tap
     hasPhoto: !!session.photoPath,
   };
 }
+
+/** One point on a brew's graph, temperature already in the display unit. */
+export interface BoardReading {
+  at: string;
+  temp: number | null;
+  gravity: number | null;
+}
+
+export interface RawReading {
+  readingAt: Date;
+  temperatureFahrenheit: number | null;
+  gravity: number | null;
+}
+
+const round = (n: number, places: number) => Number(n.toFixed(places));
+
+export function fahrenheitTo(unit: "F" | "C", f: number): number {
+  return unit === "C" ? round(((f - 32) * 5) / 9, 1) : round(f, 1);
+}
+
+/**
+ * A brew's readings for the kiosk graph, oldest first. An iSpindel reports
+ * every few minutes, so weeks of fermentation would be thousands of points:
+ * readings are averaged into equal slices of time, at most maxPoints of them,
+ * each placed at the average time of what it holds. Temperature and gravity
+ * average separately, so a slice with only hand-entered gravity still counts.
+ */
+export function boardReadings(readings: readonly RawReading[], unit: "F" | "C", maxPoints = 200): BoardReading[] {
+  const sorted = readings
+    .filter((r) => r.temperatureFahrenheit != null || r.gravity != null)
+    .sort((a, b) => a.readingAt.getTime() - b.readingAt.getTime());
+  if (sorted.length === 0) return [];
+
+  const toPoint = (rs: readonly RawReading[]): BoardReading => {
+    const temps = rs.map((r) => r.temperatureFahrenheit).filter((v): v is number => v != null);
+    const gravs = rs.map((r) => r.gravity).filter((v): v is number => v != null);
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    return {
+      at: new Date(avg(rs.map((r) => r.readingAt.getTime()))).toISOString(),
+      temp: temps.length ? fahrenheitTo(unit, avg(temps)) : null,
+      gravity: gravs.length ? round(avg(gravs), 4) : null,
+    };
+  };
+
+  if (sorted.length <= maxPoints) return sorted.map((r) => toPoint([r]));
+
+  const start = sorted[0].readingAt.getTime();
+  const span = sorted[sorted.length - 1].readingAt.getTime() - start || 1;
+  const buckets: RawReading[][] = Array.from({ length: maxPoints }, () => []);
+  for (const r of sorted) {
+    const i = Math.min(maxPoints - 1, Math.floor(((r.readingAt.getTime() - start) / span) * maxPoints));
+    buckets[i].push(r);
+  }
+  return buckets.filter((b) => b.length > 0).map(toPoint);
+}

@@ -136,6 +136,7 @@ import type {
   UpdateRecipeStepBody,
   UpdateSensorDeviceBody,
   UpdateTapBody,
+  UpdateTapSettingsBody,
   UpsertBrewRatingBody,
 } from "./api.schemas";
 
@@ -358,15 +359,88 @@ export const useAddTap = <
   return useMutation(getAddTapMutationOptions(options));
 };
 
+export const getGetTapSettingsUrl = () => {
+  return `/api/taps/settings`;
+};
+
+/**
+ * @summary Kegerator Mode's theme, and whether it shows what's brewing
+ */
+export const getTapSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TapSettings> => {
+  return customFetch<TapSettings>(getGetTapSettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTapSettingsQueryKey = () => {
+  return [`/api/taps/settings`] as const;
+};
+
+export const getGetTapSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTapSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTapSettingsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTapSettings>>> = ({
+    signal,
+  }) => getTapSettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTapSettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTapSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTapSettings>>
+>;
+export type GetTapSettingsQueryError = ErrorType<unknown>;
+
+/** @summary Kegerator Mode's theme, and whether it shows what's brewing */
+export function useGetTapSettings<
+  TData = Awaited<ReturnType<typeof getTapSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTapSettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const getUpdateTapSettingsUrl = () => {
   return `/api/taps/settings`;
 };
 
 /**
- * @summary Choose Kegerator Mode's theme
+ * Send either or both; the other is kept.
+ * @summary Change Kegerator Mode's theme, or whether it shows what's brewing
  */
 export const updateTapSettings = async (
-  tapSettings: TapSettings,
+  updateTapSettingsBody: UpdateTapSettingsBody,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<TapSettings> => {
   return customFetch<TapSettings>(getUpdateTapSettingsUrl(), {
@@ -376,7 +450,7 @@ export const updateTapSettings = async (
       { "Content-Type": "application/json" },
       options?.headers,
     ),
-    body: JSON.stringify(tapSettings),
+    body: JSON.stringify(updateTapSettingsBody),
   });
 };
 
@@ -424,13 +498,16 @@ export const getUpdateTapSettingsMutationOptions = <
 export type UpdateTapSettingsMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateTapSettings>>
 >;
-export type UpdateTapSettingsMutationBody = BodyType<TapSettings>;
+export type UpdateTapSettingsMutationBody = BodyType<UpdateTapSettingsBody>;
 export type UpdateTapSettingsMutationError = ErrorType<ErrorResponse>;
 export type UpdateTapSettingsMutationVariables = {
-  data: BodyType<TapSettings>;
+  data: BodyType<UpdateTapSettingsBody>;
 };
 
-/** @summary Choose Kegerator Mode's theme */
+/**
+ * Send either or both; the other is kept.
+ * @summary Change Kegerator Mode's theme, or whether it shows what's brewing
+ */
 export const useUpdateTapSettings = <
   TError = ErrorType<ErrorResponse>,
   TContext = unknown,

@@ -10,6 +10,7 @@ import { startDevicePoller } from "./services/devicePoller";
 import { startFlowEngine, RELAY_HEARTBEAT_SEC } from "./services/flowEngine";
 import { closeStaleRelayRuns } from "./services/relayRuns";
 import { isNodeSupported, MIN_NODE_MAJOR } from "./lib/nodeVersion";
+import { startErrorLogFlusher } from "./services/errorLog";
 
 if (!isNodeSupported()) {
   logger.warn(
@@ -17,6 +18,10 @@ if (!isNodeSupported()) {
     `Node.js ${process.version} is older than FermentOS supports (${MIN_NODE_MAJOR} or newer). Kit-sheet PDF import will not work; upgrade Node.js.`,
   );
 }
+
+// Warnings and errors are captured from the first log line; this saves them
+// to the database for Settings → Updates.
+startErrorLogFlusher();
 
 const rawPort = process.env["PORT"];
 

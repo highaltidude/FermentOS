@@ -96,6 +96,7 @@ install to a tracked first batch.
 - **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
 - **Backups** — Local backups and scheduled SFTP export, restore from a file or from history, and a coverage audit that checks every database table is actually accounted for
 - **Updates and rollback** — Update from inside the app with a live progress bar, read the release notes in place, and roll back to a previous deploy in one click (bare-metal installs; Docker updates by rebuilding the image)
+- **Error log** — Warnings and errors from the last 30 days under Settings → System → Updates, with an export to send for troubleshooting: one text file with the log, your version and system details, passwords and tokens removed. See [Send an error log for troubleshooting](#send-an-error-log-for-troubleshooting)
 - **Sign-in** — Optionally require a username and password for the web UI, with an account for each person who brews. Each browser stays signed in for 30 days, and you can sign out everywhere. Home Assistant and iSpindel keep working. See [Sign-in and accounts](#sign-in-and-accounts)
 - **API tokens** — Optionally lock the API so only clients you approve can reach it, with per-token read or write scopes. The browser UI keeps working either way
 
@@ -1075,6 +1076,21 @@ pnpm --filter @workspace/api-server run build
 BASE_PATH=/ pnpm --filter @workspace/fermentos run build
 sudo systemctl restart fermentos
 ```
+
+### Send an error log for troubleshooting
+
+This works the same on Docker and bare-metal installs. When something isn't working, open **Settings → System → Updates** and scroll to **Error log**. It lists the server's warnings and errors from the last 30 days, newest first (up to 5,000 are kept). Click an entry to see the details logged with it, such as the error's stack trace. **Errors only** hides the warnings.
+
+**Export for troubleshooting** downloads one text file, `fermentos-diagnostics-<date>-<time>.txt`, to attach to a [GitHub issue](https://github.com/highaltidude/FermentOS/issues) or send to whoever is helping you. It contains:
+- your FermentOS version, commit and branch, and whether it runs in Docker or on bare metal;
+- Node.js, the operating system, uptime, memory, disk and CPU temperature;
+- whether the database is reachable, its PostgreSQL version and size;
+- what's set up, as counts and on/off only: sign-in, HTTPS, scheduled backups, notifications, recipes, active brews, sensors, devices and flows;
+- the warnings and errors themselves.
+
+Passwords, tokens, keys and cookies are removed before anything is saved to the log, so they never reach the file. Device names and addresses can still appear in error messages, so read the file through before posting it publicly.
+
+The log is kept in the database, so it survives restarts and updates; errors from while the database was unreachable are held in memory and saved once it's back. **Clear** empties it, for example once a problem is fixed and you want to see whether it comes back. The log isn't included in backups.
 
 ### Useful commands
 
@@ -2209,6 +2225,9 @@ and `rollback` and `reboot` return `409`.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/admin/version` | Current commit hash/branch/message, whether an update is available, and update-lock state |
+| GET | `/api/admin/error-log?level=&limit=&before=` | Warnings and errors from the server log, newest first, as `{ entries: [{ id, at, level, message, context }], total }`. `level=error` shows errors only (fatal included); `limit` defaults to 200, max 1000; `before` (ISO time) pages back. Kept 30 days, at most 5,000; secrets are removed before storing. `id` is `null` for entries not yet saved |
+| DELETE | `/api/admin/error-log` | Delete every entry; returns `{ deleted }` |
+| GET | `/api/admin/error-log/export` | Download the troubleshooting file (`text/plain` attachment): version, runtime, system and database details, what's set up (counts and on/off only), and the last 30 days of warnings and errors, at most 1,000 |
 | POST | `/api/admin/update` | Start an in-app update (pull, install, migrate, build, restart). Returns `409` while backup coverage is below 100% or another update, rollback or HTTPS job is running |
 | GET | `/api/admin/update-log` | The last 200 lines of the update log, as `{ "log": string }` |
 | GET | `/api/admin/release-notes` | GitHub release notes, annotated with whether each release is newer than what's currently running |

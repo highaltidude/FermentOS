@@ -8,3 +8,4 @@ export * from "./sensors";
 export * from "./system_health";
 export * from "./automation";
 export * from "./taps";
+export * from "./error_log";

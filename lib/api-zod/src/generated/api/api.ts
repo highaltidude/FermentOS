@@ -8492,6 +8492,69 @@ export const GetSystemHealthHistoryResponse = zod.array(
 );
 
 /**
+ * Kept 30 days (at most 5,000). Passwords, tokens and keys are removed before anything is stored. Entries from the last few seconds, or from while the database was unreachable, have a null id.
+ * @summary Warnings and errors from the server log, newest first
+ */
+export const listErrorLogQueryLimitDefault = 200;
+export const listErrorLogQueryLimitMin = 1;
+export const listErrorLogQueryLimitMax = 1000;
+
+export const ListErrorLogQueryParams = zod.object({
+  level: zod
+    .enum(["warn", "error"])
+    .optional()
+    .describe(
+      "error: errors only (including fatal). Omit for warnings and errors.",
+    ),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(listErrorLogQueryLimitMin)
+    .max(listErrorLogQueryLimitMax)
+    .default(listErrorLogQueryLimitDefault),
+  before: zod.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only entries before this time, for paging back."),
+});
+
+export const ListErrorLogResponse = zod.object({
+  entries: zod.array(
+    zod.object({
+      id: zod
+        .int()
+        .nullable()
+        .describe("Null until the entry is saved to the database."),
+      at: zod.iso.datetime({ offset: true }),
+      level: zod.enum(["warn", "error", "fatal"]),
+      message: zod.string(),
+      context: zod
+        .record(zod.string(), zod.unknown())
+        .nullable()
+        .describe(
+          "What was logged with the message, such as the error and its stack, scrubbed of secrets.",
+        ),
+    }),
+  ),
+  total: zod
+    .int()
+    .describe("Entries matching the level filter, across all pages."),
+});
+
+/**
+ * @summary Delete every error log entry
+ */
+export const ClearErrorLogResponse = zod.object({
+  deleted: zod.int(),
+});
+
+/**
+ * Plain text: version, runtime, system and database details, which features are set up (counts and on/off only), and the last 30 days of warnings and errors. Passwords, tokens, keys and cookies are removed.
+ * @summary Download a troubleshooting file
+ */
+export const ExportErrorLogResponse = zod.string();
+
+/**
  * @summary HTTPS (Caddy front) status, plus the progress of any enable/disable job
  */
 export const GetHttpsStatusResponse = zod.object({

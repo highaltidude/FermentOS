@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   LayoutList,
   Users,
+  AlertTriangle,
 } from "lucide-react";
 import { SystemHealthPanel } from "@/components/SystemHealthPanel";
 import { BreweryNamePanel } from "./settings/brewing/BreweryNamePanel";
@@ -33,6 +34,7 @@ import { ReadingRetentionPanel } from "./settings/brewing/ReadingRetentionPanel"
 import { FermentTempPanel } from "./settings/brewing/FermentTempPanel";
 import { NotificationsPanel } from "./settings/brewing/NotificationsPanel";
 import { SystemUpdatePanel } from "./settings/system/updates/SystemUpdatePanel";
+import { ErrorLogPanel } from "./settings/system/updates/ErrorLogPanel";
 import { ApiAccessPanel } from "./settings/system/ApiAccessPanel";
 import { AccountsPanel } from "./settings/system/AccountsPanel";
 import { HttpsPanel } from "./settings/system/HttpsPanel";
@@ -258,6 +260,7 @@ export default function Settings() {
 
           {/* Updates — version, update actions, release notes, rollback/history only */}
           {systemSection === "updates" && (
+            <div className="space-y-4">
             <div className="bg-card border border-card-border rounded-lg">
               <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 text-muted-foreground" />
@@ -269,6 +272,21 @@ export default function Settings() {
               <div className="p-4">
                 <SystemUpdatePanel />
               </div>
+            </div>
+
+            {/* Error log — warnings and errors, and the troubleshooting export */}
+            <div className="bg-card border border-card-border rounded-lg">
+              <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-muted-foreground" />
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Error log</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">Warnings and errors from the last 30 days. Export them to send for troubleshooting.</p>
+                </div>
+              </div>
+              <div className="p-4">
+                <ErrorLogPanel />
+              </div>
+            </div>
             </div>
           )}
 

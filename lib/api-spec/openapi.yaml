@@ -2330,6 +2330,74 @@ paths:
                 items:
                   $ref: "#/components/schemas/SystemHealthSample"
 
+  /admin/error-log:
+    get:
+      operationId: listErrorLog
+      tags: [system]
+      summary: Warnings and errors from the server log, newest first
+      description: >-
+        Kept 30 days (at most 5,000). Passwords, tokens and keys are removed
+        before anything is stored. Entries from the last few seconds, or from
+        while the database was unreachable, have a null id.
+      parameters:
+        - name: level
+          in: query
+          required: false
+          description: "error: errors only (including fatal). Omit for warnings and errors."
+          schema:
+            type: string
+            enum: [warn, error]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+        - name: before
+          in: query
+          required: false
+          description: Only entries before this time, for paging back.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: A page of the error log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorLogPage"
+    delete:
+      operationId: clearErrorLog
+      tags: [system]
+      summary: Delete every error log entry
+      responses:
+        "200":
+          description: How many entries were deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearErrorLogResult"
+
+  /admin/error-log/export:
+    get:
+      operationId: exportErrorLog
+      tags: [system]
+      summary: Download a troubleshooting file
+      description: >-
+        Plain text: version, runtime, system and database details, which
+        features are set up (counts and on/off only), and the last 30 days of
+        warnings and errors. Passwords, tokens, keys and cookies are removed.
+      responses:
+        "200":
+          description: The diagnostics file, as an attachment
+          content:
+            text/plain:
+              schema:
+                type: string
+
   /admin/https:
     get:
       operationId: getHttpsStatus
@@ -2851,6 +2919,47 @@ components:
       schema:
         type: integer
   schemas:
+    ErrorLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: Null until the entry is saved to the database.
+        at:
+          type: string
+          format: date-time
+        level:
+          type: string
+          enum: [warn, error, fatal]
+        message:
+          type: string
+        context:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: What was logged with the message, such as the error and its stack, scrubbed of secrets.
+      required: [id, at, level, message, context]
+
+    ErrorLogPage:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorLogEntry"
+        total:
+          type: integer
+          description: Entries matching the level filter, across all pages.
+      required: [entries, total]
+
+    ClearErrorLogResult:
+      type: object
+      properties:
+        deleted:
+          type: integer
+      required: [deleted]
+
     FlowGraph:
       type: object
       description: >-

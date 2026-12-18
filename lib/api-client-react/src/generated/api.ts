@@ -36,6 +36,7 @@ import type {
   BreweryNameBody,
   BreweryNameResponse,
   ChangePasswordBody,
+  ClearErrorLogResult,
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
@@ -56,6 +57,7 @@ import type {
   DryHopScheduleItem,
   Equipment,
   EquipmentProfile,
+  ErrorLogPage,
   ErrorResponse,
   FermentTempUnitBody,
   FermentTempUnitResponse,
@@ -83,6 +85,7 @@ import type {
   KitSheetParseError,
   ListBrewSessionsParams,
   ListEquipmentParams,
+  ListErrorLogParams,
   ListFlowRunsParams,
   ListISpindelDeviceReadingsParams,
   ListInventoryParams,
@@ -10237,6 +10240,258 @@ export function useGetSystemHealthHistory<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetSystemHealthHistoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListErrorLogUrl = (params?: ListErrorLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/error-log?${stringifiedParams}`
+    : `/api/admin/error-log`;
+};
+
+/**
+ * Kept 30 days (at most 5,000). Passwords, tokens and keys are removed before anything is stored. Entries from the last few seconds, or from while the database was unreachable, have a null id.
+ * @summary Warnings and errors from the server log, newest first
+ */
+export const listErrorLog = async (
+  params?: ListErrorLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ErrorLogPage> => {
+  return customFetch<ErrorLogPage>(getListErrorLogUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListErrorLogQueryKey = (params?: ListErrorLogParams) => {
+  return [`/api/admin/error-log`, ...(params ? [params] : [])] as const;
+};
+
+export const getListErrorLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof listErrorLog>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListErrorLogParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listErrorLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListErrorLogQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listErrorLog>>> = ({
+    signal,
+  }) => listErrorLog(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listErrorLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListErrorLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listErrorLog>>
+>;
+export type ListErrorLogQueryError = ErrorType<unknown>;
+
+/**
+ * Kept 30 days (at most 5,000). Passwords, tokens and keys are removed before anything is stored. Entries from the last few seconds, or from while the database was unreachable, have a null id.
+ * @summary Warnings and errors from the server log, newest first
+ */
+export function useListErrorLog<
+  TData = Awaited<ReturnType<typeof listErrorLog>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListErrorLogParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listErrorLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListErrorLogQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getClearErrorLogUrl = () => {
+  return `/api/admin/error-log`;
+};
+
+/**
+ * @summary Delete every error log entry
+ */
+export const clearErrorLog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ClearErrorLogResult> => {
+  return customFetch<ClearErrorLogResult>(getClearErrorLogUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getClearErrorLogMutationKey = () => ["clearErrorLog"] as const;
+
+export const getClearErrorLogMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearErrorLog>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof clearErrorLog>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getClearErrorLogMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof clearErrorLog>>,
+    void
+  > = () => {
+    return clearErrorLog(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClearErrorLogMutationResult = NonNullable<
+  Awaited<ReturnType<typeof clearErrorLog>>
+>;
+
+export type ClearErrorLogMutationError = ErrorType<unknown>;
+
+/** @summary Delete every error log entry */
+export const useClearErrorLog = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearErrorLog>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof clearErrorLog>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getClearErrorLogMutationOptions(options));
+};
+
+export const getExportErrorLogUrl = () => {
+  return `/api/admin/error-log/export`;
+};
+
+/**
+ * Plain text: version, runtime, system and database details, which features are set up (counts and on/off only), and the last 30 days of warnings and errors. Passwords, tokens, keys and cookies are removed.
+ * @summary Download a troubleshooting file
+ */
+export const exportErrorLog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<string> => {
+  return customFetch<string>(getExportErrorLogUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportErrorLogQueryKey = () => {
+  return [`/api/admin/error-log/export`] as const;
+};
+
+export const getExportErrorLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportErrorLog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportErrorLog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportErrorLogQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportErrorLog>>> = ({
+    signal,
+  }) => exportErrorLog({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportErrorLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportErrorLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportErrorLog>>
+>;
+export type ExportErrorLogQueryError = ErrorType<unknown>;
+
+/**
+ * Plain text: version, runtime, system and database details, which features are set up (counts and on/off only), and the last 30 days of warnings and errors. Passwords, tokens, keys and cookies are removed.
+ * @summary Download a troubleshooting file
+ */
+export function useExportErrorLog<
+  TData = Awaited<ReturnType<typeof exportErrorLog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportErrorLog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportErrorLogQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

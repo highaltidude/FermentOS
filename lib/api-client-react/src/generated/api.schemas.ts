@@ -5,6 +5,47 @@
  * FermentOS API
  * OpenAPI spec version: 0.1.0
  */
+export type ErrorLogEntryLevel =
+  (typeof ErrorLogEntryLevel)[keyof typeof ErrorLogEntryLevel];
+
+export const ErrorLogEntryLevel = {
+  warn: "warn",
+  error: "error",
+  fatal: "fatal",
+} as const;
+
+/**
+ * What was logged with the message, such as the error and its stack, scrubbed of secrets.
+ * @nullable
+ */
+export type ErrorLogEntryContext = { [key: string]: unknown } | null;
+
+export interface ErrorLogEntry {
+  /**
+   * Null until the entry is saved to the database.
+   * @nullable
+   */
+  id: number | null;
+  at: string;
+  level: ErrorLogEntryLevel;
+  message: string;
+  /**
+   * What was logged with the message, such as the error and its stack, scrubbed of secrets.
+   * @nullable
+   */
+  context: ErrorLogEntryContext;
+}
+
+export interface ErrorLogPage {
+  entries: ErrorLogEntry[];
+  /** Entries matching the level filter, across all pages. */
+  total: number;
+}
+
+export interface ClearErrorLogResult {
+  deleted: number;
+}
+
 export type FlowGraphVersion =
   (typeof FlowGraphVersion)[keyof typeof FlowGraphVersion];
 
@@ -3006,6 +3047,26 @@ export type GetSystemHealthHistoryParams = {
    */
   hours?: number;
 };
+
+export type ListErrorLogParams = {
+  /** error: errors only (including fatal). Omit for warnings and errors. */
+  level?: ListErrorLogLevel;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  limit?: number;
+  /** Only entries before this time, for paging back. */
+  before?: string;
+};
+
+export type ListErrorLogLevel =
+  (typeof ListErrorLogLevel)[keyof typeof ListErrorLogLevel];
+
+export const ListErrorLogLevel = {
+  warn: "warn",
+  error: "error",
+} as const;
 
 export type DeleteOutputDeviceParams = {
   /** Remove it even if the relay can't be switched off first */

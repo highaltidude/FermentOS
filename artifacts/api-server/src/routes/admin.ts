@@ -9,6 +9,9 @@ import { IS_DOCKER } from "../lib/runtime.js";
 import { HTTPS_HELPER_PATH } from "../lib/httpsConfig.js";
 import { LOCK_STALE_MS, clearLock, getLockState, lockBusyBody, readLock, writeLock } from "../services/updateLock.js";
 import { httpsJobBusyBody } from "../services/httpsSetup.js";
+import { buildDiagnostics, clearErrorLog, listErrorLog } from "../services/errorLog.js";
+import { diagnosticsFileName } from "../lib/diagnostics.js";
+import { ListErrorLogQueryParams } from "@workspace/api-zod";
 
 const router = Router();
 
@@ -411,6 +414,28 @@ function getGitInfo() {
 router.get("/version", (_req, res) => {
   const git = getGitInfo();
   res.json(git);
+});
+
+// GET /api/admin/error-log — warnings and errors, newest first
+router.get("/error-log", async (req, res) => {
+  const query = ListErrorLogQueryParams.safeParse(req.query);
+  if (!query.success) return res.status(400).json({ error: "Invalid query parameters" });
+  const { level, limit, before } = query.data;
+  return res.json(await listErrorLog({ level, limit, before: before ? new Date(before) : undefined }));
+});
+
+// DELETE /api/admin/error-log
+router.delete("/error-log", async (_req, res) => {
+  res.json(await clearErrorLog());
+});
+
+// GET /api/admin/error-log/export — a text file to send for troubleshooting
+router.get("/error-log/export", async (_req, res) => {
+  const text = await buildDiagnostics(getGitInfo());
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${diagnosticsFileName(new Date())}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(text);
 });
 
 // POST /api/admin/update-lock/clear

@@ -36,7 +36,230 @@ tags:
     description: Shelly devices FermentOS polls and switches (Gen1, and Gen2+ including The Pill)
   - name: system
     description: Host system stats and health history
+  - name: auth
+    description: Signing in to the web UI, and the accounts that can
 paths:
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Whether sign-in is on, and who this browser is signed in as
+      description: Open to everyone, so the sign-in screen can ask.
+      responses:
+        "200":
+          description: Sign-in state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMe"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Sign in, setting a 30-day session cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMe"
+        "400":
+          description: Username or password missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Wrong username or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many failed attempts; the body's error says how long to wait
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Sign this browser out
+      responses:
+        "204":
+          description: Signed out
+
+  /auth/logout-everywhere:
+    post:
+      operationId: logoutEverywhere
+      tags: [auth]
+      summary: Sign the signed-in account out on every device, this one included
+      responses:
+        "204":
+          description: Signed out everywhere
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/password:
+    put:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change your own password; signs your other devices out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordBody"
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          description: The new password isn't acceptable, or the current one is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/users:
+    get:
+      operationId: listUsers
+      tags: [auth]
+      summary: Accounts that can sign in to the web UI
+      responses:
+        "200":
+          description: Accounts, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuthUser"
+    post:
+      operationId: createUser
+      tags: [auth]
+      summary: Add an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: Account added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Username or password not acceptable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: That username is taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/users/{id}:
+    delete:
+      operationId: deleteUser
+      tags: [auth]
+      summary: Remove an account, signing it out everywhere
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Removed
+        "400":
+          description: The last account can't be removed while sign-in is on
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/users/{id}/password:
+    put:
+      operationId: resetUserPassword
+      tags: [auth]
+      summary: Set an account's password, signing it out everywhere
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordBody"
+      responses:
+        "204":
+          description: Password set
+        "400":
+          description: The password isn't acceptable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/sign-in:
+    put:
+      operationId: setSignInRequired
+      tags: [auth]
+      summary: Turn web UI sign-in on or off
+      description: >-
+        Turning it on needs at least one account, and the request has to come
+        from a browser signed in as one, so nobody can lock themselves out.
+        Turning it off keeps the accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetSignInBody"
+      responses:
+        "200":
+          description: The new setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetSignInBody"
+        "400":
+          description: No accounts yet, or this browser isn't signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -2971,6 +3194,82 @@ components:
         error:
           type: string
       required: [error]
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, username, createdAt, lastLoginAt]
+
+    AuthMe:
+      type: object
+      properties:
+        signInRequired:
+          type: boolean
+        user:
+          description: The account this browser is signed in as, or null
+          allOf:
+            - $ref: "#/components/schemas/AuthUser"
+          nullable: true
+      required: [signInRequired, user]
+
+    LoginBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+
+    ChangePasswordBody:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 200
+      required: [currentPassword, newPassword]
+
+    CreateUserBody:
+      type: object
+      properties:
+        username:
+          type: string
+          description: Letters, digits, dots, dashes and underscores; up to 40 characters, stored lowercased
+        password:
+          type: string
+          minLength: 8
+          maxLength: 200
+      required: [username, password]
+
+    ResetPasswordBody:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 8
+          maxLength: 200
+      required: [password]
+
+    SetSignInBody:
+      type: object
+      properties:
+        required:
+          type: boolean
+      required: [required]
 
     HttpsStatus:
       type: object

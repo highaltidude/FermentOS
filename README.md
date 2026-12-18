@@ -49,7 +49,7 @@ install to a tracked first batch.
 *iSpindel Integration — live gravity and temperature tracking with fermentation insights*
 
 ![Settings](docs/screenshots/settings.jpg)
-*Settings — manage beer styles, unit system, ingredient enforcement, scheduled SFTP backups, API access, in-app updates, and host reboots*
+*Settings — manage beer styles, unit system, ingredient enforcement, scheduled SFTP backups, accounts and sign-in, API access, in-app updates, and host reboots*
 
 ## Features
 
@@ -84,6 +84,7 @@ install to a tracked first batch.
 - **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
 - **Backups** — Local backups and scheduled SFTP export, restore from a file or from history, and a coverage audit that checks every database table is actually accounted for
 - **Updates and rollback** — Update from inside the app with a live progress bar, read the release notes in place, and roll back to a previous deploy in one click (bare-metal installs; Docker updates by rebuilding the image)
+- **Sign-in** — Optionally require a username and password for the web UI, with an account for each person who brews. Each browser stays signed in for 30 days, and you can sign out everywhere. Home Assistant and iSpindel keep working. See [Sign-in and accounts](#sign-in-and-accounts)
 - **API tokens** — Optionally lock the API so only clients you approve can reach it, with per-token read or write scopes. The browser UI keeps working either way
 
 ---
@@ -1225,7 +1226,60 @@ relay was unreachable or the flow failed), plus `flowId` and `flowName`:
 
 By default no authentication is required — the API is designed for trusted local network use.
 
-You can optionally enable **API token lockdown** under **Settings → System → Integrations → API Access** with the **Require API token for external clients** switch, which becomes available once at least one token exists. When enabled, all external clients (scripts, Home Assistant, integrations) must supply a token. Browser requests from the FermentOS UI itself continue to work without a token (same-origin requests are always allowed).
+### Sign-in and accounts
+
+Anyone who can reach FermentOS on your network can use it until you turn
+sign-in on. Then every page asks for a username and password first.
+
+1. Open **Settings → System → Integrations → Accounts** and add your account.
+   The first one you add also signs this browser in.
+2. Add an account for anyone else who brews with you. Everyone has the same
+   access; there are no roles.
+3. Turn on **Require sign-in**. It can only be turned on from a browser that is
+   signed in, so you can't lock yourself out by accident.
+
+Each browser stays signed in for 30 days after it was last used. **Sign out**
+is at the bottom of the sidebar (top-left on a phone), and **Sign out
+everywhere** under Your Account ends every session for your account, this one
+included. Changing your password signs your other devices out; setting someone
+else's password from the account list signs them out everywhere.
+
+With sign-in on:
+
+- **Home Assistant, iSpindel and the health check keep working.** The
+  always-exempt endpoints listed below stay open, so you don't need to change
+  anything on those devices.
+- **Scripts need an API token.** Being on the same host no longer counts, so
+  external clients without `Authorization: Bearer …` are refused, as with
+  token lockdown.
+- **Use HTTPS if you can.** Over plain HTTP the password crosses your network
+  unencrypted. [Serve FermentOS over HTTPS](#serve-fermentos-over-https-optional)
+  takes one switch, and the sign-in cookie is then kept to HTTPS.
+
+Five wrong passwords in a row for one username lock further tries out for 30
+seconds, doubling with each further miss up to 15 minutes.
+
+**Locked out?** Run the recovery command on the machine FermentOS runs on. It
+talks to the database directly, so it works whether or not the app is running.
+
+```bash
+# Bare-metal install: from the FermentOS folder (where install.sh is)
+node --env-file=.env artifacts/api-server/dist/auth-cli.mjs disable-sign-in
+
+# Docker
+docker compose exec app node artifacts/api-server/dist/auth-cli.mjs disable-sign-in
+```
+
+The other commands are `status` (whether sign-in is on, and the accounts),
+`reset-password <username>` (prints a new random password and signs that
+account out everywhere) and `add-user <username>` (adds an account with a
+random password). A new password works straight away, unless you have just
+hit the wrong-password lockout: that lives in the running app, so wait it out
+(at most 15 minutes) or restart FermentOS.
+
+### API tokens
+
+You can optionally enable **API token lockdown** under **Settings → System → Integrations → API Access** with the **Require API token for external clients** switch, which becomes available once at least one token exists. When enabled, all external clients (scripts, Home Assistant, integrations) must supply a token. Browser requests from the FermentOS UI itself continue to work without a token (same-origin requests are allowed, or with [sign-in](#sign-in-and-accounts) on, signed-in ones).
 
 **Generating a token:** Settings → System → Integrations → API Access → enter a name → choose a scope → **Generate**. Copy the token immediately — it is only shown once.
 
@@ -2102,6 +2156,28 @@ and `rollback` and `reboot` return `409`.
 | PUT | `/api/admin/auth/status` | Enable/disable lockdown — body `{ "required": boolean }` (requires at least one token to enable) |
 | POST | `/api/admin/auth/tokens` | Create a token — body `{ "name": string, "scope"?: "read" \| "write" }`. The plaintext token is only returned once, in this response |
 | DELETE | `/api/admin/auth/tokens/:id` | Delete a token (auto-disables lockdown if it was the last one) |
+
+---
+
+### Sign-in and accounts
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/auth/me` | `{ signInRequired, user }`: whether sign-in is on, and the account this browser is signed in as (or `null`). Always open |
+| POST | `/api/auth/login` | Sign in — body `{ "username", "password" }`. Sets the `fermentos_session` cookie (HttpOnly, 30 days). `401` for a wrong username or password, `429` with `Retry-After` after repeated failures. Always open |
+| POST | `/api/auth/logout` | Sign this browser out. Always open |
+| POST | `/api/auth/logout-everywhere` | End every session for the signed-in account, this one included |
+| PUT | `/api/auth/password` | Change your own password — body `{ "currentPassword", "newPassword" }`. Signs your other devices out |
+| GET | `/api/admin/auth/users` | The accounts, oldest first (no password hashes) |
+| POST | `/api/admin/auth/users` | Add an account — body `{ "username", "password" }`. Usernames are up to 40 letters, digits, dots, dashes or underscores, stored lowercased; passwords need 8 or more characters. `409` if the name is taken |
+| DELETE | `/api/admin/auth/users/:id` | Remove an account, signing it out everywhere. `400` for the last account while sign-in is on |
+| PUT | `/api/admin/auth/users/:id/password` | Set an account's password — body `{ "password" }`. Signs it out everywhere |
+| PUT | `/api/admin/auth/sign-in` | Turn sign-in on or off — body `{ "required": boolean }`. Turning it on needs an account and a request signed in as one |
+
+With sign-in on, a request that isn't signed in and carries no valid token gets
+`401 { "error": "Sign in required", "signIn": true }`. The `signIn` flag is how
+the web UI tells it apart from the token lockdown's `401`, and brings the
+sign-in screen back when a session ends.
 
 ---
 

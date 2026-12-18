@@ -19,6 +19,8 @@ import type {
 import type {
   ActiveBrew,
   AssignDeviceBody,
+  AuthMe,
+  AuthUser,
   BackupAuditResult,
   BeerStyle,
   BeerXmlParseError,
@@ -32,6 +34,7 @@ import type {
   BrewSessionWithReadings,
   BreweryNameBody,
   BreweryNameResponse,
+  ChangePasswordBody,
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
@@ -44,6 +47,7 @@ import type {
   CreateRecipeIngredientBody,
   CreateRecipeStepBody,
   CreateSensorDeviceBody,
+  CreateUserBody,
   DashboardSummary,
   DefaultReadingsShownBody,
   DefaultReadingsShownResponse,
@@ -83,6 +87,7 @@ import type {
   ListInventoryParams,
   ListRecipesParams,
   ListSensorReadingsParams,
+  LoginBody,
   NotificationSettings,
   NotificationTestResult,
   OutputDevice,
@@ -96,6 +101,7 @@ import type {
   RecipeStep,
   RecipeWithIngredients,
   ReorderRecipeStepsBody,
+  ResetPasswordBody,
   RunFlowResult,
   SensorDevice,
   SensorDeviceWithStatus,
@@ -103,6 +109,7 @@ import type {
   SetBrewTempSensorBody,
   SetOutputDeviceRelayBody,
   SetSensorRoleBody,
+  SetSignInBody,
   SimulateISpindelReading200,
   SimulateReadingBody,
   SourceWater,
@@ -190,6 +197,848 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export const getGetMeUrl = () => {
+  return `/api/auth/me`;
+};
+
+/**
+ * Open to everyone, so the sign-in screen can ask.
+ * @summary Whether sign-in is on, and who this browser is signed in as
+ */
+export const getMe = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthMe> => {
+  return customFetch<AuthMe>(getGetMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMeQueryKey = () => {
+  return [`/api/auth/me`] as const;
+};
+
+export const getGetMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({
+    signal,
+  }) => getMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>;
+export type GetMeQueryError = ErrorType<unknown>;
+
+/**
+ * Open to everyone, so the sign-in screen can ask.
+ * @summary Whether sign-in is on, and who this browser is signed in as
+ */
+export function useGetMe<
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getLoginUrl = () => {
+  return `/api/auth/login`;
+};
+
+/**
+ * @summary Sign in, setting a 30-day session cookie
+ */
+export const login = async (
+  loginBody: LoginBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthMe> => {
+  return customFetch<AuthMe>(getLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(loginBody),
+  });
+};
+
+export const getLoginMutationKey = () => ["login"] as const;
+
+export const getLoginMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    LoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLoginMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof login>>,
+    LoginMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return login(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof login>>
+>;
+export type LoginMutationBody = BodyType<LoginBody>;
+export type LoginMutationError = ErrorType<ErrorResponse>;
+export type LoginMutationVariables = { data: BodyType<LoginBody> };
+
+/** @summary Sign in, setting a 30-day session cookie */
+export const useLogin = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    LoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  return useMutation(getLoginMutationOptions(options));
+};
+
+export const getLogoutUrl = () => {
+  return `/api/auth/logout`;
+};
+
+/**
+ * @summary Sign this browser out
+ */
+export const logout = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLogoutMutationKey = () => ["logout"] as const;
+
+export const getLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getLogoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logout>>,
+    void
+  > = () => {
+    return logout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logout>>
+>;
+
+export type LogoutMutationError = ErrorType<unknown>;
+
+/** @summary Sign this browser out */
+export const useLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLogoutMutationOptions(options));
+};
+
+export const getLogoutEverywhereUrl = () => {
+  return `/api/auth/logout-everywhere`;
+};
+
+/**
+ * @summary Sign the signed-in account out on every device, this one included
+ */
+export const logoutEverywhere = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getLogoutEverywhereUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLogoutEverywhereMutationKey = () =>
+  ["logoutEverywhere"] as const;
+
+export const getLogoutEverywhereMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logoutEverywhere>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logoutEverywhere>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getLogoutEverywhereMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logoutEverywhere>>,
+    void
+  > = () => {
+    return logoutEverywhere(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutEverywhereMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logoutEverywhere>>
+>;
+
+export type LogoutEverywhereMutationError = ErrorType<ErrorResponse>;
+
+/** @summary Sign the signed-in account out on every device, this one included */
+export const useLogoutEverywhere = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logoutEverywhere>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logoutEverywhere>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLogoutEverywhereMutationOptions(options));
+};
+
+export const getChangePasswordUrl = () => {
+  return `/api/auth/password`;
+};
+
+/**
+ * @summary Change your own password; signs your other devices out
+ */
+export const changePassword = async (
+  changePasswordBody: ChangePasswordBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getChangePasswordUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(changePasswordBody),
+  });
+};
+
+export const getChangePasswordMutationKey = () => ["changePassword"] as const;
+
+export const getChangePasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangePasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changePassword>>,
+    ChangePasswordMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changePassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangePasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changePassword>>
+>;
+export type ChangePasswordMutationBody = BodyType<ChangePasswordBody>;
+export type ChangePasswordMutationError = ErrorType<ErrorResponse>;
+export type ChangePasswordMutationVariables = {
+  data: BodyType<ChangePasswordBody>;
+};
+
+/** @summary Change your own password; signs your other devices out */
+export const useChangePassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangePasswordMutationOptions(options));
+};
+
+export const getListUsersUrl = () => {
+  return `/api/admin/auth/users`;
+};
+
+/**
+ * @summary Accounts that can sign in to the web UI
+ */
+export const listUsers = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthUser[]> => {
+  return customFetch<AuthUser[]>(getListUsersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListUsersQueryKey = () => {
+  return [`/api/admin/auth/users`] as const;
+};
+
+export const getListUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListUsersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({
+    signal,
+  }) => listUsers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listUsers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listUsers>>
+>;
+export type ListUsersQueryError = ErrorType<unknown>;
+
+/** @summary Accounts that can sign in to the web UI */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListUsersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateUserUrl = () => {
+  return `/api/admin/auth/users`;
+};
+
+/**
+ * @summary Add an account
+ */
+export const createUser = async (
+  createUserBody: CreateUserBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getCreateUserUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(createUserBody),
+  });
+};
+
+export const getCreateUserMutationKey = () => ["createUser"] as const;
+
+export const getCreateUserMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    CreateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  CreateUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createUser>>,
+    CreateUserMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createUser>>
+>;
+export type CreateUserMutationBody = BodyType<CreateUserBody>;
+export type CreateUserMutationError = ErrorType<ErrorResponse>;
+export type CreateUserMutationVariables = { data: BodyType<CreateUserBody> };
+
+/** @summary Add an account */
+export const useCreateUser = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    CreateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  CreateUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateUserMutationOptions(options));
+};
+
+export const getDeleteUserUrl = (id: number) => {
+  return `/api/admin/auth/users/${id}`;
+};
+
+/**
+ * @summary Remove an account, signing it out everywhere
+ */
+export const deleteUser = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteUserUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteUserMutationKey = () => ["deleteUser"] as const;
+
+export const getDeleteUserMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteUser>>,
+    TError,
+    DeleteUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteUser>>,
+  TError,
+  DeleteUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteUser>>,
+    DeleteUserMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteUser>>
+>;
+
+export type DeleteUserMutationError = ErrorType<ErrorResponse>;
+export type DeleteUserMutationVariables = { id: number };
+
+/** @summary Remove an account, signing it out everywhere */
+export const useDeleteUser = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteUser>>,
+    TError,
+    DeleteUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteUser>>,
+  TError,
+  DeleteUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteUserMutationOptions(options));
+};
+
+export const getResetUserPasswordUrl = (id: number) => {
+  return `/api/admin/auth/users/${id}/password`;
+};
+
+/**
+ * @summary Set an account's password, signing it out everywhere
+ */
+export const resetUserPassword = async (
+  id: number,
+  resetPasswordBody: ResetPasswordBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getResetUserPasswordUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(resetPasswordBody),
+  });
+};
+
+export const getResetUserPasswordMutationKey = () =>
+  ["resetUserPassword"] as const;
+
+export const getResetUserPasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    ResetUserPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  ResetUserPasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getResetUserPasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    ResetUserPasswordMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return resetUserPassword(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetUserPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetUserPassword>>
+>;
+export type ResetUserPasswordMutationBody = BodyType<ResetPasswordBody>;
+export type ResetUserPasswordMutationError = ErrorType<ErrorResponse>;
+export type ResetUserPasswordMutationVariables = {
+  id: number;
+  data: BodyType<ResetPasswordBody>;
+};
+
+/** @summary Set an account's password, signing it out everywhere */
+export const useResetUserPassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    ResetUserPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  ResetUserPasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getResetUserPasswordMutationOptions(options));
+};
+
+export const getSetSignInRequiredUrl = () => {
+  return `/api/admin/auth/sign-in`;
+};
+
+/**
+ * Turning it on needs at least one account, and the request has to come from a browser signed in as one, so nobody can lock themselves out. Turning it off keeps the accounts.
+ * @summary Turn web UI sign-in on or off
+ */
+export const setSignInRequired = async (
+  setSignInBody: SetSignInBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<SetSignInBody> => {
+  return customFetch<SetSignInBody>(getSetSignInRequiredUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(setSignInBody),
+  });
+};
+
+export const getSetSignInRequiredMutationKey = () =>
+  ["setSignInRequired"] as const;
+
+export const getSetSignInRequiredMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setSignInRequired>>,
+    TError,
+    SetSignInRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setSignInRequired>>,
+  TError,
+  SetSignInRequiredMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetSignInRequiredMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setSignInRequired>>,
+    SetSignInRequiredMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setSignInRequired(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetSignInRequiredMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setSignInRequired>>
+>;
+export type SetSignInRequiredMutationBody = BodyType<SetSignInBody>;
+export type SetSignInRequiredMutationError = ErrorType<ErrorResponse>;
+export type SetSignInRequiredMutationVariables = {
+  data: BodyType<SetSignInBody>;
+};
+
+/**
+ * Turning it on needs at least one account, and the request has to come from a browser signed in as one, so nobody can lock themselves out. Turning it off keeps the accounts.
+ * @summary Turn web UI sign-in on or off
+ */
+export const useSetSignInRequired = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setSignInRequired>>,
+    TError,
+    SetSignInRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setSignInRequired>>,
+  TError,
+  SetSignInRequiredMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetSignInRequiredMutationOptions(options));
 };
 
 export const getHealthCheckUrl = () => {

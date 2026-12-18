@@ -8,6 +8,7 @@ import equipmentRouter from "./equipment";
 import equipmentProfilesRouter from "./equipment_profiles";
 import adminRouter from "./admin";
 import authRouter from "./auth";
+import accountRouter from "./account";
 import settingsRouter from "./settings";
 import systemRouter from "./system";
 import backupRouter from "./backup";
@@ -29,6 +30,7 @@ router.use(apiAuth);
 
 router.use(healthRouter);
 router.use("/admin/auth", authRouter);
+router.use("/auth", accountRouter);
 router.use(dashboardRouter);
 router.use(recipesRouter);
 router.use(brewSessionsRouter);

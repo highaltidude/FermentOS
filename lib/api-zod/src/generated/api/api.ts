@@ -8,6 +8,150 @@
 import * as zod from "zod";
 
 /**
+ * Open to everyone, so the sign-in screen can ask.
+ * @summary Whether sign-in is on, and who this browser is signed in as
+ */
+export const GetMeResponse = zod.object({
+  signInRequired: zod.boolean(),
+  user: zod
+    .union([
+      zod.object({
+        id: zod.int(),
+        username: zod.string(),
+        createdAt: zod.iso.datetime({ offset: true }),
+        lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+      }),
+      zod.null(),
+    ])
+    .describe("The account this browser is signed in as, or null"),
+});
+
+/**
+ * @summary Sign in, setting a 30-day session cookie
+ */
+export const LoginBody = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  signInRequired: zod.boolean(),
+  user: zod
+    .union([
+      zod.object({
+        id: zod.int(),
+        username: zod.string(),
+        createdAt: zod.iso.datetime({ offset: true }),
+        lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+      }),
+      zod.null(),
+    ])
+    .describe("The account this browser is signed in as, or null"),
+});
+
+/**
+ * @summary Sign this browser out
+ */
+export const LogoutResponse = zod.void();
+
+/**
+ * @summary Sign the signed-in account out on every device, this one included
+ */
+export const LogoutEverywhereResponse = zod.void();
+
+/**
+ * @summary Change your own password; signs your other devices out
+ */
+export const changePasswordBodyNewPasswordMin = 8;
+export const changePasswordBodyNewPasswordMax = 200;
+
+export const ChangePasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod
+    .string()
+    .min(changePasswordBodyNewPasswordMin)
+    .max(changePasswordBodyNewPasswordMax),
+});
+
+export const ChangePasswordResponse = zod.void();
+
+/**
+ * @summary Accounts that can sign in to the web UI
+ */
+export const ListUsersResponseItem = zod.object({
+  id: zod.int(),
+  username: zod.string(),
+  createdAt: zod.iso.datetime({ offset: true }),
+  lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+});
+export const ListUsersResponse = zod.array(ListUsersResponseItem);
+
+/**
+ * @summary Add an account
+ */
+export const createUserBodyPasswordMin = 8;
+export const createUserBodyPasswordMax = 200;
+
+export const CreateUserBody = zod.object({
+  username: zod
+    .string()
+    .describe(
+      "Letters, digits, dots, dashes and underscores; up to 40 characters, stored lowercased",
+    ),
+  password: zod
+    .string()
+    .min(createUserBodyPasswordMin)
+    .max(createUserBodyPasswordMax),
+});
+
+export const CreateUserResponse = zod.object({
+  id: zod.int(),
+  username: zod.string(),
+  createdAt: zod.iso.datetime({ offset: true }),
+  lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+});
+
+/**
+ * @summary Remove an account, signing it out everywhere
+ */
+export const DeleteUserParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteUserResponse = zod.void();
+
+/**
+ * @summary Set an account's password, signing it out everywhere
+ */
+export const ResetUserPasswordParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const resetUserPasswordBodyPasswordMin = 8;
+export const resetUserPasswordBodyPasswordMax = 200;
+
+export const ResetUserPasswordBody = zod.object({
+  password: zod
+    .string()
+    .min(resetUserPasswordBodyPasswordMin)
+    .max(resetUserPasswordBodyPasswordMax),
+});
+
+export const ResetUserPasswordResponse = zod.void();
+
+/**
+ * Turning it on needs at least one account, and the request has to come from a browser signed in as one, so nobody can lock themselves out. Turning it off keeps the accounts.
+ * @summary Turn web UI sign-in on or off
+ */
+export const SetSignInRequiredBody = zod.object({
+  required: zod.boolean(),
+});
+
+export const SetSignInRequiredResponse = zod.object({
+  required: zod.boolean(),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

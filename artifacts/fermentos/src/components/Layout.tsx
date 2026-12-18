@@ -1,6 +1,8 @@
 import { Link, useRoute } from "wouter";
 import { useEffect, useState } from "react";
-import { Beer, BookOpen, Package, LayoutDashboard, Wrench, Settings, Sun, Moon, Calculator, Workflow } from "lucide-react";
+import { Beer, BookOpen, Package, LayoutDashboard, Wrench, Settings, Sun, Moon, Calculator, Workflow, LogOut, UserRound } from "lucide-react";
+import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
+import { useSignOut } from "@/hooks/useSignOut";
 import { useSystemHealth } from "@/hooks/useSystemHealth";
 
 const logoUrl = `${import.meta.env.BASE_URL}fermentos-logo.png`;
@@ -111,6 +113,35 @@ function BottomNavItem({
 // Settings → System → "App Update". The version chip and update controls
 // are now grouped with the other system-level admin tools.
 
+/** Who is signed in, with Sign out. Shown only when a browser is signed in. */
+function SignedInAs({ compact }: { compact?: boolean }) {
+  const { data: me } = useGetMe({ query: { queryKey: getGetMeQueryKey(), staleTime: 60_000 } });
+  const signOut = useSignOut();
+  if (!me?.user) return null;
+  const button = (
+    <button
+      type="button"
+      onClick={() => signOut.mutate()}
+      disabled={signOut.isPending}
+      title={`Sign out ${me.user.username}`}
+      aria-label="Sign out"
+      className={compact
+        ? "fixed top-3 left-3 z-40 inline-flex items-center justify-center h-9 w-9 rounded-md bg-card border border-border text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+        : "inline-flex items-center justify-center h-8 w-8 rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"}
+    >
+      <LogOut className="w-4 h-4" />
+    </button>
+  );
+  if (compact) return button;
+  return (
+    <div className="px-3 py-3 border-t border-sidebar-border flex items-center gap-2 text-sm text-sidebar-foreground">
+      <UserRound className="w-4 h-4 shrink-0" />
+      <span className="truncate flex-1" title={me.user.username}>{me.user.username}</span>
+      {button}
+    </div>
+  );
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   // Slower than the 5s poll used on the open Health panel — a passive sidebar
   // dot doesn't need near-real-time freshness, and this cuts background
@@ -123,23 +154,26 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen bg-background">
       <ThemeToggle />
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-56 shrink-0 bg-sidebar border-r border-sidebar-border flex-col">
+      {/* Sticky at screen height, so the signed-in footer stays in view on long pages. */}
+      <aside className="hidden md:flex w-56 shrink-0 bg-sidebar border-r border-sidebar-border flex-col sticky top-0 h-screen">
         <div className="px-4 py-4 border-b border-sidebar-border flex flex-col items-center gap-2">
           <img src={logoUrl} alt="FermentOS" className="h-20 w-auto object-contain" />
           <span className="text-sm font-semibold tracking-wide text-sidebar-foreground">FermentOS</span>
         </div>
-        <nav className="flex-1 px-2 py-3 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
           {navItems.map((item) => (
             <NavItem key={item.href} {...item} />
           ))}
           <NavItem href={settingsHref} label="Settings" icon={Settings} indicator={healthIndicator} />
         </nav>
+        <SignedInAs />
       </aside>
 
       {/* Mobile header */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-30 bg-sidebar border-b border-sidebar-border flex items-center justify-center px-4 safe-area-header">
         <img src={logoUrl} alt="FermentOS" className="h-9 w-auto object-contain" />
       </div>
+      <div className="md:hidden"><SignedInAs compact /></div>
 
       {/* Main content */}
       <main className="flex-1 overflow-auto md:overflow-auto safe-area-main">

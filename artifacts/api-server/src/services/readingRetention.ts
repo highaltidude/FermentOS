@@ -11,6 +11,7 @@ import {
 import { logger } from "../lib/logger.js";
 import { getConfigValue, setConfigValue } from "./appConfig.js";
 import { DEFAULT_UNASSIGNED_RETENTION_DAYS, parseRetentionDays } from "./retentionDays.js";
+import { pruneExpiredSessions } from "./userSessions.js";
 
 // Fixed retention window for system health history samples, independent of
 // the user-configurable reading retention settings below.
@@ -137,7 +138,7 @@ async function pruneFlowRuns(): Promise<{ deleted: number }> {
   return { deleted: result.length };
 }
 
-/** Nightly 3am cleanup of old readings, system health samples and flow runs. */
+/** Nightly 3am cleanup of old readings, system health samples, flow runs and expired sign-ins. */
 export function startRetentionCleanup(): void {
   cron.schedule("0 3 * * *", () => {
     runRetentionCleanup()
@@ -149,5 +150,8 @@ export function startRetentionCleanup(): void {
     pruneFlowRuns()
       .then((result) => logger.info(result, "Nightly flow run cleanup"))
       .catch((e) => logger.error({ e }, "Flow run cleanup error"));
+    pruneExpiredSessions()
+      .then((result) => logger.info(result, "Nightly expired sign-in cleanup"))
+      .catch((e) => logger.error({ e }, "Expired sign-in cleanup error"));
   });
 }

@@ -9,6 +9,9 @@ describe("isAlwaysAllowed", () => {
     ["GET", "/ha/status"],
     ["POST", "/integrations/ispindel"],
     ["GET", "/integrations/ispindel/status"],
+    ["GET", "/auth/me"],
+    ["POST", "/auth/login"],
+    ["POST", "/auth/logout"],
   ];
 
   it.each(allowed)("allows %s %s", (method, path) => {
@@ -38,6 +41,11 @@ describe("isAlwaysAllowed", () => {
     ["POST", "/ha/status"],
     ["GET", "/ha/status/extra"],
     ["GET", "/admin/auth/status"],
+    ["GET", "/admin/auth/users"],
+    ["PUT", "/admin/auth/sign-in"],
+    ["POST", "/auth/logout-everywhere"],
+    ["PUT", "/auth/password"],
+    ["GET", "/auth/login"],
     ["POST", "/admin/auth/tokens"],
     ["PUT", "/admin/auth/required"],
     ["POST", "/admin/update"],

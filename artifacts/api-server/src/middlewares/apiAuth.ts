@@ -4,6 +4,13 @@ import { eq } from "drizzle-orm";
 import { db, apiTokensTable } from "@workspace/db";
 import { getConfigValue, setConfigValue } from "../services/appConfig";
 import { isAlwaysAllowed } from "./authExemptions";
+import { isSignInRequired, userForSession, type SignedInUser } from "../services/userSessions";
+import { readCookie, SESSION_COOKIE } from "../lib/sessionCookie";
+
+/** The account a request is signed in as, set by apiAuth; undefined otherwise. */
+export function signedInUser(res: Response): SignedInUser | undefined {
+  return res.locals.user as SignedInUser | undefined;
+}
 
 const AUTH_REQUIRED_KEY = "api_auth_required";
 
@@ -73,18 +80,35 @@ function extractBearer(req: Request): string | null {
 }
 
 export async function apiAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
-  // Device, polling and recovery endpoints that must work without a token.
-  if (isAlwaysAllowed(req.method, req.path)) return next();
-
-  let required: boolean;
-  try {
-    required = await isAuthRequired();
-  } catch (err) {
-    req.log?.error({ err }, "apiAuth: failed to read config; allowing request");
-    return next();
+  // A signed-in browser is known on every request, exempt ones included, so
+  // the sign-in endpoints can tell who is asking.
+  const cookie = readCookie(req.headers.cookie, SESSION_COOKIE);
+  if (cookie) {
+    try {
+      const user = await userForSession(cookie);
+      if (user) res.locals.user = user;
+    } catch (err) {
+      req.log?.error({ err }, "apiAuth: session lookup failed");
+    }
   }
 
-  if (!required) return next();
+  // Device, polling, recovery and sign-in endpoints that must work without a token.
+  if (isAlwaysAllowed(req.method, req.path)) return next();
+  if (res.locals.user) return next();
+
+  let required: boolean;
+  let signIn: boolean;
+  try {
+    [required, signIn] = await Promise.all([isAuthRequired(), isSignInRequired()]);
+  } catch (err) {
+    // Failing open matches how a config read error was always handled, but
+    // not once sign-in is on: that would hand the whole app to anyone.
+    req.log?.error({ err }, "apiAuth: failed to read config");
+    res.status(503).json({ error: "Auth check failed" });
+    return;
+  }
+
+  if (!required && !signIn) return next();
 
   const token = extractBearer(req);
   if (token) {
@@ -113,6 +137,13 @@ export async function apiAuth(req: Request, res: Response, next: NextFunction): 
       res.status(500).json({ error: "Auth check failed" });
       return;
     }
+  }
+
+  // With sign-in on, the browser has to be signed in: being on the same
+  // host as the app no longer counts.
+  if (signIn) {
+    res.status(401).json({ error: "Sign in required", signIn: true });
+    return;
   }
 
   if (isSameOriginRequest(req)) return next();

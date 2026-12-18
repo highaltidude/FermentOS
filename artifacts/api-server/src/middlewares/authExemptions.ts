@@ -31,6 +31,11 @@ const ALWAYS_ALLOWED: ReadonlyArray<{ method: string; path: string }> = [
   { method: "POST", path: "/integrations/ispindel" },
   // HA-friendly iSpindel status endpoint: read-only, polled by HA.
   { method: "GET", path: "/integrations/ispindel/status" },
+  // Web UI sign-in: the sign-in screen has to reach these before anyone is
+  // signed in. /auth/me says only whether sign-in is on and who you are.
+  { method: "GET", path: "/auth/me" },
+  { method: "POST", path: "/auth/login" },
+  { method: "POST", path: "/auth/logout" },
 ];
 
 export function isAlwaysAllowed(method: string, path: string): boolean {

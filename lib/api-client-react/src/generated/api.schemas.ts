@@ -417,6 +417,56 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface AuthUser {
+  id: number;
+  username: string;
+  createdAt: string;
+  /** @nullable */
+  lastLoginAt: string | null;
+}
+
+export interface AuthMe {
+  signInRequired: boolean;
+  /** The account this browser is signed in as, or null */
+  user: AuthUser | null;
+}
+
+export interface LoginBody {
+  username: string;
+  password: string;
+}
+
+export interface ChangePasswordBody {
+  currentPassword: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  newPassword: string;
+}
+
+export interface CreateUserBody {
+  /** Letters, digits, dots, dashes and underscores; up to 40 characters, stored lowercased */
+  username: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  password: string;
+}
+
+export interface ResetPasswordBody {
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  password: string;
+}
+
+export interface SetSignInBody {
+  required: boolean;
+}
+
 export type HttpsStatusInstallType =
   (typeof HttpsStatusInstallType)[keyof typeof HttpsStatusInstallType];
 

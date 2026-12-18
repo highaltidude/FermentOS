@@ -2957,7 +2957,11 @@ components:
           type: string
           enum: [temperature, schedule]
           nullable: true
-          description: Decided by the trigger; null while the graph has problems
+          description: >-
+            Decided by the trigger. Null while the graph itself has problems.
+            Still set when the only problems are a relay another enabled flow
+            controls, or recipe links on a schedule flow, so check problems
+            before turning a flow on.
         problems:
           type: array
           items:

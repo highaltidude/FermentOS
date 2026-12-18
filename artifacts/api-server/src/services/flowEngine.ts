@@ -16,6 +16,7 @@ import { validateFlowGraph, type CompiledFlow, type FlowProblem } from "../lib/f
 import { evaluateTemperatureTick, notifyDue, renderMessage, type BrewContext, type NodeState } from "../lib/flows/evaluate.js";
 import { inTimeWindow, type FlowNode, type TempSource } from "../lib/flows/nodes.js";
 import type { RelayTiming } from "../lib/flows/thermostat.js";
+import { sleepUntilAborted, walkBranches, type StepResult } from "../lib/flows/scheduleRun.js";
 import { setShellyRelay } from "./shelly.js";
 import { getLiveState, isReachable, noteRelayState } from "./devicePoller.js";
 import { probeDeviceKey } from "../lib/shellyProbes.js";
@@ -495,9 +496,10 @@ function emptyStatus({ flow, compiled }: ActiveFlow): FlowLiveStatus {
 
 // ── Schedule flows ──────────────────────────────────────────────────────────
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Run a schedule flow once, top to bottom. Branches run side by side. */
+/**
+ * Run a schedule flow once, top to bottom. Branches run side by side; if a
+ * step fails, every branch stops there, and the run is logged once they have.
+ */
 export async function runScheduleFlow(flowId: number, trigger: "schedule" | "manual"): Promise<{ ok: boolean; message: string }> {
   const entry = active.get(flowId);
   if (!entry || entry.compiled.kind !== "schedule") return { ok: false, message: "Flow is not an enabled schedule flow" };
@@ -506,18 +508,18 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
   let devices = new Map<number, OutputDevice>();
   const done: string[] = [];
 
-  const visit = async (node: FlowNode): Promise<void> => {
-    if (gen !== generation) return; // flow was edited or disabled mid-run
+  const step = async (node: FlowNode, signal: AbortSignal): Promise<StepResult> => {
+    if (gen !== generation) return "stop"; // flow was edited or disabled mid-run
     switch (node.type) {
       case "condition.timeWindow":
         if (!inTimeWindow(node.config, new Date())) {
           done.push("skipped a branch outside its time window");
-          return;
+          return "stop";
         }
         break;
       case "action.delay":
-        await sleep(node.config.minutes * 60_000);
-        if (gen !== generation) return;
+        await sleepUntilAborted(node.config.minutes * 60_000, signal);
+        if (signal.aborted || gen !== generation) return "stop";
         break;
       case "action.relay": {
         const device = devices.get(node.config.outputDeviceId);
@@ -528,7 +530,7 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
         // "off" may have landed first, so don't leave the relay on behind it.
         if (on && gen !== generation && !relayOwners().has(device.id)) {
           await driveRelay(device, false);
-          return;
+          return "stop";
         }
         if (!ok) throw new Error(`Couldn't reach ${device.name}`);
         done.push(on ? `${device.name} on for ${node.config.minutes} min` : `${device.name} off`);
@@ -541,12 +543,20 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
         break;
       }
     }
-    await Promise.all((compiled.children.get(node.id) ?? []).map(visit));
+    return "continue";
   };
 
   try {
     devices = await loadDevices(compiled.relays);
-    await visit(compiled.trigger);
+    const { error } = await walkBranches(compiled.trigger, (id) => compiled.children.get(id) ?? [], step);
+    if (error) {
+      const message = done.length > 0 ? `${error.message}; before stopping: ${done.join("; ")}` : error.message;
+      logger.error({ err: error, flowId }, "Schedule flow run failed");
+      await logRun(flow.id, trigger, "error", message, { completed: done });
+      await setLastError(flow.id, error.message).catch(() => {});
+      await notify(flow, "run failed", message, "flow_failsafe").catch(() => {});
+      return { ok: false, message };
+    }
     const message = done.length > 0 ? done.join("; ") : "Nothing to do";
     await logRun(flow.id, trigger, done.length > 0 ? "ok" : "skipped", message);
     await setLastError(flow.id, null);

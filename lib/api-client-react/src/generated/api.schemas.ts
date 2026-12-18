@@ -76,7 +76,7 @@ export interface FlowValidationError {
 }
 
 /**
- * Decided by the trigger; null while the graph has problems
+ * Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.
  * @nullable
  */
 export type FlowKind = (typeof FlowKind)[keyof typeof FlowKind] | null;
@@ -120,7 +120,7 @@ export interface Flow {
   enabled: boolean;
   graph: FlowGraph;
   /**
-   * Decided by the trigger; null while the graph has problems
+   * Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.
    * @nullable
    */
   kind: FlowKind;

@@ -917,7 +917,7 @@ Click **Open** on a flow's card to see it as a diagram, or choose **Blank flow**
 
 Click a step in the left-hand list to add it under the selected step, or drag it onto the canvas. To join two steps, drag from the dot at the bottom of one to the dot at the top of the next. A step can branch into several steps, but each step follows only one. Select a step to change its settings on the right; press **Delete** to remove a step or a line.
 
-Save with **Save** or Ctrl+S. A flow that's turned off saves even when it's unfinished, and any problems are shown in red on the steps they concern. A flow that's on only saves once every step is valid. Steps that don't suit the trigger are greyed out: a schedule can't hold a temperature, and a temperature flow can't wait.
+Save with **Save** or Ctrl+S. Leaving the editor with unsaved changes asks first. A flow that's turned off saves even when it's unfinished, and any problems are shown in red on the steps they concern. A flow that's on only saves once every step is valid. Steps that don't suit the trigger are greyed out: a schedule can't hold a temperature, and a temperature flow can't wait.
 
 While the flow is on, a green dot marks each step that was reached on the last check, and the lines leading to them move. The temperature step shows the current reading and the thermostat shows whether its relay is on.
 
@@ -932,6 +932,8 @@ A flow also switches its relays off and sends you a notification when it can no 
 - a relay can't be reached;
 - the flow hits an error;
 - two branches that share a relay are reached at the same time.
+
+If a step in a schedule run fails, such as a relay that can't be reached, the whole run stops there and you get a notification. Other branches don't carry on, even one partway through a wait, and the run's entry in the activity log lists what was done before it stopped. A relay already switched on for a set time is still switched off by the Shelly's own countdown.
 
 A flow with no relays (a temperature alert) has nothing to switch off, so it tells you it can't read the temperature and pauses its alerts instead. It picks up again by itself once the problem clears. These alerts go to the channel you set up in [Get alerts on your phone](#get-alerts-on-your-phone); set one up if you rely on flows.
 
@@ -2097,7 +2099,7 @@ Passwords are never returned; responses carry `hasPassword` instead. Once a prob
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/flows` | List flows. Each includes `kind` (`temperature` \| `schedule`, or `null` while invalid), `problems` (`[{ nodeId, message }]`), the relays it switches (`relayDeviceIds`), the recipes it's linked to (`recipeIds`), `lastError` and `lastRun` |
+| GET | `/api/flows` | List flows. Each includes `kind` (`temperature` \| `schedule`; `null` while the graph itself has problems, but still set when the only problems are a relay another flow controls or recipe links on a schedule flow), `problems` (`[{ nodeId, message }]`), the relays it switches (`relayDeviceIds`), the recipes it's linked to (`recipeIds`), `lastError` and `lastRun` |
 | POST | `/api/flows` | Create a flow — body `{ "name": string, "description"?: string, "graph": FlowGraph, "recipeIds"?: number[] }`. New flows start turned off, so a half-built graph can be saved. Unknown recipe ids → `400` |
 | GET | `/api/flows/:id` | Get one flow |
 | PUT | `/api/flows/:id` | Update any of `name`, `description`, `graph`, `recipeIds` (replaces the links). A flow that is on only accepts changes that leave it with no problems (`400` with `problems`). Only temperature flows can be linked to recipes |

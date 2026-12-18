@@ -9449,7 +9449,9 @@ export const ListFlowsResponseItem = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9585,7 +9587,9 @@ export const CreateFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9677,7 +9681,9 @@ export const GetFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9824,7 +9830,9 @@ export const UpdateFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9925,7 +9933,9 @@ export const EnableFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -10017,7 +10027,9 @@ export const DisableFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod

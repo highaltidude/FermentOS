@@ -589,7 +589,6 @@ Pick the board's look under **Kegerator Mode theme** on the On Tap page:
 **Plain** (dark and simple), **English Pub** (wood panelling, bottle-green
 boards framed in brass, serif lettering) or **Modern** (frosted glass, each
 tap lit in its beer's colour). The tablet changes over at its next refresh.
-Bubbles are left out if the tablet is set to reduce motion.
 
 Turn on **Show what's brewing** on the same page to add a **Brewing now**
 panel: beside the taps on a wide screen, below them on a tall one. It shows
@@ -607,6 +606,15 @@ fermentation temperature unit. The panel is hidden when nothing is brewing.
 - **Keeping the screen on.** Over [HTTPS](#serve-fermentos-over-https-optional)
   the board keeps the tablet's screen awake by itself. Over plain HTTP, set the
   tablet's own screen timeout to never, or use its kiosk or guided-access mode.
+- **No bubbles in the glasses?** The board leaves them out when the device
+  asks for less motion. Turn that setting off and reload the board:
+  - **iPad / iPhone:** Settings → Accessibility → Motion → Reduce Motion
+  - **Android:** Settings → Accessibility → Remove animations (the name
+    varies by maker)
+  - **Windows:** Settings → Accessibility → Visual effects → Animation
+    effects. Firefox follows this setting; Chrome and Edge may not, so the
+    bubbles can show in one browser and not another on the same PC.
+  - **macOS:** System Settings → Accessibility → Display → Reduce motion
 
 ---
 

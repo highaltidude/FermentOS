@@ -4,6 +4,11 @@
  * reads and writes.
  */
 
+/** Bubbles in Kegerator Mode's glasses are on unless turned off, so a board that never saved the setting keeps them. */
+export function readBubbles(value: string | null | undefined): boolean {
+  return value !== "false";
+}
+
 export interface TapBeer {
   name: string;
   style: string | null;

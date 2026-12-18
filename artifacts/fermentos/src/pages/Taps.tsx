@@ -277,6 +277,20 @@ function ThemePicker() {
           title="Show what's brewing"
         />
       </div>
+      <div className="flex items-start justify-between gap-4 max-w-xl">
+        <span>
+          <span className="block text-sm font-semibold text-foreground">Bubbles in the glasses</span>
+          <span className="block text-xs text-muted-foreground mt-0.5">
+            Small bubbles rising through each beer. Devices set to reduce motion never show them.
+          </span>
+        </span>
+        <Switch
+          checked={settings.data?.bubbles ?? true}
+          disabled={settings.isLoading || save.isPending}
+          onChange={() => save.mutate({ data: { bubbles: !(settings.data?.bubbles ?? true) } })}
+          title="Bubbles in the glasses"
+        />
+      </div>
       <h2 className="text-sm font-semibold text-foreground">Kegerator Mode theme</h2>
       <div className="grid grid-cols-3 gap-3 max-w-xl" role="radiogroup" aria-label="Kegerator Mode theme">
         {THEMES.map((t) => {

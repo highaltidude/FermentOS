@@ -581,17 +581,22 @@ export interface TapBoard {
   theme: KegeratorTheme;
   /** Batches fermenting or conditioning, newest first and at most three, when Show what's brewing is on; otherwise empty. */
   brewing: TapBoardBrew[];
+  /** Whether the glasses have rising bubbles. */
+  bubbles: boolean;
 }
 
 export interface TapSettings {
   theme: KegeratorTheme;
   /** Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph. */
   showBrewing: boolean;
+  /** Whether the glasses in Kegerator Mode have rising bubbles. On unless turned off; a device set to reduce motion never shows them. */
+  bubbles: boolean;
 }
 
 export interface UpdateTapSettingsBody {
   theme?: KegeratorTheme;
   showBrewing?: boolean;
+  bubbles?: boolean;
 }
 
 export interface AuthUser {

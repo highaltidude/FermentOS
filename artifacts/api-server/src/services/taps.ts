@@ -7,7 +7,7 @@ import {
   fermentationReadingsTable,
   brewSessionStatusLogTable,
 } from "@workspace/db";
-import { boardBeer, boardReadings, localDate, type BoardReading, type TapBeer } from "../lib/tapBoard";
+import { boardBeer, boardReadings, localDate, readBubbles, type BoardReading, type TapBeer } from "../lib/tapBoard";
 import { tempReadings } from "../lib/tempSource";
 import { getBreweryName } from "./breweryName";
 import { getConfigValue, setConfigValue } from "./appConfig";
@@ -47,20 +47,27 @@ export async function getKegeratorTheme(): Promise<KegeratorTheme> {
 }
 
 const SHOW_BREWING_KEY = "kegerator_show_brewing";
+const BUBBLES_KEY = "kegerator_bubbles";
 
 export interface TapSettings {
   theme: KegeratorTheme;
   showBrewing: boolean;
+  bubbles: boolean;
 }
 
 export async function getTapSettings(): Promise<TapSettings> {
-  const [theme, showBrewing] = await Promise.all([getKegeratorTheme(), getConfigValue(SHOW_BREWING_KEY)]);
-  return { theme, showBrewing: showBrewing === "true" };
+  const [theme, showBrewing, bubbles] = await Promise.all([
+    getKegeratorTheme(),
+    getConfigValue(SHOW_BREWING_KEY),
+    getConfigValue(BUBBLES_KEY),
+  ]);
+  return { theme, showBrewing: showBrewing === "true", bubbles: readBubbles(bubbles) };
 }
 
 export async function updateTapSettings(change: Partial<TapSettings>): Promise<TapSettings> {
   if (change.theme !== undefined) await setConfigValue(THEME_KEY, change.theme);
   if (change.showBrewing !== undefined) await setConfigValue(SHOW_BREWING_KEY, change.showBrewing ? "true" : "false");
+  if (change.bubbles !== undefined) await setConfigValue(BUBBLES_KEY, change.bubbles ? "true" : "false");
   return getTapSettings();
 }
 
@@ -151,6 +158,7 @@ export interface TapBoard {
   title: string | null;
   theme: KegeratorTheme;
   brewing: BoardBrew[];
+  bubbles: boolean;
   taps: { position: number; label: string | null; beer: TapBeer | null }[];
 }
 
@@ -200,6 +208,7 @@ export async function getTapBoard(): Promise<TapBoard> {
     title,
     theme: settings.theme,
     brewing: settings.showBrewing ? await getBoardBrewing() : [],
+    bubbles: settings.bubbles,
     taps: rows.map((r) => ({
       position: r.tap.position,
       label: r.tap.label,

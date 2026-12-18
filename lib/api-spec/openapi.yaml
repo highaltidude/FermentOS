@@ -3496,7 +3496,10 @@ components:
             when Show what's brewing is on; otherwise empty.
           items:
             $ref: "#/components/schemas/TapBoardBrew"
-      required: [title, taps, theme, brewing]
+        bubbles:
+          type: boolean
+          description: Whether the glasses have rising bubbles.
+      required: [title, taps, theme, brewing, bubbles]
 
     TapBoardBrew:
       type: object
@@ -3568,7 +3571,12 @@ components:
         showBrewing:
           type: boolean
           description: Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.
-      required: [theme, showBrewing]
+        bubbles:
+          type: boolean
+          description: >-
+            Whether the glasses in Kegerator Mode have rising bubbles. On unless
+            turned off; a device set to reduce motion never shows them.
+      required: [theme, showBrewing, bubbles]
 
     UpdateTapSettingsBody:
       type: object
@@ -3576,6 +3584,8 @@ components:
         theme:
           $ref: "#/components/schemas/KegeratorTheme"
         showBrewing:
+          type: boolean
+        bubbles:
           type: boolean
 
     AuthUser:

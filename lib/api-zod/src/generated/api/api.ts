@@ -74,6 +74,11 @@ export const GetTapSettingsResponse = zod.object({
     .describe(
       "Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.",
     ),
+  bubbles: zod
+    .boolean()
+    .describe(
+      "Whether the glasses in Kegerator Mode have rising bubbles. On unless turned off; a device set to reduce motion never shows them.",
+    ),
 });
 
 /**
@@ -88,6 +93,7 @@ export const UpdateTapSettingsBody = zod.object({
       "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
     ),
   showBrewing: zod.boolean().optional(),
+  bubbles: zod.boolean().optional(),
 });
 
 export const UpdateTapSettingsResponse = zod.object({
@@ -100,6 +106,11 @@ export const UpdateTapSettingsResponse = zod.object({
     .boolean()
     .describe(
       "Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.",
+    ),
+  bubbles: zod
+    .boolean()
+    .describe(
+      "Whether the glasses in Kegerator Mode have rising bubbles. On unless turned off; a device set to reduce motion never shows them.",
     ),
 });
 
@@ -224,6 +235,7 @@ export const GetTapBoardResponse = zod.object({
     .describe(
       "Batches fermenting or conditioning, newest first and at most three, when Show what's brewing is on; otherwise empty.",
     ),
+  bubbles: zod.boolean().describe("Whether the glasses have rising bubbles."),
 });
 
 /**

@@ -97,7 +97,7 @@ const BUBBLES: ReadonlyArray<readonly [number, number, number, number]> = [
 ];
 
 /** A pint glass filled with the beer's colour, with a head of foam and rising bubbles. */
-function Glass({ srm, seed }: { srm: number | null; seed: number }) {
+function Glass({ srm, seed, bubbles }: { srm: number | null; seed: number; bubbles: boolean }) {
   const color = srmToHex(srm);
   const id = `keg${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const beer = "M14 34 L86 34 L78 142 Q77 146 73 146 L27 146 Q23 146 22 142 Z";
@@ -115,21 +115,23 @@ function Glass({ srm, seed }: { srm: number | null; seed: number }) {
       </defs>
       {/* beer */}
       <path d={beer} fill={`url(#${id}-fill)`} />
-      <g clipPath={`url(#${id}-clip)`}>
-        {BUBBLES.map(([x, r, dur, offset], i) => (
-          <circle
-            key={i}
-            className="keg-bubble"
-            cx={x}
-            cy={146}
-            r={r}
-            style={{
-              animationDuration: `${dur}s`,
-              animationDelay: `${-((offset + seed * 0.83) % dur)}s`,
-            }}
-          />
-        ))}
-      </g>
+      {bubbles && (
+        <g clipPath={`url(#${id}-clip)`}>
+          {BUBBLES.map(([x, r, dur, offset], i) => (
+            <circle
+              key={i}
+              className="keg-bubble"
+              cx={x}
+              cy={146}
+              r={r}
+              style={{
+                animationDuration: `${dur}s`,
+                animationDelay: `${-((offset + seed * 0.83) % dur)}s`,
+              }}
+            />
+          ))}
+        </g>
+      )}
       {/* foam */}
       <path
         d="M10 14 Q10 6 20 7 Q26 1 35 5 Q43 0 51 5 Q60 0 67 5 Q76 2 81 8 Q91 7 90 15 L86 36 L14 36 Z"
@@ -198,7 +200,7 @@ function useCardFit() {
   };
 }
 
-function TapCard({ tap }: { tap: TapBoardTap }) {
+function TapCard({ tap, bubbles }: { tap: TapBoardTap; bubbles: boolean }) {
   const fit = useCardFit();
   const label = (
     <div className="keg-tapno">
@@ -234,7 +236,7 @@ function TapCard({ tap }: { tap: TapBoardTap }) {
     <div className="keg-card" style={{ "--beer": srmToHex(beer.srm) } as React.CSSProperties}>
       <div className="keg-inner">
         <div className="keg-glass">
-          <Glass srm={beer.srm} seed={tap.position} />
+          <Glass srm={beer.srm} seed={tap.position} bubbles={bubbles} />
           {photo && (
             <img
               className="keg-photo"
@@ -475,7 +477,7 @@ export default function Kegerator() {
       ) : (
         <main className="keg-grid" style={boardGrid(taps.length)}>
           {taps.map((tap) => (
-            <TapCard key={`${tap.position}|${tap.beer?.name ?? ""}|${tap.beer?.tastingNotes ?? ""}`} tap={tap} />
+            <TapCard key={`${tap.position}|${tap.beer?.name ?? ""}|${tap.beer?.tastingNotes ?? ""}`} tap={tap} bubbles={board.data?.bubbles ?? true} />
           ))}
         </main>
       )}

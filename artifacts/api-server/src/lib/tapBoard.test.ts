@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardBeer, boardReadings, fahrenheitTo, localDate, type BoardSession } from "./tapBoard";
+import { boardBeer, boardReadings, fahrenheitTo, localDate, readBubbles, type BoardSession } from "./tapBoard";
 
 const session = (over: Partial<BoardSession> = {}): BoardSession => ({
   recipeName: "Porch Pale",
@@ -108,5 +108,17 @@ describe("fahrenheitTo", () => {
     expect(fahrenheitTo("C", 212)).toBe(100);
     expect(fahrenheitTo("C", 65)).toBe(18.3);
     expect(fahrenheitTo("F", 65.04)).toBe(65);
+  });
+});
+
+describe("readBubbles", () => {
+  it("is on when the setting was never saved", () => {
+    expect(readBubbles(null)).toBe(true);
+    expect(readBubbles(undefined)).toBe(true);
+  });
+
+  it("follows a saved value", () => {
+    expect(readBubbles("true")).toBe(true);
+    expect(readBubbles("false")).toBe(false);
   });
 });

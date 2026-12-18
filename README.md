@@ -78,7 +78,7 @@ install to a tracked first batch.
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
 - **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
-- **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a bubbling glass in the beer's colour, your tasting notes and photo. Choose a plain, English pub or modern look, and optionally show what's fermenting alongside, with its temperature and gravity graph. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
+- **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour with optional rising bubbles, your tasting notes and photo. Choose a plain, English pub or modern look, and optionally show what's fermenting alongside, with its temperature and gravity graph. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
 - **Auto-advance to Conditioning** — Move a sensor-monitored batch on once it has attenuated and its gravity has stopped moving. It is checked in the background every five minutes, whether or not anyone has the app open, can notify you when it happens, and can be set globally or per batch
@@ -589,6 +589,7 @@ Pick the board's look under **Kegerator Mode theme** on the On Tap page:
 **Plain** (dark and simple), **English Pub** (wood panelling, bottle-green
 boards framed in brass, serif lettering) or **Modern** (frosted glass, each
 tap lit in its beer's colour). The tablet changes over at its next refresh.
+For still glasses, turn off **Bubbles in the glasses** on the same page.
 
 Turn on **Show what's brewing** on the same page to add a **Brewing now**
 panel: beside the taps on a wide screen, below them on a tall one. It shows
@@ -606,8 +607,9 @@ fermentation temperature unit. The panel is hidden when nothing is brewing.
 - **Keeping the screen on.** Over [HTTPS](#serve-fermentos-over-https-optional)
   the board keeps the tablet's screen awake by itself. Over plain HTTP, set the
   tablet's own screen timeout to never, or use its kiosk or guided-access mode.
-- **No bubbles in the glasses?** The board leaves them out when the device
-  asks for less motion. Turn that setting off and reload the board:
+- **No bubbles in the glasses?** First check that **Bubbles in the glasses**
+  is on, on the On Tap page. If it is, the device is asking for less motion,
+  and the board leaves them out. Turn that setting off and reload the board:
   - **iPad / iPhone:** Settings → Accessibility → Motion → Reduce Motion
   - **Android:** Settings → Accessibility → Remove animations (the name
     varies by maker)
@@ -2262,9 +2264,9 @@ sign-in screen back when a session ends.
 | POST | `/api/taps` | Add an empty tap after the last one — optional body `{ "label" }`. Up to 24 taps |
 | PUT | `/api/taps/:id` | Body `{ "label"?, "brewSessionId"? }`. A batch id puts that batch on the tap (taking it off any other) and sets `tappedAt` to today; `null` empties the tap. `400` if the batch isn't packaged |
 | DELETE | `/api/taps/:id` | Remove a tap; the taps after it move up one |
-| GET | `/api/taps/settings` | `{ theme, showBrewing }` |
-| PUT | `/api/taps/settings` | Body `{ "theme"?: "plain" | "pub" | "modern", "showBrewing"?: boolean }`; either or both. Returns the saved settings |
-| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, theme, taps: [{ position, label, beer }], brewing }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. `brewing` is empty unless Show what's brewing is on; then each entry is `{ name, style, status, stageSince, originalGravity, unit, tempRange, points: [{ at, temp, gravity }] }`, at most three brews and 200 points each. Always open |
+| GET | `/api/taps/settings` | `{ theme, showBrewing, bubbles }` |
+| PUT | `/api/taps/settings` | Body `{ "theme"?: "plain" | "pub" | "modern", "showBrewing"?: boolean, "bubbles"?: boolean }`; any of them. Returns the saved settings |
+| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, theme, taps: [{ position, label, beer }], brewing, bubbles }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. `brewing` is empty unless Show what's brewing is on; then each entry is `{ name, style, status, stageSince, originalGravity, unit, tempRange, points: [{ at, temp, gravity }] }`, at most three brews and 200 points each. Always open |
 | GET | `/api/tap-board/photo/:position` | The photo of the batch on that tap. `404` for an empty tap or no photo. Always open |
 
 ---

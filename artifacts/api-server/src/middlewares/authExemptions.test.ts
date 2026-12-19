@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAlwaysAllowed } from "./authExemptions";
+import { isAlwaysAllowed, needsWriteScope } from "./authExemptions";
 
 describe("isAlwaysAllowed", () => {
   const allowed: Array<[string, string]> = [
@@ -68,5 +68,32 @@ describe("isAlwaysAllowed", () => {
 
   it.each(protectedRoutes)("does not exempt %s %s", (method, path) => {
     expect(isAlwaysAllowed(method, path)).toBe(false);
+  });
+});
+
+describe("needsWriteScope", () => {
+  it.each([
+    ["GET", "/backup/download"],
+    ["HEAD", "/backup/download"],
+    ["GET", "/BACKUP/Download/"],
+    ["GET", "/backup/local-files/fermentos_2026.sql/download"],
+    ["GET", "/integrations/ispindel/settings"],
+    ["GET", "/settings/notifications"],
+    ["GET", "/admin/auth/status"],
+    ["GET", "/admin/auth/users"],
+  ])("keeps %s %s from read tokens", (method, path) => {
+    expect(needsWriteScope(method, path)).toBe(true);
+  });
+
+  it.each([
+    ["GET", "/recipes"],
+    ["GET", "/ha/status"],
+    ["GET", "/backup/local-files"],
+    ["GET", "/backup/config"],
+    ["GET", "/integrations/ispindel/status"],
+    ["GET", "/settings/unit-system"],
+    ["POST", "/backup/download"],
+  ])("lets read tokens %s %s", (method, path) => {
+    expect(needsWriteScope(method, path)).toBe(false);
   });
 });

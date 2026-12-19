@@ -57,3 +57,29 @@ export function isAlwaysAllowed(method: string, path: string): boolean {
     ALWAYS_ALLOWED_PATTERNS.some((e) => e.method === m && e.pattern.test(p))
   );
 }
+
+// Reads a `read`-scope token may not make: they hand over the whole database
+// or a stored secret. A read token is for Home Assistant, dashboards and the
+// like; these need a write token or a signed-in browser.
+const WRITE_SCOPE_READS: ReadonlyArray<RegExp> = [
+  // pg_dump of everything, including the SFTP password and password hashes.
+  /^\/backup\/download$/,
+  /^\/backup\/local-files\/[^/]+\/download$/,
+  // The iSpindel ingest token.
+  /^\/integrations\/ispindel\/settings$/,
+  // The webhook URL and ntfy topic, which are themselves the secret.
+  /^\/settings\/notifications$/,
+  // Token and account management.
+  /^\/admin\/auth\/(status|users)$/,
+];
+
+/** Whether a GET needs a write-scope token rather than a read one. */
+export function needsWriteScope(method: string, path: string): boolean {
+  const m = method.toUpperCase();
+  if (m !== "GET" && m !== "HEAD") return false;
+  // Express matches routes case-insensitively and ignores a trailing slash, so
+  // this has to as well, or /BACKUP/download/ would slip past.
+  const lower = path.toLowerCase();
+  const p = lower.length > 1 && lower.endsWith("/") ? lower.slice(0, -1) : lower;
+  return WRITE_SCOPE_READS.some((re) => re.test(p));
+}

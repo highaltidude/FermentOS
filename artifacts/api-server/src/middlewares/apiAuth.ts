@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { eq } from "drizzle-orm";
 import { db, apiTokensTable } from "@workspace/db";
 import { getConfigValue, setConfigValue } from "../services/appConfig";
-import { isAlwaysAllowed } from "./authExemptions";
+import { isAlwaysAllowed, needsWriteScope } from "./authExemptions";
 import { isSignInRequired, userForSession, type SignedInUser } from "../services/userSessions";
 import { readCookie, SESSION_COOKIE } from "../lib/sessionCookie";
 
@@ -134,6 +134,10 @@ export async function apiAuth(req: Request, res: Response, next: NextFunction): 
         const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
         if (WRITE_METHODS.includes(req.method) && row.scope === "read") {
           res.status(403).json({ error: "Token scope insufficient — write access required" });
+          return;
+        }
+        if (row.scope === "read" && needsWriteScope(req.method, req.path)) {
+          res.status(403).json({ error: "This needs a write token: it returns the whole database or a stored secret" });
           return;
         }
         return next();

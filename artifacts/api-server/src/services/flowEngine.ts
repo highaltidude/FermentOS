@@ -15,7 +15,7 @@ import { logger } from "../lib/logger.js";
 import { validateFlowGraph, type CompiledFlow, type FlowProblem } from "../lib/flows/graph.js";
 import { evaluateTemperatureTick, notifyDue, renderMessage, type BrewContext, type NodeState } from "../lib/flows/evaluate.js";
 import { inTimeWindow, type FlowNode, type TempSource } from "../lib/flows/nodes.js";
-import type { RelayTiming } from "../lib/flows/thermostat.js";
+import { reconcileTiming, type RelayTiming } from "../lib/flows/thermostat.js";
 import { isNewFailsafe, staleSensorFailsafe, type Failsafe } from "../lib/flows/failsafe.js";
 import { sleepUntilAborted, walkBranches, type StepResult } from "../lib/flows/scheduleRun.js";
 import { flowSignature } from "../lib/flows/signature.js";
@@ -197,6 +197,10 @@ async function driveRelay(
   const result = await setShellyRelay(device, on, on ? timerSec : undefined);
   if (!result.ok) {
     logger.warn({ deviceId: device.id, on, reason: result.reason }, "Flow could not switch relay");
+    // An "off" that didn't land: the device's own timer has it off within a
+    // heartbeat, so count the minimum off time from then, not from whenever
+    // it was last switched on.
+    if (!on && prev?.on) relayTiming.set(device.id, { on: false, since: Date.now() + RELAY_HEARTBEAT_SEC * 1000 });
     return { changed: false, ok: false };
   }
   noteRelayState(device.id, on);
@@ -385,6 +389,16 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
   if (failsafe) {
     await holdOff(failsafe, waiting);
     return;
+  }
+
+  // A relay that dropped on its own is off, whatever we last told it.
+  for (const device of devices.values()) {
+    const live = getLiveState(device.id);
+    const fixed = reconcileTiming(relayTiming.get(device.id), live && { ison: live.ison, at: live.at, reachable: isReachable(live) }, now.getTime());
+    if (fixed) {
+      logger.info({ deviceId: device.id }, "Relay found off though FermentOS had it on; treating it as off from now");
+      relayTiming.set(device.id, fixed);
+    }
   }
 
   const result = evaluateTemperatureTick(compiled, {

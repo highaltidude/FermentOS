@@ -37,3 +37,25 @@ export function thermostatStep(cfg: Omit<ThermostatConfig, "outputDeviceId" | "s
   if (!relay.on && elapsedSec < cfg.minOffSec) return { on: false, reason: "holding_min_off" };
   return { on: want, reason: want ? active : "idle" };
 }
+
+/** How recent a poll must be to overrule what FermentOS last set. */
+export const LIVE_STATE_MAX_AGE_MS = 30_000;
+
+/**
+ * The relay timing to use when the device says otherwise: a relay FermentOS
+ * thinks is on but which a recent poll found off (its own timer ran out
+ * while the network was down, or it lost power) counts as off from now, so
+ * the minimum off time and the hysteresis band apply before it's switched
+ * back on (#278). Returns null when there's nothing to correct. The opposite
+ * case, on when we think it's off, is already handled: "off" is re-sent
+ * whenever the device says it's on.
+ */
+export function reconcileTiming(
+  timing: RelayTiming | undefined,
+  live: { ison: boolean | null; at: Date | null; reachable: boolean } | null,
+  now: number,
+): RelayTiming | null {
+  if (!timing?.on || !live?.reachable || live.ison !== false || !live.at) return null;
+  if (now - live.at.getTime() > LIVE_STATE_MAX_AGE_MS) return null;
+  return { on: false, since: now };
+}

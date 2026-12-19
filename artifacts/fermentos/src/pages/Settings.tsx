@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { SystemHealthPanel } from "@/components/SystemHealthPanel";
 import { BreweryNamePanel } from "./settings/brewing/BreweryNamePanel";
+import { TimezonePanel } from "./settings/brewing/TimezonePanel";
 import { BeerStylesCard } from "./settings/brewing/BeerStylesCard";
 import { UnitSystemPanel } from "./settings/brewing/UnitSystemPanel";
 import { InventoryEnforcementPanel } from "./settings/brewing/InventoryEnforcementPanel";
@@ -102,6 +103,21 @@ export default function Settings() {
             </div>
             <div className="p-4">
               <BreweryNamePanel />
+            </div>
+          </div>
+
+          <div className="bg-card border border-card-border rounded-lg">
+            <div className="px-4 py-3 border-b border-card-border">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-muted-foreground" />
+                <h2 className="text-sm font-semibold text-foreground">Timezone</h2>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                The time flows, schedules and backups go by. Leave blank to use the server's own; a Docker install runs on UTC unless set here.
+              </p>
+            </div>
+            <div className="p-4">
+              <TimezonePanel />
             </div>
           </div>
 

@@ -6243,6 +6243,44 @@ export const SetBreweryNameResponse = zod.object({
 });
 
 /**
+ * @summary Get the timezone flows, schedules and backups use
+ */
+export const GetTimezoneResponse = zod.object({
+  timezone: zod
+    .string()
+    .nullable()
+    .describe("The timezone chosen in Settings; null means the server's own"),
+  effective: zod.string().describe("The timezone in use now"),
+  serverDefault: zod
+    .string()
+    .describe("The server's own timezone, used when none is chosen"),
+  serverTime: zod
+    .string()
+    .describe("The server's clock in the effective timezone, as HH:MM"),
+});
+
+/**
+ * @summary Set the timezone (an IANA name such as America/Denver), or null for the server's own
+ */
+export const SetTimezoneBody = zod.object({
+  timezone: zod.string().nullable(),
+});
+
+export const SetTimezoneResponse = zod.object({
+  timezone: zod
+    .string()
+    .nullable()
+    .describe("The timezone chosen in Settings; null means the server's own"),
+  effective: zod.string().describe("The timezone in use now"),
+  serverDefault: zod
+    .string()
+    .describe("The server's own timezone, used when none is chosen"),
+  serverTime: zod
+    .string()
+    .describe("The server's clock in the effective timezone, as HH:MM"),
+});
+
+/**
  * @summary Get the default fermentation readings shown count
  */
 export const GetDefaultReadingsShownResponse = zod.object({

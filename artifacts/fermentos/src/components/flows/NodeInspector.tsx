@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import type { FlowGraphNodeType, OutputDevice, SensorDeviceWithStatus } from "@workspace/api-client-react";
+import { useGetTimezone, getGetTimezoneQueryKey, type FlowGraphNodeType, type OutputDevice, type SensorDeviceWithStatus } from "@workspace/api-client-react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -173,7 +174,12 @@ export function NodeInspector({ id, type, config, onChange, onDelete, kind, unit
   let fields: ReactNode = null;
   switch (type) {
     case "trigger.schedule":
-      fields = <ScheduleFields cron={String(config.cron ?? "")} onChange={(cron) => set({ cron })} />;
+      fields = (
+        <>
+          <ScheduleFields cron={String(config.cron ?? "")} onChange={(cron) => set({ cron })} />
+          <ServerZoneHint className={hint} />
+        </>
+      );
       break;
     case "trigger.temperature": {
       const options = tempSourceOptions(sensors, devices);
@@ -242,6 +248,7 @@ export function NodeInspector({ id, type, config, onChange, onDelete, kind, unit
           </div>
           <DayPicker days={Array.isArray(config.days) ? (config.days as number[]) : []} onChange={(days) => set({ days })} />
           <p className={hint}>A window can run past midnight, e.g. 22:00 to 06:00. Days are the day it starts.</p>
+          <ServerZoneHint className={hint} />
         </>
       );
       break;
@@ -439,5 +446,17 @@ export function NodeInspector({ id, type, config, onChange, onDelete, kind, unit
         </Button>
       )}
     </div>
+  );
+}
+
+/** Times in flows are the server's; say which zone that is, and where to change it. */
+function ServerZoneHint({ className }: { className: string }) {
+  const { data } = useGetTimezone({ query: { queryKey: getGetTimezoneQueryKey(), staleTime: 60_000 } });
+  if (!data) return null;
+  return (
+    <p className={className}>
+      Times are in {data.effective} (server time now {data.serverTime}). Change it under{" "}
+      <Link href="/settings" className="underline">Settings → Brewing → Timezone</Link>.
+    </p>
   );
 }

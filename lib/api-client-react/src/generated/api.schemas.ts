@@ -2294,6 +2294,25 @@ export interface BreweryNameBody {
   name?: string | null;
 }
 
+export interface TimezoneResponse {
+  /**
+   * The timezone chosen in Settings; null means the server's own
+   * @nullable
+   */
+  timezone: string | null;
+  /** The timezone in use now */
+  effective: string;
+  /** The server's own timezone, used when none is chosen */
+  serverDefault: string;
+  /** The server's clock in the effective timezone, as HH:MM */
+  serverTime: string;
+}
+
+export interface TimezoneBody {
+  /** @nullable */
+  timezone: string | null;
+}
+
 export type MaltType = (typeof MaltType)[keyof typeof MaltType];
 
 export const MaltType = {

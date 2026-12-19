@@ -8,6 +8,7 @@ import { logger } from "../lib/logger.js";
 import { commandErrorReason } from "../lib/commandError.js";
 import { isBackupOverdue } from "../lib/backupCatchUp.js";
 import { getConfigValue, setConfigValue } from "./appConfig.js";
+import { effectiveTimezone } from "../lib/timezone.js";
 
 export type SftpConfig = {
   host: string;
@@ -267,7 +268,7 @@ export function startScheduler(schedule: BackupConfig["schedule"]) {
   activeCronJob = cron.schedule(expr, () => {
     logger.info({ schedule }, "Running scheduled backup");
     startScheduledBackup("Scheduled backup error");
-  });
+  }, { timezone: effectiveTimezone() });
   logger.info({ schedule, expr }, "Backup scheduler started");
 }
 

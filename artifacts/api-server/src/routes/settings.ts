@@ -27,6 +27,9 @@ import {
 import { VALID_RETENTION_DAYS, VALID_UNASSIGNED_RETENTION_DAYS } from "../services/retentionDays.js";
 import { getConfigValue, setConfigValue } from "../services/appConfig";
 import { getBreweryName, setBreweryName } from "../services/breweryName";
+import { isValidTimezone, setTimezone, timezoneStatus } from "../services/timezone";
+import { getConfig as getBackupConfig, startScheduler as startBackupScheduler } from "../services/backup";
+import { reloadFlows } from "../services/flowEngine";
 import { getAutoConditioning, setAutoConditioning } from "../services/autoConditioning";
 import { getSourceWater, setSourceWater } from "../services/sourceWater";
 import {
@@ -151,6 +154,26 @@ router.put("/settings/brewery-name", async (req, res) => {
   const trimmed = typeof parsed.data === "string" ? parsed.data.trim() : null;
   await setBreweryName(trimmed || null);
   return res.json({ name: trimmed || null });
+});
+
+router.get("/settings/timezone", async (_req, res) => {
+  return res.json(await timezoneStatus());
+});
+
+router.put("/settings/timezone", async (req, res) => {
+  const raw = (req.body as { timezone?: unknown } | undefined)?.timezone;
+  if (raw !== null && typeof raw !== "string") {
+    return res.status(400).json({ error: "timezone must be a timezone name or null" });
+  }
+  const tz = typeof raw === "string" ? raw.trim() || null : null;
+  if (tz && !isValidTimezone(tz)) {
+    return res.status(400).json({ error: `"${tz}" isn't a timezone this server knows; use a name like America/Denver` });
+  }
+  await setTimezone(tz);
+  // Re-arm what schedules by the clock so the next run lands at the new local time.
+  startBackupScheduler((await getBackupConfig()).schedule);
+  await reloadFlows();
+  return res.json(await timezoneStatus());
 });
 
 const VALID_DEFAULT_READINGS = new Set([5, 10, 25, 50, 100]);

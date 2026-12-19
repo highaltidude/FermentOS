@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { initBackupScheduler } from "./services/backup";
+import { initTimezone } from "./services/timezone";
 import { startRetentionCleanup } from "./services/readingRetention";
 import { migrateLegacyStatuses, migrateInventorySuppliers, scrubStoredSensorTokens } from "./lib/dataMigrations";
 import { startSystemHealthSampler } from "./services/systemHealthSampler";
@@ -53,6 +54,14 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  // The saved timezone goes in first: backups, flows and the nightly jobs all
+  // schedule by the clock.
+  void initTimezone()
+    .catch((e) => logger.error({ e }, "Applying the saved timezone failed"))
+    .finally(startJobs);
+});
+
+function startJobs(): void {
   // Retention cleanup is registered once backup init settles, whether or not
   // it failed — the same point it was registered when it lived inside it.
   initBackupScheduler()
@@ -70,4 +79,4 @@ app.listen(port, (err) => {
     startFlowEngine().catch((e) => logger.error({ e }, "Flow engine start failed"));
   });
   resumeBoilAlerts().catch((e) => logger.error({ e }, "Boil timer resume failed"));
-});
+}

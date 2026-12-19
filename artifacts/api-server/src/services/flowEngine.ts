@@ -12,6 +12,7 @@ import {
 } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger.js";
+import { effectiveTimezone } from "../lib/timezone.js";
 import { validateFlowGraph, type CompiledFlow, type FlowProblem } from "../lib/flows/graph.js";
 import { evaluateTemperatureTick, notifyDue, renderMessage, type BrewContext, type NodeState } from "../lib/flows/evaluate.js";
 import { inTimeWindow, type FlowNode, type TempSource } from "../lib/flows/nodes.js";
@@ -694,7 +695,9 @@ async function loadFlows(): Promise<void> {
       const flowId = flow.id;
       const task = cron.schedule(compiled.trigger.config.cron, () => {
         runScheduleFlow(flowId, "schedule").catch((err) => logger.error({ err, flowId }, "Schedule flow failed"));
-      });
+      // node-cron fixes its zone when a task is made, so name it: the zone set
+      // in Settings, re-applied by the reload a change triggers.
+      }, { timezone: effectiveTimezone() });
       scheduleTasks.set(flow.id, task);
     }
   }

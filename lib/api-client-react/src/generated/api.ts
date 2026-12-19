@@ -125,6 +125,8 @@ import type {
   TapSettings,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
+  TimezoneBody,
+  TimezoneResponse,
   UnitSystemBody,
   UnitSystemResponse,
   UpcomingBrew,
@@ -6293,6 +6295,168 @@ export const useSetBreweryName = <
   TContext
 > => {
   return useMutation(getSetBreweryNameMutationOptions(options));
+};
+
+export const getGetTimezoneUrl = () => {
+  return `/api/settings/timezone`;
+};
+
+/**
+ * @summary Get the timezone flows, schedules and backups use
+ */
+export const getTimezone = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TimezoneResponse> => {
+  return customFetch<TimezoneResponse>(getGetTimezoneUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTimezoneQueryKey = () => {
+  return [`/api/settings/timezone`] as const;
+};
+
+export const getGetTimezoneQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTimezone>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTimezone>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTimezoneQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTimezone>>> = ({
+    signal,
+  }) => getTimezone({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTimezone>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTimezoneQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTimezone>>
+>;
+export type GetTimezoneQueryError = ErrorType<unknown>;
+
+/** @summary Get the timezone flows, schedules and backups use */
+export function useGetTimezone<
+  TData = Awaited<ReturnType<typeof getTimezone>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTimezone>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTimezoneQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetTimezoneUrl = () => {
+  return `/api/settings/timezone`;
+};
+
+/**
+ * @summary Set the timezone (an IANA name such as America/Denver), or null for the server's own
+ */
+export const setTimezone = async (
+  timezoneBody: TimezoneBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TimezoneResponse> => {
+  return customFetch<TimezoneResponse>(getSetTimezoneUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(timezoneBody),
+  });
+};
+
+export const getSetTimezoneMutationKey = () => ["setTimezone"] as const;
+
+export const getSetTimezoneMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setTimezone>>,
+    TError,
+    SetTimezoneMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setTimezone>>,
+  TError,
+  SetTimezoneMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetTimezoneMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setTimezone>>,
+    SetTimezoneMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setTimezone(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetTimezoneMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setTimezone>>
+>;
+export type SetTimezoneMutationBody = BodyType<TimezoneBody>;
+export type SetTimezoneMutationError = ErrorType<ErrorResponse>;
+export type SetTimezoneMutationVariables = { data: BodyType<TimezoneBody> };
+
+/** @summary Set the timezone (an IANA name such as America/Denver), or null for the server's own */
+export const useSetTimezone = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setTimezone>>,
+    TError,
+    SetTimezoneMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setTimezone>>,
+  TError,
+  SetTimezoneMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetTimezoneMutationOptions(options));
 };
 
 export const getGetDefaultReadingsShownUrl = () => {

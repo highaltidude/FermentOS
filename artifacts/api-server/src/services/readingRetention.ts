@@ -13,6 +13,7 @@ import { getConfigValue, setConfigValue } from "./appConfig.js";
 import { DEFAULT_UNASSIGNED_RETENTION_DAYS, parseRetentionDays } from "./retentionDays.js";
 import { pruneExpiredSessions } from "./userSessions.js";
 import { pruneErrorLog } from "./errorLog.js";
+import { effectiveTimezone } from "../lib/timezone.js";
 
 // Fixed retention window for system health history samples, independent of
 // the user-configurable reading retention settings below.
@@ -141,6 +142,7 @@ async function pruneFlowRuns(): Promise<{ deleted: number }> {
 
 /** Nightly 3am cleanup of old readings, system health samples, flow runs, the error log and expired sign-ins. */
 export function startRetentionCleanup(): void {
+  // 3am in the zone set at boot; a change in Settings applies from the next restart.
   cron.schedule("0 3 * * *", () => {
     runRetentionCleanup()
       .then((result) => logger.info(result, "Nightly reading retention cleanup"))
@@ -157,5 +159,5 @@ export function startRetentionCleanup(): void {
     pruneExpiredSessions()
       .then((result) => logger.info(result, "Nightly expired sign-in cleanup"))
       .catch((e) => logger.error({ e }, "Expired sign-in cleanup error"));
-  });
+  }, { timezone: effectiveTimezone() });
 }

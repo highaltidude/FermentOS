@@ -1,6 +1,7 @@
 import { db, sensorDevicesTable, sensorReadingsTable, fermentationReadingsTable, brewSessionsTable, type SensorAssignmentRole } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { estimateBatteryPercent } from "../lib/batteryUtil";
+import { withoutToken } from "../lib/sensorPayload";
 import { getActiveAssignment } from "./sensorDevices";
 
 /**
@@ -73,7 +74,8 @@ export async function ingestReading(opts: {
       batteryPercentEstimate: batteryPct,
       rssi: opts.rssi != null ? Math.round(opts.rssi) : null,
       reportedInterval: opts.interval != null ? Math.round(opts.interval) : null,
-      rawPayload: opts.rawPayload ?? null,
+      // The iSpindel ingest token was checked on arrival; it is never stored.
+      rawPayload: withoutToken(opts.rawPayload) ?? null,
       receivedAt: new Date(),
     })
     .returning();

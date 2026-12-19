@@ -181,6 +181,22 @@ export async function migrateLegacyStatuses(): Promise<void> {
  * An item that already has suppliers (legacy pair set again after a rollback)
  * gets the legacy one appended, unpreferred, rather than losing it.
  */
+/**
+ * Readings stored before #277 kept the iSpindel ingest token in raw_payload,
+ * where anyone who could see the device could read it. Strip it from every
+ * row; on an install that is already clean this matches nothing. Runs at boot
+ * and after a restore, since an older backup brings the tokens back.
+ */
+export async function scrubStoredSensorTokens(): Promise<void> {
+  const scrubbed = await db.execute(
+    sql`UPDATE sensor_readings SET raw_payload = raw_payload - 'token' - 'Token' WHERE jsonb_typeof(raw_payload) = 'object' AND raw_payload ?| array['token', 'Token']`,
+  );
+  const count = (scrubbed as { rowCount?: number }).rowCount ?? 0;
+  if (count > 0) {
+    logger.info({ rows: count }, "Removed the iSpindel ingest token from stored sensor readings");
+  }
+}
+
 export async function migrateInventorySuppliers(): Promise<void> {
   // Self-healing, for the same git-pull-without-push reason as above.
   await db.execute(

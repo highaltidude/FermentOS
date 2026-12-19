@@ -2,7 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { initBackupScheduler } from "./services/backup";
 import { startRetentionCleanup } from "./services/readingRetention";
-import { migrateLegacyStatuses, migrateInventorySuppliers } from "./lib/dataMigrations";
+import { migrateLegacyStatuses, migrateInventorySuppliers, scrubStoredSensorTokens } from "./lib/dataMigrations";
 import { startSystemHealthSampler } from "./services/systemHealthSampler";
 import { startAlertMonitor } from "./services/alertMonitor";
 import { resumeBoilAlerts } from "./services/boilScheduler";
@@ -61,6 +61,7 @@ app.listen(port, (err) => {
     .catch((e) => logger.error({ e }, "Retention cleanup scheduling failed"));
   migrateLegacyStatuses().catch((e) => logger.error({ e }, "Legacy status migration failed"));
   migrateInventorySuppliers().catch((e) => logger.error({ e }, "Inventory suppliers migration failed"));
+  scrubStoredSensorTokens().catch((e) => logger.error({ e }, "Removing stored iSpindel tokens failed"));
   startSystemHealthSampler();
   startAlertMonitor();
   // Runs left open by the last shutdown are closed before anything can open new ones.

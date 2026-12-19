@@ -7,7 +7,7 @@ import multer from "multer";
 import SftpClient from "ssh2-sftp-client";
 import { computeBackupAudit } from "../services/backupAudit";
 import { commandErrorReason } from "../lib/commandError";
-import { migrateInventorySuppliers } from "../lib/dataMigrations";
+import { migrateInventorySuppliers, scrubStoredSensorTokens } from "../lib/dataMigrations";
 import {
   type BackupConfig,
   type BackupTarget,
@@ -180,9 +180,11 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
   }
 
   // Step 3: data moves push can't make. Without this, a backup from before
-  // ingredient supplier lists would show no suppliers until the next restart.
+  // ingredient supplier lists would show no suppliers until the next restart,
+  // and one from before #277 would bring back stored iSpindel tokens.
   try {
     await migrateInventorySuppliers();
+    await scrubStoredSensorTokens();
   } catch {
     return {
       message:

@@ -11,6 +11,7 @@ import { startFlowEngine, RELAY_HEARTBEAT_SEC } from "./services/flowEngine";
 import { closeStaleRelayRuns } from "./services/relayRuns";
 import { isNodeSupported, MIN_NODE_MAJOR } from "./lib/nodeVersion";
 import { startErrorLogFlusher } from "./services/errorLog";
+import { startTrustedProxyResolver } from "./lib/trustedProxy";
 import { pool } from "@workspace/db";
 
 if (!isNodeSupported()) {
@@ -29,6 +30,7 @@ pool.on("error", (err) => logger.error({ err }, "Lost a database connection; it 
 // Warnings and errors are captured from the first log line; this saves them
 // to the database for Settings → Updates.
 startErrorLogFlusher();
+startTrustedProxyResolver();
 
 const rawPort = process.env["PORT"];
 

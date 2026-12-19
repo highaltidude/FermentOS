@@ -8,8 +8,12 @@ import { isStaticAssetPath } from "./lib/staticPaths";
 import { SESSION_UPLOADS_DIR } from "./lib/paths";
 import errorHandler from "./middlewares/errorHandler";
 import { crossSiteGuard } from "./middlewares/crossSiteGuard";
+import { trustedProxy } from "./lib/trustedProxy";
 
 const app: Express = express();
+
+// req.ip is the browser's address when the bundled Caddy forwards for it.
+app.set("trust proxy", trustedProxy);
 
 app.use(
   pinoHttp({

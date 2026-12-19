@@ -16,6 +16,7 @@ import {
   SESSION_COOKIE,
 } from "./src/lib/sessionCookie.js";
 import { LoginThrottle } from "./src/lib/loginThrottle.js";
+import { isTrustedProxyAddress } from "./src/lib/trustedProxy.js";
 
 describe("passwords", () => {
   it("verifies the password it hashed, and nothing else", async () => {
@@ -119,5 +120,36 @@ describe("LoginThrottle", () => {
     expect(t.retryAfterMs("other", "a", 0)).toBe(0);
     t.succeed("ip", "a");
     expect(t.retryAfterMs("ip", "a", 0)).toBe(0);
+  });
+  it("books each attempt before the password is checked, so a parallel burst can't slip past", () => {
+    const t = new LoginThrottle();
+    // Twenty requests arrive together; none has finished checking its password.
+    const waits = Array.from({ length: 20 }, () => t.attempt("ip", "u", 0));
+    expect(waits.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(waits.slice(5).every((w) => w > 0)).toBe(true);
+  });
+
+  it("forgets a booked attempt when the password was right", () => {
+    const t = new LoginThrottle();
+    for (let i = 0; i < 4; i++) t.attempt("ip", "u", 0);
+    t.succeed("ip", "u");
+    for (let i = 0; i < 4; i++) expect(t.attempt("ip", "u", 0)).toBe(0);
+  });
+});
+
+describe("isTrustedProxyAddress", () => {
+  const caddy = new Set(["172.18.0.3"]);
+  it("trusts loopback and the resolved Caddy container", () => {
+    expect(isTrustedProxyAddress("127.0.0.1", caddy)).toBe(true);
+    expect(isTrustedProxyAddress("::1", caddy)).toBe(true);
+    expect(isTrustedProxyAddress("::ffff:127.0.0.1", caddy)).toBe(true);
+    expect(isTrustedProxyAddress("::ffff:172.18.0.3", caddy)).toBe(true);
+  });
+  it("doesn't trust anyone else, so a forged X-Forwarded-For is ignored", () => {
+    expect(isTrustedProxyAddress("192.168.1.20", caddy)).toBe(false);
+    // The Docker gateway, which is where a direct hit on the published port comes from.
+    expect(isTrustedProxyAddress("172.18.0.1", caddy)).toBe(false);
+    expect(isTrustedProxyAddress(undefined, caddy)).toBe(false);
+    expect(isTrustedProxyAddress("172.18.0.3", new Set())).toBe(false);
   });
 });

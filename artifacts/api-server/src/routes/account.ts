@@ -71,9 +71,11 @@ router.post("/login", async (req, res) => {
   // An unusable username can't match an account, but still counts against
   // the throttle and costs a hash, like any other wrong guess.
   const username = normalizeUsername(body.data.username) ?? body.data.username.trim().toLowerCase();
-  const ip = req.socket.remoteAddress ?? "unknown";
+  // req.ip is the browser's address even behind the bundled Caddy (see
+  // lib/trustedProxy.ts); the socket's would be Caddy's, shared by everyone.
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
 
-  const wait = throttle.retryAfterMs(ip, username);
+  const wait = throttle.attempt(ip, username);
   if (wait > 0) {
     const seconds = Math.ceil(wait / 1000);
     res.setHeader("Retry-After", String(seconds));
@@ -85,7 +87,7 @@ router.post("/login", async (req, res) => {
     ? await verifyPassword(body.data.password, user.passwordHash)
     : (await burnPasswordCheck(body.data.password), false);
   if (!user || !ok) {
-    throttle.fail(ip, username);
+    // Already counted by attempt().
     req.log.warn({ username, ip }, "Failed sign-in");
     return res.status(401).json({ error: "Wrong username or password" });
   }

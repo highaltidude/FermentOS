@@ -1348,8 +1348,11 @@ With sign-in on:
   unencrypted. [Serve FermentOS over HTTPS](#serve-fermentos-over-https-optional)
   takes one switch, and the sign-in cookie is then kept to HTTPS.
 
-Five wrong passwords in a row for one username lock further tries out for 30
-seconds, doubling with each further miss up to 15 minutes.
+Five wrong passwords in a row for one username, from one device, lock further
+tries from that device out for 30 seconds, doubling with each further miss up
+to 15 minutes. Other devices can still sign in. Behind the bundled HTTPS proxy
+the app still sees each device's own address, so someone guessing on one phone
+doesn't lock you out on another.
 
 **Locked out?** Run the recovery command on the machine FermentOS runs on. It
 talks to the database directly, so it works whether or not the app is running.

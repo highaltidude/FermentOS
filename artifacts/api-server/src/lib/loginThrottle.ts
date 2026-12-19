@@ -28,6 +28,20 @@ export class LoginThrottle {
     return e ? Math.max(0, e.lockedUntil - now) : 0;
   }
 
+  /**
+   * Checks and books an attempt in one synchronous step: returns the wait if
+   * the pair is locked, otherwise counts the attempt as a failure up front and
+   * returns 0. Checking the password takes a while, so counting only after it
+   * failed let a burst of parallel guesses all pass the check first. A correct
+   * password calls succeed(), which wipes the booking.
+   */
+  attempt(ip: string, username: string, now = Date.now()): number {
+    const wait = this.retryAfterMs(ip, username, now);
+    if (wait > 0) return wait;
+    this.fail(ip, username, now);
+    return 0;
+  }
+
   fail(ip: string, username: string, now = Date.now()): void {
     this.prune(now);
     const key = this.key(ip, username);

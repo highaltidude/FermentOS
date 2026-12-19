@@ -1391,6 +1391,8 @@ Authorization: Bearer <token>
 
 Note: `/api/admin/auth/*` (the token-management endpoints themselves) are **not** exempt, even under lockdown — otherwise an external caller could mint itself a token or disable the lock entirely.
 
+**Other websites can't use your FermentOS through your browser.** The API sends no CORS headers, so a page on another site (or another app on another port of the same machine) can't read its responses, and it refuses any `POST`/`PUT`/`PATCH`/`DELETE` that the browser marks as coming from another site. This holds whether or not sign-in or lockdown is on. Scripts, Home Assistant and the iSpindel aren't browsers and are unaffected. A browser dashboard of your own on another address can't call the API directly; have it go through a server, or poll `/api/ha/status` from Home Assistant.
+
 **Home Assistant example:**
 ```yaml
 sensor:

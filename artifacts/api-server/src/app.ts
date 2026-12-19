@@ -1,5 +1,4 @@
 import express, { type Express } from "express";
-import cors from "cors";
 import pinoHttp from "pino-http";
 import path from "path";
 import fs from "fs";
@@ -8,6 +7,7 @@ import { logger } from "./lib/logger";
 import { isStaticAssetPath } from "./lib/staticPaths";
 import { SESSION_UPLOADS_DIR } from "./lib/paths";
 import errorHandler from "./middlewares/errorHandler";
+import { crossSiteGuard } from "./middlewares/crossSiteGuard";
 
 const app: Express = express();
 
@@ -30,7 +30,11 @@ app.use(
     },
   }),
 );
-app.use(cors());
+// No CORS: the web UI is served from this origin (Vite proxies /api in dev),
+// and Home Assistant and devices call from servers, where CORS never applies.
+// Without it, other websites can't read responses; the guard below stops them
+// writing through a form or a no-cors fetch as well.
+app.use("/api", crossSiteGuard);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

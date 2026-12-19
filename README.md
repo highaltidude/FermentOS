@@ -902,6 +902,8 @@ To tie a flow to a recipe, open the recipe and use the **Brew Flows** card: **Ne
 
 Choose **Timed relay**, pick a relay, choose a time of day (and optionally which days) or every few hours, and set how many minutes it should run. **Run now** on the flow's card tests it straight away.
 
+A schedule flow runs one at a time: if its next time comes round (or you press **Run now**) while a run is still waiting in a delay, that one is skipped and noted in its activity. Editing or turning off a flow stops its own run in progress, noted as stopped; changing any other flow or recipe doesn't touch it.
+
 #### Get alerted when a temperature goes too high or low
 
 A flow doesn't have to switch anything. To be told when an ice bath warms up or a fridge stops cooling, choose **Temperature alert**. It needs only a sensor, not a relay. Then set:
@@ -2139,7 +2141,7 @@ Passwords are never returned; responses carry `hasPassword` instead. Once a prob
 | DELETE | `/api/flows/:id` | Delete a flow; relays it controlled are switched off |
 | POST | `/api/flows/:id/enable` | Turn a flow on. `400` with `problems` if the graph is invalid or a relay it switches belongs to another flow that's on |
 | POST | `/api/flows/:id/disable` | Turn a flow off; relays it controlled are switched off |
-| POST | `/api/flows/:id/run` | Run a schedule flow now (`202`); the outcome lands in its runs |
+| POST | `/api/flows/:id/run` | Run a schedule flow now (`202`); the outcome lands in its runs. `409` while a run of it is still going |
 | GET | `/api/flows/:id/runs` | What the flow has done, newest first — query param `limit` (default 50, max 200). Kept for 14 days |
 | GET | `/api/flows/:id/status` | Live state: `running`, `tempC`, `failsafe` (why relays are being held off, or `null`), `waiting`, `standby` (why a recipe-linked flow is idle, or `null`), `nextRunAt`, and per-node `{ active, relayOn?, reason?, targetC? }` |
 

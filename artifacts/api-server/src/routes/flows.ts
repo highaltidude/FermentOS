@@ -10,6 +10,7 @@ import {
   relayOwners,
   reloadFlows,
   getFlowStatus,
+  isScheduleRunning,
   runScheduleFlow,
   problemsSummary,
 } from "../services/flowEngine";
@@ -200,6 +201,9 @@ router.post("/:id/run", async (req, res) => {
   const s = getFlowStatus(id);
   if (!flow.enabled || s?.kind !== "schedule") {
     return res.status(400).json({ error: "Only an enabled schedule flow can be run by hand" });
+  }
+  if (isScheduleRunning(id)) {
+    return res.status(409).json({ error: "This flow is already running; wait for that run to finish" });
   }
   // A run can include delays of many minutes, so don't hold the request open.
   runScheduleFlow(id, "manual").catch((err) => req.log.error({ err, flowId: id }, "Manual flow run failed"));

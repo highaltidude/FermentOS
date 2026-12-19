@@ -18,6 +18,7 @@ import { inTimeWindow, type FlowNode, type TempSource } from "../lib/flows/nodes
 import type { RelayTiming } from "../lib/flows/thermostat.js";
 import { isNewFailsafe, staleSensorFailsafe, type Failsafe } from "../lib/flows/failsafe.js";
 import { sleepUntilAborted, walkBranches, type StepResult } from "../lib/flows/scheduleRun.js";
+import { flowSignature } from "../lib/flows/signature.js";
 import { setShellyRelay } from "./shelly.js";
 import { getLiveState, isReachable, noteRelayState } from "./devicePoller.js";
 import { probeDeviceKey } from "../lib/shellyProbes.js";
@@ -71,7 +72,7 @@ export type FlowLiveStatus = {
 };
 
 /** `recipes` empty = the flow runs for whatever brew is on its sensor. */
-type ActiveFlow = { flow: Flow; compiled: CompiledFlow; recipes: { id: number; name: string }[] };
+type ActiveFlow = { flow: Flow; compiled: CompiledFlow; recipes: { id: number; name: string }[]; signature: string };
 
 const active = new Map<number, ActiveFlow>();
 const status = new Map<number, FlowLiveStatus>();
@@ -82,8 +83,8 @@ const notifyActive = new Map<number, Map<string, number>>();
 const relayTiming = new Map<number, RelayTiming>();
 /** Per flow, the cause of the fail-safe last reported (see lib/flows/failsafe.ts); null when none. */
 const failsafeKeys = new Map<number, string | null>();
-/** Bumped on every reload so a schedule run sleeping in a delay can tell it was superseded. */
-let generation = 0;
+/** Schedule runs in progress, by flow id: one at a time per flow. */
+const running = new Map<number, Promise<{ ok: boolean; message: string }>>();
 let startedAt = Date.now();
 let ticking = false;
 
@@ -520,16 +521,46 @@ function emptyStatus({ flow, compiled }: ActiveFlow): FlowLiveStatus {
  * Run a schedule flow once, top to bottom. Branches run side by side; if a
  * step fails, every branch stops there, and the run is logged once they have.
  */
+export function isScheduleRunning(flowId: number): boolean {
+  return running.has(flowId);
+}
+
+/**
+ * Run a schedule flow once, unless a run of it is still going (a long delay,
+ * or Run now pressed during a scheduled run): two runs would fight over the
+ * same relays, so the later one is skipped and logged.
+ */
 export async function runScheduleFlow(flowId: number, trigger: "schedule" | "manual"): Promise<{ ok: boolean; message: string }> {
+  if (running.has(flowId)) {
+    const message = "Skipped: the previous run is still going";
+    if (active.has(flowId)) await logRun(flowId, trigger, "skipped", message);
+    return { ok: false, message };
+  }
+  const run = runScheduleFlowOnce(flowId, trigger);
+  running.set(flowId, run);
+  try {
+    return await run;
+  } finally {
+    running.delete(flowId);
+  }
+}
+
+async function runScheduleFlowOnce(flowId: number, trigger: "schedule" | "manual"): Promise<{ ok: boolean; message: string }> {
   const entry = active.get(flowId);
   if (!entry || entry.compiled.kind !== "schedule") return { ok: false, message: "Flow is not an enabled schedule flow" };
   const { flow, compiled } = entry;
-  const gen = generation;
   let devices = new Map<number, OutputDevice>();
   const done: string[] = [];
+  // Only a change to this flow stops the run: a reload that leaves it as it
+  // was keeps the same entry (see loadFlows).
+  let cancelled = false;
+  const stopped = () => {
+    if (superseded(entry)) cancelled = true;
+    return cancelled;
+  };
 
   const step = async (node: FlowNode, signal: AbortSignal): Promise<StepResult> => {
-    if (gen !== generation) return "stop"; // flow was edited or disabled mid-run
+    if (stopped()) return "stop"; // flow was edited or disabled mid-run
     switch (node.type) {
       case "condition.timeWindow":
         if (!inTimeWindow(node.config, new Date())) {
@@ -539,7 +570,7 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
         break;
       case "action.delay":
         await sleepUntilAborted(node.config.minutes * 60_000, signal);
-        if (signal.aborted || gen !== generation) return "stop";
+        if (signal.aborted || stopped()) return "stop";
         break;
       case "action.relay": {
         const device = devices.get(node.config.outputDeviceId);
@@ -548,7 +579,7 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
         const { ok } = await driveRelay(device, on, on ? node.config.minutes! * 60 : undefined);
         // Edited or disabled while the command was in flight: the reload's
         // "off" may have landed first, so don't leave the relay on behind it.
-        if (on && gen !== generation && !relayOwners().has(device.id)) {
+        if (on && stopped() && !relayOwners().has(device.id)) {
           await driveRelay(device, false);
           return "stop";
         }
@@ -569,6 +600,11 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
   try {
     devices = await loadDevices(compiled.relays);
     const { error } = await walkBranches(compiled.trigger, (id) => compiled.children.get(id) ?? [], step);
+    if (cancelled && !error) {
+      const message = `Stopped: the flow was changed or turned off during the run${done.length > 0 ? ` (done first: ${done.join("; ")})` : ""}`;
+      await logRun(flow.id, trigger, "skipped", message, { completed: done });
+      return { ok: false, message };
+    }
     if (error) {
       const message = done.length > 0 ? `${error.message}; before stopping: ${done.join("; ")}` : error.message;
       logger.error({ err: error, flowId }, "Schedule flow run failed");
@@ -616,8 +652,8 @@ async function loadFlows(): Promise<void> {
   const flows = await db.select().from(flowsTable).where(eq(flowsTable.enabled, true));
   const links = await flowRecipeLinks(flows.map((f) => f.id));
 
-  generation++;
   const before = new Set([...active.values()].flatMap((a) => a.compiled.relays));
+  const previous = new Map(active);
 
   for (const task of scheduleTasks.values()) void task.destroy();
   scheduleTasks.clear();
@@ -633,7 +669,10 @@ async function loadFlows(): Promise<void> {
       await setLastError(flow.id, problems[0]?.message ?? "Flow is invalid").catch(() => {});
       continue;
     }
-    const entry = { flow, compiled, recipes };
+    // An unchanged flow keeps its entry, so its runs in progress carry on.
+    const signature = flowSignature(flow, recipes.map((r) => r.id));
+    const kept = previous.get(flow.id);
+    const entry: ActiveFlow = kept && kept.signature === signature ? Object.assign(kept, { flow, recipes }) : { flow, compiled, recipes, signature };
     active.set(flow.id, entry);
     if (!status.has(flow.id) || status.get(flow.id)!.kind !== compiled.kind) status.set(flow.id, emptyStatus(entry));
 

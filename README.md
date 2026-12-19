@@ -2140,7 +2140,7 @@ Passwords are never returned; responses carry `hasPassword` instead. Once a prob
 | GET | `/api/flows/:id` | Get one flow |
 | PUT | `/api/flows/:id` | Update any of `name`, `description`, `graph`, `recipeIds` (replaces the links). A flow that is on only accepts changes that leave it with no problems (`400` with `problems`). Only temperature flows can be linked to recipes |
 | DELETE | `/api/flows/:id` | Delete a flow; relays it controlled are switched off |
-| POST | `/api/flows/:id/enable` | Turn a flow on. `400` with `problems` if the graph is invalid or a relay it switches belongs to another flow that's on |
+| POST | `/api/flows/:id/enable` | Turn a flow on. `400` with `problems` if the graph is invalid or a relay it switches belongs to another flow that's on. `409` if another flow turned on at the same moment took one of its relays first; the flow stays off, with the reason as its `lastError` |
 | POST | `/api/flows/:id/disable` | Turn a flow off; relays it controlled are switched off |
 | POST | `/api/flows/:id/run` | Run a schedule flow now (`202`); the outcome lands in its runs. `409` while a run of it is still going |
 | GET | `/api/flows/:id/runs` | What the flow has done, newest first — query param `limit` (default 50, max 200). Kept for 14 days |

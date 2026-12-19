@@ -173,6 +173,11 @@ router.post("/:id/enable", async (req, res) => {
     .where(eq(flowsTable.id, id))
     .returning();
   await reloadFlows();
+  // Another flow enabled at the same moment may have taken its relay first.
+  if (!getFlowStatus(id)) {
+    const after = await findFlow(id);
+    return res.status(409).json({ error: after?.lastError ?? "The flow couldn't be turned on" });
+  }
   await db.insert(flowRunsTable).values({ flowId: id, trigger: "system", status: "ok", message: "Flow turned on" });
   return res.json(await toApi(flow!));
 });

@@ -10,7 +10,7 @@ import {
   type Flow,
   type OutputDevice,
 } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger.js";
 import { effectiveTimezone } from "../lib/timezone.js";
 import { validateFlowGraph, type CompiledFlow, type FlowProblem } from "../lib/flows/graph.js";
@@ -20,6 +20,7 @@ import { reconcileTiming, type RelayTiming } from "../lib/flows/thermostat.js";
 import { isNewFailsafe, staleSensorFailsafe, type Failsafe } from "../lib/flows/failsafe.js";
 import { sleepUntilAborted, walkBranches, type StepResult } from "../lib/flows/scheduleRun.js";
 import { flowSignature } from "../lib/flows/signature.js";
+import { assignRelays } from "../lib/flows/relayClaims.js";
 import { setShellyRelay } from "./shelly.js";
 import { getLiveState, isReachable, noteRelayState } from "./devicePoller.js";
 import { probeDeviceKey } from "../lib/shellyProbes.js";
@@ -680,8 +681,15 @@ let loaded = false;
 async function loadFlows(): Promise<void> {
   // Read everything first: if the database is unavailable the flows already
   // running keep running rather than all being dropped.
-  const flows = await db.select().from(flowsTable).where(eq(flowsTable.enabled, true));
-  const links = await flowRecipeLinks(flows.map((f) => f.id));
+  const enabled = await db.select().from(flowsTable).where(eq(flowsTable.enabled, true)).orderBy(asc(flowsTable.updatedAt), asc(flowsTable.id));
+  const links = await flowRecipeLinks(enabled.map((f) => f.id));
+  // Flows already running keep their relays; among the rest, the earlier enabled wins.
+  const flows = [...enabled.filter((f) => active.has(f.id)), ...enabled.filter((f) => !active.has(f.id))];
+  const { kept: relayHolders, refused } = assignRelays(flows.map((f) => ({
+    id: f.id,
+    name: f.name,
+    relays: validateFlow(f.graph, links.get(f.id)?.length ?? 0).compiled?.relays ?? [],
+  })));
 
   const before = new Set([...active.values()].flatMap((a) => a.compiled.relays));
   const previous = new Map(active);
@@ -691,6 +699,16 @@ async function loadFlows(): Promise<void> {
   active.clear();
 
   for (const flow of flows) {
+    const refusal = refused.get(flow.id);
+    if (refusal) {
+      // Two enables raced past the API's check; turn this one back off.
+      const message = `Turned off: ${refusal.ownerName} already switches one of its relays`;
+      logger.warn({ flowId: flow.id, relayId: refusal.relayId, ownerId: refusal.ownerId }, "Flow wants a relay another flow has; turning it off");
+      await db.update(flowsTable).set({ enabled: false, lastError: message, updatedAt: new Date() }).where(eq(flowsTable.id, flow.id)).catch(() => {});
+      await logRun(flow.id, "system", "error", message);
+      continue;
+    }
+    if (!relayHolders.has(flow.id)) continue;
     const recipes = links.get(flow.id) ?? [];
     const { compiled, problems } = validateFlow(flow.graph, recipes.length);
     if (!compiled) {

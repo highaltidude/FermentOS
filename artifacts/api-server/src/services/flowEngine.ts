@@ -166,6 +166,15 @@ async function notify(flow: Flow, title: string, body: string, event: "flow_acti
   }
 }
 
+/**
+ * Send without holding up the tick. A slow webhook (up to 10 s a send) inside
+ * the 30 s tick could otherwise delay other flows' heartbeats past the 90 s
+ * the relays wait before switching themselves off (#278). Never throws.
+ */
+function notifyInBackground(flow: Flow, title: string, body: string, event: "flow_action" | "flow_failsafe"): void {
+  notify(flow, title, body, event).catch((err) => logger.warn({ err, flowId: flow.id }, "Flow notification failed"));
+}
+
 async function formatTemp(tempC: number | null): Promise<string | null> {
   if (tempC == null) return null;
   const unit = (await getConfigValue("ferment_temp_unit")) === "C" ? "C" : "F";
@@ -379,10 +388,10 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
       if (compiled.relays.length === 0) {
         // An alert-only flow has nothing to switch off; say what it means for the user.
         await logRun(flow.id, "tick", "failsafe", `Paused: ${reason}`);
-        await notify(flow, "can't read temperature", `${reason}. Alerts from this flow are paused until it reports again.`, "flow_failsafe");
+        notifyInBackground(flow, "can't read temperature", `${reason}. Alerts from this flow are paused until it reports again.`, "flow_failsafe");
       } else {
         await logRun(flow.id, "tick", "failsafe", `Relays off: ${reason}`);
-        await notify(flow, "relays switched off", `${reason}. Its relays have been switched off until this is fixed.`, "flow_failsafe");
+        notifyInBackground(flow, "relays switched off", `${reason}. Its relays have been switched off until this is fixed.`, "flow_failsafe");
       }
     }
   };
@@ -475,7 +484,7 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
       continue;
     }
     const message = renderMessage(node.config.message, { flow: flow.name, temp });
-    await notify(flow, due === "first" ? "notification" : "reminder", message, "flow_action");
+    notifyInBackground(flow, due === "first" ? "notification" : "reminder", message, "flow_action");
     await logRun(flow.id, "tick", "ok", `${due === "first" ? "Sent notification" : "Sent reminder"}: ${message}`, { nodeId: node.id });
     sent.set(node.id, now.getTime());
   }
@@ -484,7 +493,7 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
   const refusal = refused.length > 0 ? `${refused.join(", ")} didn't accept the command to switch` : null;
   if (refusal && flow.lastError !== refusal) {
     await logRun(flow.id, "tick", "error", refusal);
-    await notify(flow, "relay not switching", `${refusal}. Check the device is set up as a relay and reachable.`, "flow_failsafe");
+    notifyInBackground(flow, "relay not switching", `${refusal}. Check the device is set up as a relay and reachable.`, "flow_failsafe");
   }
   await setLastError(flow.id, refusal);
 }
@@ -494,25 +503,32 @@ function superseded(entry: ActiveFlow): boolean {
   return active.get(entry.flow.id) !== entry;
 }
 
+/**
+ * Tick every temperature flow side by side. They never share a relay (see
+ * loadFlows), so one flow waiting on a slow device or database call can't
+ * hold up another's heartbeat.
+ */
 async function runTick(): Promise<void> {
-  for (const entry of active.values()) {
-    if (entry.compiled.kind !== "temperature") continue;
-    try {
-      await tickTemperatureFlow(entry);
-    } catch (err) {
-      logger.error({ err, flowId: entry.flow.id }, "Flow tick failed");
-      const message = err instanceof Error ? err.message : String(err);
-      await allOff(entry.compiled.relays).catch(() => {});
-      if (superseded(entry)) continue;
-      const prev = status.get(entry.flow.id);
-      if (prev?.failsafe !== "error") {
-        await logRun(entry.flow.id, "tick", "error", `Relays off after an error: ${message}`);
-        await notify(entry.flow, "relays switched off", `The flow hit an error (${message}) and its relays were switched off.`, "flow_failsafe").catch(() => {});
-      }
-      status.set(entry.flow.id, { ...(prev ?? emptyStatus(entry)), failsafe: "error", standby: null, lastTickAt: new Date() });
-      failsafeKeys.set(entry.flow.id, "error");
-      await setLastError(entry.flow.id, message).catch(() => {});
+  const flows = [...active.values()].filter((entry) => entry.compiled.kind === "temperature");
+  await Promise.allSettled(flows.map(tickSafely));
+}
+
+async function tickSafely(entry: ActiveFlow): Promise<void> {
+  try {
+    await tickTemperatureFlow(entry);
+  } catch (err) {
+    logger.error({ err, flowId: entry.flow.id }, "Flow tick failed");
+    const message = err instanceof Error ? err.message : String(err);
+    await allOff(entry.compiled.relays).catch(() => {});
+    if (superseded(entry)) return;
+    const prev = status.get(entry.flow.id);
+    if (prev?.failsafe !== "error") {
+      await logRun(entry.flow.id, "tick", "error", `Relays off after an error: ${message}`);
+      notifyInBackground(entry.flow, "relays switched off", `The flow hit an error (${message}) and its relays were switched off.`, "flow_failsafe");
     }
+    status.set(entry.flow.id, { ...(prev ?? emptyStatus(entry)), failsafe: "error", standby: null, lastTickAt: new Date() });
+    failsafeKeys.set(entry.flow.id, "error");
+    await setLastError(entry.flow.id, message).catch(() => {});
   }
 }
 

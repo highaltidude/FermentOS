@@ -495,6 +495,12 @@ POST, which works directly with Discord and Slack incoming webhooks, or with
 n8n, Make, Node-RED, and anything else that accepts one. The payload shape is in
 [Webhooks & alert payloads](#webhooks--alert-payloads).
 
+The webhook URL and ntfy server must start with `http://` or `https://`, and
+FermentOS won't send to a link-local address such as `169.254.x.x` (where
+cloud servers keep their private metadata). `localhost` and addresses on your
+own network are fine, so Home Assistant or ntfy on the same machine still
+work. Redirects aren't followed: use the address the service gives you.
+
 #### Two things worth knowing
 
 **Save before you test.** The test button sends using your *saved* settings, not
@@ -1237,7 +1243,11 @@ changes an interval you already set.
 
 Sends a test notification on the configured channel. Returns `200` with
 `ok: false` when delivery fails — a misconfigured endpoint is an expected
-outcome to display, not a request error.
+outcome to display, not a request error. The `error` text doesn't repeat what
+the far end answered (its status or connection error goes to the server log),
+so the test can't be used to probe which hosts and ports answer. `PUT`
+returns `400` when the chosen channel's address isn't `http(s)` or is
+link-local.
 
 Webhook payload shape:
 

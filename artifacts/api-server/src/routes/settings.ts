@@ -43,6 +43,7 @@ import {
   type AlertType,
   type NotifyChannel,
 } from "../services/notifications.js";
+import { notifyTargetProblem } from "../lib/notifyTarget.js";
 
 const router = Router();
 
@@ -244,6 +245,13 @@ router.put("/settings/notifications", async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Invalid request body" });
 
   const d = body.data;
+  // Check the address the chosen channel will use, so a bad one is refused
+  // on save rather than only when an alert fails (#277).
+  const target = d.channel === "webhook" ? d.webhookUrl : d.channel === "ntfy" ? d.ntfyServer : "";
+  if (target) {
+    const problem = await notifyTargetProblem(target);
+    if (problem) return res.status(400).json({ error: problem });
+  }
   // The generated schema already constrains these, but narrow explicitly so
   // the service receives exactly the union types it declares.
   const types = (d.types ?? []).filter((t): t is AlertType =>

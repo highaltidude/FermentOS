@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.22.0-beta2](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.22.0-beta1...fermentos-v1.22.0-beta2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **api:** drop wildcard CORS and refuse cross-site writes ([62fc348](https://github.com/highaltidude/FermentOS/commit/62fc348d0b47188a574c65d312e5dbdbf06db862)), refs [#276](https://github.com/highaltidude/FermentOS/issues/276)
+* **auth:** API lockdown requires sign-in; stop trusting browser headers for it ([26382fb](https://github.com/highaltidude/FermentOS/commit/26382fbbd644aa3491da2876f4c61e3e53b90e47)), refs [#276](https://github.com/highaltidude/FermentOS/issues/276)
+* **auth:** count sign-in attempts before checking the password, and see the real client behind Caddy ([e905115](https://github.com/highaltidude/FermentOS/commit/e9051158570d2b9ad8e718013216dd65ae067314)), refs [#276](https://github.com/highaltidude/FermentOS/issues/276)
+* **auth:** describe API access as it now works ([b9430c9](https://github.com/highaltidude/FermentOS/commit/b9430c9d98571e0096ea9d8c83cc464d4de1f1c6)), refs [#276](https://github.com/highaltidude/FermentOS/issues/276)
+* **auth:** read-scope tokens can't download backups or read stored secrets ([3a5efbd](https://github.com/highaltidude/FermentOS/commit/3a5efbda59d81102ac0dcb2d824ec98dea79df5e)), refs [#276](https://github.com/highaltidude/FermentOS/issues/276)
+* **auth:** reject non-boolean switches, and never delete the last account in a race ([4113611](https://github.com/highaltidude/FermentOS/commit/4113611ed35ce8fea9d177ab28a52724b15ae097)), refs [#276](https://github.com/highaltidude/FermentOS/issues/276)
+
 ## [1.6.0-beta1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.5.1-beta1...fermentos-v1.6.0-beta1) (2026-09-21)
 
 

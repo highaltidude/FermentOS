@@ -127,6 +127,9 @@ router.post("/ispindel/simulate", async (req, res) => {
       brewSessionId: body.brewSessionId ?? null,
     });
 
+    if (readingId == null) {
+      return res.status(409).json({ error: "This sensor is turned off. Turn it on to send it readings." });
+    }
     return res.json({ ok: true, readingId });
   } catch (err) {
     req.log.error({ err }, "iSpindel simulate failed");

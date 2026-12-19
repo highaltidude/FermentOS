@@ -9911,7 +9911,7 @@ export const getSimulateISpindelReadingMutationKey = () =>
   ["simulateISpindelReading"] as const;
 
 export const getSimulateISpindelReadingMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -9952,14 +9952,14 @@ export type SimulateISpindelReadingMutationResult = NonNullable<
   Awaited<ReturnType<typeof simulateISpindelReading>>
 >;
 export type SimulateISpindelReadingMutationBody = BodyType<SimulateReadingBody>;
-export type SimulateISpindelReadingMutationError = ErrorType<unknown>;
+export type SimulateISpindelReadingMutationError = ErrorType<ErrorResponse>;
 export type SimulateISpindelReadingMutationVariables = {
   data: BodyType<SimulateReadingBody>;
 };
 
 /** @summary Simulate an iSpindel reading for developer testing */
 export const useSimulateISpindelReading = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

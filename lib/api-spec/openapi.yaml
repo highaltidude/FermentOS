@@ -2247,6 +2247,12 @@ paths:
                   readingId:
                     type: integer
                 required: [ok, readingId]
+        "409":
+          description: The sensor is turned off, so the reading was not stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /integrations/ispindel/status:
     get:

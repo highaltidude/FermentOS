@@ -10,6 +10,8 @@ import { getActiveAssignment } from "./sensorDevices";
  * Store one reading from a sensor device: the iSpindel webhook, its simulator,
  * and the Shelly temperature add-on all come through here, so they share
  * device auto-registration, brew assignment and the fermentation chart mirror.
+ * Returns the stored reading's id, or null when the device is disabled: its
+ * readings are dropped, though it still shows as seen.
  */
 export async function ingestReading(opts: {
   deviceName: string;
@@ -27,7 +29,7 @@ export async function ingestReading(opts: {
   interval?: number | null;
   rawPayload?: unknown;
   brewSessionId?: number | null;
-}): Promise<number> {
+}): Promise<number | null> {
   // Find or auto-create the device
   let [device] = await db
     .select()
@@ -51,6 +53,10 @@ export async function ingestReading(opts: {
     .update(sensorDevicesTable)
     .set({ lastSeenAt: new Date(), updatedAt: new Date() })
     .where(eq(sensorDevicesTable.id, device!.id));
+
+  // A sensor turned off on the Sensors page feeds nothing: no readings,
+  // charts, alerts or flows. Shelly probes are skipped before they get here.
+  if (!device!.enabled) return null;
 
   // Only °C and °F are stored: Kelvin becomes °C, an unknown unit loses its
   // temperature but keeps the rest of the reading.

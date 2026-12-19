@@ -2077,7 +2077,7 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 | GET | `/api/sensors/devices` | List all registered sensor devices with latest reading, assignment, and connection status |
 | POST | `/api/sensors/devices` | Manually register a device |
 | GET | `/api/sensors/devices/:id` | Get a single device |
-| PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes` |
+| PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes`. While `enabled` is `false` its readings are ignored |
 | DELETE | `/api/sensors/devices/:id` | Delete a device and all its readings |
 | POST | `/api/sensors/devices/:id/assign` | Assign a device to a brew session — body `brewSessionId`, optional `role` (`fermenter`, the default, or `reference`) |
 | PATCH | `/api/sensors/devices/:id/assign` | Change the device's role on its current brew — body `{ "role": "fermenter" \| "reference" }`. Switching to `reference` removes its rows from that brew's fermentation readings (its own sensor readings stay). 409 if the device isn't on a brew |
@@ -2103,10 +2103,10 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/integrations/ispindel` | iSpindel ingest — receives the device's JSON payload; no auth token required. Returns `403` when the integration is disabled or the security token does not match |
+| POST | `/api/integrations/ispindel` | iSpindel ingest — receives the device's JSON payload; no auth token required. Returns `403` when the integration is disabled or the security token does not match. A reading from a sensor turned off with `enabled: false` is accepted but not stored |
 | GET | `/api/integrations/ispindel/settings` | Get integration settings (enabled flag, token) |
 | PUT | `/api/integrations/ispindel/settings` | Update integration settings — body `{ "enabled": boolean, "token": string \| null }` |
-| POST | `/api/integrations/ispindel/simulate` | Send a synthetic reading for development/testing — body needs `gravity` and `temperature`; optional `deviceId`, `brewSessionId`, `deviceName`, `temperatureUnit`, `battery`, `angle`, `rssi` |
+| POST | `/api/integrations/ispindel/simulate` | Send a synthetic reading for development/testing — body needs `gravity` and `temperature`; optional `deviceId`, `brewSessionId`, `deviceName`, `temperatureUnit`, `battery`, `angle`, `rssi`. `409` when the sensor is turned off |
 | GET | `/api/integrations/ispindel/status` | Status endpoint — `{ "devices": [...] }` with the latest reading from each enabled device (its `rawPayload` is always `null` here) |
 | GET | `/api/integrations/ispindel/devices/:deviceId/readings` | Paginated raw readings for a device — query params `limit`, `offset`, `sort` (`asc`/`desc`), `start`, `end`, `brewId` |
 

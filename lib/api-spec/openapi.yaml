@@ -1951,6 +1951,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SensorDevice"
+        "409":
+          description: Another sensor already uses that deviceKey
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /sensors/devices/{id}:
     get:
@@ -1989,6 +1995,12 @@ paths:
                 $ref: "#/components/schemas/SensorDevice"
         "404":
           description: Not found
+        "409":
+          description: Another sensor already uses that deviceKey
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteSensorDevice
       tags: [sensors]

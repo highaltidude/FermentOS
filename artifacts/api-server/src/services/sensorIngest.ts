@@ -37,7 +37,9 @@ export async function ingestReading(opts: {
     .where(eq(sensorDevicesTable.deviceKey, opts.deviceKey));
 
   if (!device) {
-    [device] = await db
+    // Two first readings can arrive together; the key is unique, so the one
+    // that loses the race uses the device the other just created.
+    await db
       .insert(sensorDevicesTable)
       .values({
         deviceType: opts.deviceType ?? "ispindel",
@@ -45,7 +47,11 @@ export async function ingestReading(opts: {
         deviceKey: opts.deviceKey,
         enabled: true,
       })
-      .returning();
+      .onConflictDoNothing({ target: sensorDevicesTable.deviceKey });
+    [device] = await db
+      .select()
+      .from(sensorDevicesTable)
+      .where(eq(sensorDevicesTable.deviceKey, opts.deviceKey));
   }
 
   // Update lastSeenAt

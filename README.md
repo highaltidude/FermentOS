@@ -764,7 +764,7 @@ Leave all other fields at their defaults. The iSpindel's **Name** field becomes 
 
 #### 3. First reading
 
-On the next wake cycle the iSpindel will POST to FermentOS. If no device with that `deviceKey` exists yet, one is **auto-created** — you will see it appear in the Integrations panel immediately after the first reading. You can also add one ahead of time with **Register**, and rename or remove a device from the same panel. Opening a device shows its own history: gravity, temperature and battery charts, filterable by time span or by brew.
+On the next wake cycle the iSpindel will POST to FermentOS. If no device with that `deviceKey` exists yet, one is **auto-created** — you will see it appear in the Integrations panel immediately after the first reading. You can also add one ahead of time with **Register**, and rename or remove a device from the same panel. Opening a device shows its own history: gravity, temperature and battery charts, filterable by time span or by brew. Each `deviceKey` belongs to one device. If an older version registered the same iSpindel twice, updating keeps the one seen most recently and gives the other a key ending in *(duplicate N)*; its history is kept, and you can delete it once you no longer need it.
 
 #### 4. Assign to a brew session
 
@@ -2075,9 +2075,9 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/sensors/devices` | List all registered sensor devices with latest reading, assignment, and connection status |
-| POST | `/api/sensors/devices` | Manually register a device |
+| POST | `/api/sensors/devices` | Manually register a device. `deviceKey` is unique: `409` if another sensor already uses it |
 | GET | `/api/sensors/devices/:id` | Get a single device |
-| PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes`. While `enabled` is `false` its readings are ignored |
+| PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes`. While `enabled` is `false` its readings are ignored. `409` if the new `deviceKey` is already in use |
 | DELETE | `/api/sensors/devices/:id` | Delete a device and all its readings |
 | POST | `/api/sensors/devices/:id/assign` | Assign a device to a brew session — body `brewSessionId`, optional `role` (`fermenter`, the default, or `reference`) |
 | PATCH | `/api/sensors/devices/:id/assign` | Change the device's role on its current brew — body `{ "role": "fermenter" \| "reference" }`. Switching to `reference` removes its rows from that brew's fermentation readings (its own sensor readings stay). 409 if the device isn't on a brew |

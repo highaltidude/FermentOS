@@ -132,10 +132,11 @@ async function ensureProbeSensor(device: OutputDevice, probeId: number, isDefaul
   }
   if (!sensor) {
     const existing = await probeSensorsOf(device.id);
-    [sensor] = await db
+    await db
       .insert(sensorDevicesTable)
       .values({ deviceType: "shelly_probe", deviceName: probeSensorName(device.name, existing.length + 1), deviceKey, enabled: true })
-      .returning();
+      .onConflictDoNothing({ target: sensorDevicesTable.deviceKey });
+    [sensor] = await db.select().from(sensorDevicesTable).where(eq(sensorDevicesTable.deviceKey, deviceKey));
   }
   probeSensorIds.set(deviceKey, sensor!.id);
   return sensor!.id;

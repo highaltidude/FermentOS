@@ -4,8 +4,11 @@ import { eq, desc } from "drizzle-orm";
 import { computeBrewAlerts } from "../services/brewAlerts";
 import { buildDeviceSnapshot, closeActiveAssignment, setAssignmentRole } from "../services/sensorDevices";
 import { AssignSensorDeviceBody, SetSensorDeviceRoleBody } from "@workspace/api-zod";
+import { isUniqueViolation } from "../lib/pgErrors";
 
 const router = Router();
+
+const DUPLICATE_KEY = "A sensor with that key already exists";
 
 // ── Helper: build SensorDeviceWithStatus ───────────────────────────────────
 
@@ -33,11 +36,16 @@ router.post("/sensors/devices", async (req, res) => {
   if (!deviceName || !deviceKey) {
     return res.status(400).json({ error: "deviceName and deviceKey are required" });
   }
-  const [device] = await db
-    .insert(sensorDevicesTable)
-    .values({ deviceName, deviceKey, deviceType, notes: notes ?? null })
-    .returning();
-  return res.status(201).json(device);
+  try {
+    const [device] = await db
+      .insert(sensorDevicesTable)
+      .values({ deviceName, deviceKey, deviceType, notes: notes ?? null })
+      .returning();
+    return res.status(201).json(device);
+  } catch (err) {
+    if (isUniqueViolation(err)) return res.status(409).json({ error: DUPLICATE_KEY });
+    throw err;
+  }
 });
 
 // ── GET /sensors/devices/:id ───────────────────────────────────────────────
@@ -58,17 +66,23 @@ router.put("/sensors/devices/:id", async (req, res) => {
   if (enabled !== undefined && typeof enabled !== "boolean") {
     return res.status(400).json({ error: "enabled must be true or false" });
   }
-  const [updated] = await db
-    .update(sensorDevicesTable)
-    .set({
-      ...(deviceName !== undefined && { deviceName: String(deviceName) }),
-      ...(deviceKey !== undefined && { deviceKey: String(deviceKey) }),
-      ...(enabled !== undefined && { enabled }),
-      ...(notes !== undefined && { notes: notes === null ? null : String(notes) }),
-      updatedAt: new Date(),
-    })
-    .where(eq(sensorDevicesTable.id, id))
-    .returning();
+  let updated;
+  try {
+    [updated] = await db
+      .update(sensorDevicesTable)
+      .set({
+        ...(deviceName !== undefined && { deviceName: String(deviceName) }),
+        ...(deviceKey !== undefined && { deviceKey: String(deviceKey) }),
+        ...(enabled !== undefined && { enabled }),
+        ...(notes !== undefined && { notes: notes === null ? null : String(notes) }),
+        updatedAt: new Date(),
+      })
+      .where(eq(sensorDevicesTable.id, id))
+      .returning();
+  } catch (err) {
+    if (isUniqueViolation(err)) return res.status(409).json({ error: DUPLICATE_KEY });
+    throw err;
+  }
   if (!updated) return res.status(404).json({ error: "Not found" });
   return res.json(updated);
 });

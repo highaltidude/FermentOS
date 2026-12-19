@@ -1,4 +1,4 @@
-import { pgTable, serial, text, real, integer, timestamp, jsonb, boolean, unique, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, real, integer, timestamp, jsonb, boolean, unique, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { brewSessionsTable } from "./brew_sessions";
 
 // Generic sensor device registry — supports iSpindel, Tilt, RAPT Pill, etc.
@@ -7,14 +7,20 @@ export const sensorDevicesTable = pgTable("sensor_devices", {
   deviceType: text("device_type").notNull().default("ispindel"),
   deviceName: text("device_name").notNull(),
   // External identifier used to match inbound payloads to a device record.
-  // For iSpindel this is the "name" field from the payload.
+  // For iSpindel this is the "name" field from the payload. Unique, so two
+  // first readings arriving together can't register one sensor twice;
+  // lib/db/scripts/pre-push.mjs renames older duplicates before push adds it.
   deviceKey: text("device_key").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   notes: text("notes"),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  // An index rather than .unique(): push asks before adding a unique
+  // constraint to a table with rows, and the Docker entrypoint has no TTY.
+  uniqueIndex("sensor_devices_device_key_uq").on(t.deviceKey),
+]);
 
 export type SensorDevice = typeof sensorDevicesTable.$inferSelect;
 

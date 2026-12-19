@@ -8630,7 +8630,7 @@ export const getCreateSensorDeviceMutationKey = () =>
   ["createSensorDevice"] as const;
 
 export const getCreateSensorDeviceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8671,14 +8671,14 @@ export type CreateSensorDeviceMutationResult = NonNullable<
   Awaited<ReturnType<typeof createSensorDevice>>
 >;
 export type CreateSensorDeviceMutationBody = BodyType<CreateSensorDeviceBody>;
-export type CreateSensorDeviceMutationError = ErrorType<unknown>;
+export type CreateSensorDeviceMutationError = ErrorType<ErrorResponse>;
 export type CreateSensorDeviceMutationVariables = {
   data: BodyType<CreateSensorDeviceBody>;
 };
 
 /** @summary Register a new sensor device */
 export const useCreateSensorDevice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8808,7 +8808,7 @@ export const getUpdateSensorDeviceMutationKey = () =>
   ["updateSensorDevice"] as const;
 
 export const getUpdateSensorDeviceMutationOptions = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8849,7 +8849,7 @@ export type UpdateSensorDeviceMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateSensorDevice>>
 >;
 export type UpdateSensorDeviceMutationBody = BodyType<UpdateSensorDeviceBody>;
-export type UpdateSensorDeviceMutationError = ErrorType<void>;
+export type UpdateSensorDeviceMutationError = ErrorType<void | ErrorResponse>;
 export type UpdateSensorDeviceMutationVariables = {
   id: number;
   data: BodyType<UpdateSensorDeviceBody>;
@@ -8857,7 +8857,7 @@ export type UpdateSensorDeviceMutationVariables = {
 
 /** @summary Update a sensor device (rename, notes, enabled) */
 export const useUpdateSensorDevice = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

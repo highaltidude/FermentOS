@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { copyText } from "@/lib/clipboard";
+import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { BASE } from "../shared";
 
 type ApiToken = {
@@ -26,6 +27,8 @@ export function ApiAccessPanel() {
   const [creating, setCreating] = useState(false);
   const [revealedToken, setRevealedToken] = useState<{ id: number; token: string } | null>(null);
   const [savingToggle, setSavingToggle] = useState(false);
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const signIn = me.data?.signInRequired ?? false;
 
   const load = useCallback(async () => {
     try {
@@ -44,6 +47,10 @@ export function ApiAccessPanel() {
   useEffect(() => { load(); }, [load]);
 
   const handleToggle = async (next: boolean) => {
+    if (next && !signIn) {
+      toast({ title: "Turn on sign-in first", description: "Lockdown needs sign-in, under Accounts above.", variant: "destructive" });
+      return;
+    }
     if (next && tokens.length === 0) {
       toast({ title: "Create a token first", description: "Add at least one API token before enabling lockdown.", variant: "destructive" });
       return;
@@ -119,6 +126,10 @@ export function ApiAccessPanel() {
     }
   };
 
+  // Lockdown can be switched on only with sign-in on, where it changes
+  // nothing; it can always be switched off from the old header-based state.
+  const toggleDisabled = savingToggle || signIn || !required;
+
   if (loading) {
     return <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}</div>;
   }
@@ -127,27 +138,41 @@ export function ApiAccessPanel() {
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3 p-3 rounded-md border border-border bg-background">
         <div className="space-y-0.5">
-          <div className="text-sm font-medium text-foreground">Require API token for external clients</div>
+          <div id="api-lockdown-label" className="text-sm font-medium text-foreground">Require API token for external clients</div>
           <div className="text-xs text-muted-foreground">
-            When enabled, any request without a valid <code>Authorization: Bearer …</code> header is rejected unless it comes from this site's web UI.
+            {signIn
+              ? <>On because sign-in is on: anything other than a signed-in browser needs a valid <code>Authorization: Bearer …</code> header.</>
+              : required
+                ? <>Requests without a valid <code>Authorization: Bearer …</code> header are refused unless they look like they come from this site's web UI.</>
+                : <>Turn on sign-in under Accounts to require tokens. Without sign-in, nothing can tell this site's web UI apart from a program on your network.</>}
           </div>
         </div>
         <button
           type="button"
           role="switch"
-          aria-checked={required}
-          disabled={savingToggle || (tokens.length === 0 && !required)}
+          aria-labelledby="api-lockdown-label"
+          aria-checked={signIn || required}
+          disabled={toggleDisabled}
           onClick={() => handleToggle(!required)}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${required ? "bg-primary" : "bg-muted"} ${savingToggle || (tokens.length === 0 && !required) ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${signIn || required ? "bg-primary" : "bg-muted"} ${toggleDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
         >
-          <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${required ? "translate-x-5" : "translate-x-0.5"}`} />
+          <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${signIn || required ? "translate-x-5" : "translate-x-0.5"}`} />
         </button>
       </div>
+
+      {required && !signIn && (
+        <div role="alert" className="flex items-start gap-2 text-xs rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            Programs on your network can get past this lock by pretending to be this site's web UI. Turn on sign-in under Accounts to lock it properly; tokens are then required automatically and this switch is no longer needed.
+          </span>
+        </div>
+      )}
 
       {tokens.length === 0 && (
         <div className="flex items-start gap-2 text-xs text-muted-foreground rounded-md border border-dashed border-border p-3">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-          <span>You don't have any tokens yet. Create one below before enabling lockdown.</span>
+          <span>You don't have any tokens yet. {signIn ? "With sign-in on, other apps and scripts need one, so create one below for each." : "Create one below for each app or script that uses the API."}</span>
         </div>
       )}
 

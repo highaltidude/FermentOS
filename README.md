@@ -1371,7 +1371,9 @@ hit the wrong-password lockout: that lives in the running app, so wait it out
 
 ### API tokens
 
-You can optionally enable **API token lockdown** under **Settings → System → Integrations → API Access** with the **Require API token for external clients** switch, which becomes available once at least one token exists. When enabled, all external clients (scripts, Home Assistant, integrations) must supply a token. Browser requests from the FermentOS UI itself continue to work without a token (same-origin requests are allowed, or with [sign-in](#sign-in-and-accounts) on, signed-in ones).
+To make external clients (scripts, Home Assistant, integrations) supply a token, turn on [sign-in](#sign-in-and-accounts). With sign-in on, every request needs either a signed-in browser or a valid token, apart from the always-exempt endpoints below. **Settings → System → Integrations → API Access** then shows **Require API token for external clients** as on.
+
+Earlier versions had a separate lockdown switch that worked without sign-in. Without sign-in the web UI has no credential, so lockdown could only recognise it by the headers a browser sends, and any program on your network can send the same headers. That switch now needs sign-in. If yours was already on without sign-in, it keeps working as before (browser requests from this site's own pages are let through, now only when the browser marks them same-origin), and the panel shows a warning until you turn sign-in on or switch it off.
 
 **Generating a token:** Settings → System → Integrations → API Access → enter a name → choose a scope → **Generate**. Copy the token immediately — it is only shown once.
 
@@ -2250,8 +2252,8 @@ and `rollback` and `reboot` return `409`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/admin/auth/status` | Whether token lockdown is enabled, plus the list of existing tokens (no secret values) |
-| PUT | `/api/admin/auth/status` | Enable/disable lockdown — body `{ "required": boolean }` (requires at least one token to enable) |
+| GET | `/api/admin/auth/status` | Whether token lockdown is enabled, whether sign-in is on (`signInRequired`), plus the list of existing tokens (no secret values) |
+| PUT | `/api/admin/auth/status` | Enable/disable lockdown — body `{ "required": boolean }`. Enabling needs sign-in on and at least one token; disabling always works |
 | POST | `/api/admin/auth/tokens` | Create a token — body `{ "name": string, "scope"?: "read" \| "write" }`. The plaintext token is only returned once, in this response |
 | DELETE | `/api/admin/auth/tokens/:id` | Delete a token (auto-disables lockdown if it was the last one) |
 

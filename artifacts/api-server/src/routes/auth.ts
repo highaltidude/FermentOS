@@ -26,18 +26,26 @@ const tokenColumns = {
 
 // GET /api/admin/auth/status
 router.get("/status", async (_req, res) => {
-  const required = await isAuthRequired();
+  const [required, signInRequired] = await Promise.all([isAuthRequired(), isSignInRequired()]);
   const tokens = await db
     .select(tokenColumns)
     .from(apiTokensTable)
     .orderBy(desc(apiTokensTable.createdAt));
-  res.json({ required, tokenCount: tokens.length, tokens });
+  res.json({ required, signInRequired, tokenCount: tokens.length, tokens });
 });
 
 // PUT /api/admin/auth/status   { required: boolean }
 router.put("/status", async (req, res): Promise<void> => {
   const required = Boolean(req.body?.required);
   if (required) {
+    // Without sign-in the web UI has no credential, so lockdown could only
+    // trust browser headers, which any program can fake.
+    if (!(await isSignInRequired())) {
+      res.status(400).json({
+        error: "Turn on sign-in first. Without it, programs on your network could get past the lock.",
+      });
+      return;
+    }
     const existing = await db.select({ id: apiTokensTable.id }).from(apiTokensTable).limit(1);
     if (existing.length === 0) {
       res.status(400).json({

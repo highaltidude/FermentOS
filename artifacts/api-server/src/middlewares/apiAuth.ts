@@ -48,14 +48,20 @@ export function generateToken(): { token: string; prefix: string; hash: string }
 }
 
 function isSameOriginRequest(req: Request): boolean {
-  // Treat requests originating from the same browser origin as trusted (the
-  // web UI is served from the same host as the API). External callers (curl,
-  // scripts, mobile apps) won't send a matching Origin/Referer.
+  // Only reached in one legacy state: token lockdown on with web sign-in off,
+  // which installs could set up before lockdown required sign-in. The web UI
+  // has no credential then, so it's recognised by the headers a browser
+  // sends. That keeps other websites out, but any program on the network can
+  // send the same headers, so this is not a lock; the API Access panel says
+  // so and asks for sign-in to be turned on. Kept only so those installs
+  // aren't shut out of their own UI.
   const host = req.headers.host;
   if (!host) return false;
 
+  // "same-site" would include another app on another port of this host.
   const secFetchSite = req.headers["sec-fetch-site"];
-  if (secFetchSite === "same-origin" || secFetchSite === "same-site") return true;
+  if (secFetchSite === "same-origin") return true;
+  if (typeof secFetchSite === "string" && secFetchSite !== "none") return false;
 
   const checkUrl = (raw: string | undefined): boolean => {
     if (!raw) return false;

@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { and, eq, desc, gte, lte, isNull } from "drizzle-orm";
-import { db, brewSessionsTable, fermentationReadingsTable, brewSessionStatusLogTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable } from "@workspace/db";
+import { and, eq, ne, desc, gte, lte, isNull, inArray } from "drizzle-orm";
+import { db, sensorDevicesTable, brewSessionsTable, fermentationReadingsTable, brewSessionStatusLogTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable } from "@workspace/db";
 import {
   ListBrewSessionsQueryParams,
   CreateBrewSessionBody,
@@ -420,9 +420,25 @@ router.delete("/readings/:id", async (req, res) => {
     .from(fermentationReadingsTable)
     .where(eq(fermentationReadingsTable.id, id));
 
-  if (reading?.source === "ispindel") {
-    // Unlink the corresponding sensor reading from this brew session
-    // Match by brewSessionId and readingAt timestamp (within 1 minute tolerance)
+  if (reading?.source === "ispindel" || reading?.source === "shelly") {
+    // Unlink the sensor reading this row mirrors, so it leaves the brew's
+    // telemetry too: the same brew, within a minute, and only from the sensor
+    // that sent it, so another sensor reporting at the same moment keeps its
+    // reading. Rows mirrored before sensor_device_id existed name the sensor
+    // in their notes; if even that finds nothing, any sensor's reading in the
+    // window goes, as before.
+    let deviceIds = reading.sensorDeviceId != null ? [reading.sensorDeviceId] : [];
+    if (deviceIds.length === 0 && reading.notes) {
+      const shellyType = eq(sensorDevicesTable.deviceType, "shelly_probe");
+      const named = await db
+        .select({ id: sensorDevicesTable.id })
+        .from(sensorDevicesTable)
+        .where(and(
+          eq(sensorDevicesTable.deviceName, reading.notes),
+          reading.source === "shelly" ? shellyType : ne(sensorDevicesTable.deviceType, "shelly_probe"),
+        ));
+      deviceIds = named.map((d) => d.id);
+    }
     const readingTime = new Date(reading.readingAt);
     const windowStart = new Date(readingTime.getTime() - 60_000);
     const windowEnd = new Date(readingTime.getTime() + 60_000);
@@ -434,6 +450,7 @@ router.delete("/readings/:id", async (req, res) => {
           eq(sensorReadingsTable.brewSessionId, reading.brewSessionId),
           gte(sensorReadingsTable.receivedAt, windowStart),
           lte(sensorReadingsTable.receivedAt, windowEnd),
+          deviceIds.length > 0 ? inArray(sensorReadingsTable.deviceId, deviceIds) : undefined,
         )
       );
   }

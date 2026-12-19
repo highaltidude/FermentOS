@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, isNotNull } from "drizzle-orm";
 import { logger } from "../lib/logger.js";
 import { upcomingBoilAlerts, boilPhase, type BoilAlertGroup, type BoilIngredient } from "../lib/boilTimer.js";
 import { ingredientsForVariant, resolveSessionVariant } from "../lib/recipeVariants.js";
+import { scaleFactor, scaleIngredients } from "../lib/recipeScale.js";
 import { getNotifyConfig, sendNotification } from "./notifications.js";
 
 /**
@@ -26,11 +27,18 @@ export function clearBoilAlerts(brewSessionId: number): void {
   timers.delete(brewSessionId);
 }
 
-/** The additions for the version of the recipe this session is brewing. */
-async function loadBoilIngredients(recipeId: number | null, sessionVariant: string | null): Promise<BoilIngredient[]> {
+/**
+ * The additions for the version of the recipe this session is brewing, scaled
+ * to the session's batch size.
+ */
+async function loadBoilIngredients(
+  recipeId: number | null,
+  sessionVariant: string | null,
+  sessionGallons: number,
+): Promise<BoilIngredient[]> {
   if (recipeId == null) return [];
   const [recipe] = await db
-    .select({ variants: recipesTable.variants })
+    .select({ variants: recipesTable.variants, batchSizeGallons: recipesTable.batchSizeGallons })
     .from(recipesTable)
     .where(eq(recipesTable.id, recipeId));
   const ingredients = await db
@@ -46,7 +54,10 @@ async function loadBoilIngredients(recipeId: number | null, sessionVariant: stri
     .from(recipeIngredientsTable)
     .where(eq(recipeIngredientsTable.recipeId, recipeId))
     .orderBy(asc(recipeIngredientsTable.id));
-  return ingredientsForVariant(ingredients, resolveSessionVariant(recipe?.variants, sessionVariant));
+  return scaleIngredients(
+    ingredientsForVariant(ingredients, resolveSessionVariant(recipe?.variants, sessionVariant)),
+    scaleFactor(recipe?.batchSizeGallons, sessionGallons),
+  );
 }
 
 function describe(ing: BoilIngredient): string {
@@ -98,7 +109,7 @@ export async function scheduleBoilAlerts(brewSessionId: number): Promise<void> {
   const [session] = await db.select().from(brewSessionsTable).where(eq(brewSessionsTable.id, brewSessionId));
   if (!session || boilPhase(session) !== "running") return;
 
-  const ingredients = await loadBoilIngredients(session.recipeId, session.recipeVariant);
+  const ingredients = await loadBoilIngredients(session.recipeId, session.recipeVariant, session.batchSizeGallons);
   const now = Date.now();
   const handles = upcomingBoilAlerts(session, ingredients, now).map(({ group, fireAt }) =>
     setTimeout(() => {

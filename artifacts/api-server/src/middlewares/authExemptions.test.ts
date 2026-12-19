@@ -9,6 +9,11 @@ describe("isAlwaysAllowed", () => {
     ["GET", "/ha/status"],
     ["POST", "/integrations/ispindel"],
     ["GET", "/integrations/ispindel/status"],
+    ["GET", "/auth/me"],
+    ["POST", "/auth/login"],
+    ["POST", "/auth/logout"],
+    ["GET", "/tap-board"],
+    ["GET", "/tap-board/photo/3"],
   ];
 
   it.each(allowed)("allows %s %s", (method, path) => {
@@ -29,6 +34,14 @@ describe("isAlwaysAllowed", () => {
   });
 
   const protectedRoutes: Array<[string, string]> = [
+    ["GET", "/taps"],
+    ["PUT", "/taps/1"],
+    ["POST", "/tap-board"],
+    ["GET", "/tap-board/photo/abc"],
+    ["GET", "/tap-board/photo/../x"],
+    ["GET", "/tap-board/photo/3/x"],
+    ["GET", "/tap-board/photo/"],
+    ["DELETE", "/tap-board/photo/3"],
     ["GET", "/integrations/ispindel/settings"],
     ["PUT", "/integrations/ispindel/settings"],
     ["POST", "/integrations/ispindel/simulate"],
@@ -38,6 +51,11 @@ describe("isAlwaysAllowed", () => {
     ["POST", "/ha/status"],
     ["GET", "/ha/status/extra"],
     ["GET", "/admin/auth/status"],
+    ["GET", "/admin/auth/users"],
+    ["PUT", "/admin/auth/sign-in"],
+    ["POST", "/auth/logout-everywhere"],
+    ["PUT", "/auth/password"],
+    ["GET", "/auth/login"],
     ["POST", "/admin/auth/tokens"],
     ["PUT", "/admin/auth/required"],
     ["POST", "/admin/update"],

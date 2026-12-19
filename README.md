@@ -26,6 +26,7 @@ phone when a batch needs attention.
 - Automatic gravity and temperature logging from an iSpindel
 - Alerts to your phone when a ferment goes off the rails
 - Installs to your home screen like an app
+- Kegerator Mode: a tap list for a tablet by your kegerator
 - Home Assistant integration, backups, and one-click updates
 
 **New here?** Start with [Getting started](#getting-started) — it takes you from
@@ -49,7 +50,17 @@ install to a tracked first batch.
 *iSpindel Integration — live gravity and temperature tracking with fermentation insights*
 
 ![Settings](docs/screenshots/settings.jpg)
-*Settings — manage beer styles, unit system, ingredient enforcement, scheduled SFTP backups, API access, in-app updates, and host reboots*
+*Settings — manage beer styles, unit system, ingredient enforcement, scheduled SFTP backups, accounts and sign-in, API access, in-app updates, and host reboots*
+
+![Kegerator Mode, Modern theme](docs/screenshots/kegerator-modern.jpg)
+*Kegerator Mode — a full-screen tap list for a tablet by the kegerator, here in the Modern theme with the Brewing now panel graphing what is fermenting and conditioning*
+
+![Kegerator Mode, English Pub theme](docs/screenshots/kegerator-pub.jpg)
+*The English Pub theme: wood panelling, bottle-green boards and brass*
+
+<p align="center"><img src="docs/screenshots/kegerator-portrait.jpg" alt="Kegerator Mode on an upright tablet" width="420"></p>
+
+*Held upright, the taps line up above the Brewing now panel (Plain theme)*
 
 ## Features
 
@@ -65,7 +76,9 @@ install to a tracked first batch.
 - **Optional HTTPS** — Turn it on from Settings (or with one command) to put FermentOS behind HTTPS with its own local certificate authority, for the full app install and the screen staying awake during the boil. iSpindel and Home Assistant stay on plain HTTP. See [Serve FermentOS over HTTPS](#serve-fermentos-over-https-optional)
 - **Tasting and rating** — Score a finished batch on appearance and aroma, flavor and balance, and mouthfeel and carbonation (1–5 each) plus an overall 1–10, tag off-flavors, note whether you would brew it again, and attach a photo. Scores roll up to an average on the recipe, so each recipe carries the record of every batch brewed from it
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
-- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one
+- **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
+- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
+- **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour with optional rising bubbles, your tasting notes and photo. Choose a plain, English pub or modern look, and optionally show what's fermenting alongside, with its temperature and gravity graph. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
 - **Auto-advance to Conditioning** — Move a sensor-monitored batch on once it has attenuated and its gravity has stopped moving. It is checked in the background every five minutes, whether or not anyone has the app open, can notify you when it happens, and can be set globally or per batch
@@ -77,12 +90,14 @@ install to a tracked first batch.
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
-- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Recipe scaling and batch cost are planned
+- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Batch cost is planned
 - **System health** — Live CPU, memory, disk, and network for the host, refreshed every 5 seconds, with historical trend charts (CPU history is the average over each 5-minute sample interval)
 - **Brew page layout** — Choose the order of the cards on a brew's page and hide the ones you don't use, such as the Heating & cooling chart if you have no relays. Set once in Settings, the same on every device
-- **Reading retention** — Optionally delete old readings from packaged batches each night to keep the database small. Off by default
+- **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
 - **Backups** — Local backups and scheduled SFTP export, restore from a file or from history, and a coverage audit that checks every database table is actually accounted for
 - **Updates and rollback** — Update from inside the app with a live progress bar, read the release notes in place, and roll back to a previous deploy in one click (bare-metal installs; Docker updates by rebuilding the image)
+- **Error log** — Warnings and errors from the last 30 days under Settings → System → Updates, with an export to send for troubleshooting: one text file with the log, your version and system details, passwords and tokens removed. See [Send an error log for troubleshooting](#send-an-error-log-for-troubleshooting)
+- **Sign-in** — Optionally require a username and password for the web UI, with an account for each person who brews. Each browser stays signed in for 30 days, and you can sign out everywhere. Home Assistant and iSpindel keep working. See [Sign-in and accounts](#sign-in-and-accounts)
 - **API tokens** — Optionally lock the API so only clients you approve can reach it, with per-token read or write scopes. The browser UI keeps working either way
 
 ---
@@ -214,7 +229,8 @@ When the sheet covers the LME, DME and All-Grain kits, all three are saved as
 **one recipe with three versions**. Shared ingredients appear once; the ones
 that differ are marked with the versions they belong to. The recipe page shows
 one version at a time, and each ingredient's **Used in** setting can be changed
-when you edit it. MoreBeer kits are 5 gallons, which is what the import assumes.
+when you edit it. MoreBeer kits are 5 gallons, which is what the import assumes unless the sheet
+states a batch size ("10 gallon batch"). Volumes of water in the tips don't count.
 
 A Northern Brewer sheet is one version: extract and all-grain kits come with
 their own sheets. Its hop times, stats box and suggested yeasts are read from
@@ -285,7 +301,9 @@ otherwise the cheapest is shown. You can skip this entirely and come back to it.
 It becomes required only if you turn on **Settings → Brewing → Ingredient
 Enforcement**, which stops you starting a brew day when you are short of
 something and tells you exactly what is missing. When the brew does start, the
-recipe's ingredients are deducted from stock, oldest purchase first. It applies
+recipe's ingredients are deducted from stock, oldest purchase first, scaled to
+the session's batch size: a 10 gal batch of a 5 gal recipe takes twice as much.
+It applies
 only to sessions started from a recipe, and an ingredient matches stock only
 when the name, type and unit are all the same — there is no unit conversion.
 An ingredient listed more than once — a hop at 45 minutes, at flameout and as a
@@ -293,11 +311,27 @@ dry hop — is added up first, so the check is against the total. For a recipe
 with several versions, only the version you are brewing is checked and
 deducted.
 
+The deduction follows the batch afterwards. Point a session at another recipe
+or version and the old ingredients go back to stock and the new ones are taken
+instead; change its batch size while it is still on brew day and the amounts
+are redone for the new size. If the new amounts are short, nothing changes and
+you are told what is missing. Delete a session on brew day — made by mistake,
+or not brewed after all — and what it took goes back. Past brew day the
+ingredients were used, so deleting the session or editing its batch size leaves
+stock alone. Sessions started before this was tracked, or with enforcement
+off, never touch stock when edited.
+
 **4. Start a brew session**
 
 Open the recipe and click **Start Brew Session**, or go to **Brew Log → New
 Session** and choose the recipe from the dropdown. Either way FermentOS fills in
 the name, batch size, and fermentation and conditioning temperature ranges for you.
+
+If you change the batch size when you start the session, the ingredient amounts
+follow it. The boil timer, its alerts and the dry hop reminders show the amounts
+for this batch, with a note that they were scaled, and the stock check uses them
+too. Changing the batch size later updates what the boil timer and reminders
+show, but stock that was already deducted stays as it was.
 
 If the recipe has several versions (an imported kit), you are asked **which
 version you are brewing**. That choice decides what is taken from stock and
@@ -392,6 +426,15 @@ recipe. You get a copy (named "… v2" by default) with the same ingredients,
 steps and Brew Flow links to change as you like. The recipe page links a fork to
 the recipe it came from and lists its own forks, and the Batch History card adds
 the batch count and average score across every version.
+
+To brew a recipe at a different size, click **Scale**. Enter the new batch size
+(in gallons, or litres on a metric setup) and the dialog shows every ingredient's
+old and new amount before you save. You get a copy, named like "Pale Ale
+(10 gal)", linked to the original as a fork. Every amount and the water salts
+change by the same ratio, so OG, IBU and colour stay the same. Whole items such
+as yeast packs and Whirlfloc tabs round up. Step text is copied as written, so
+check any amounts typed into it. If the recipe uses a brewhouse profile, the
+dialog shows the new pre-boil volume so you can check it fits your kettle.
 
 ---
 
@@ -515,6 +558,66 @@ the screen awake during the boil already work once FermentOS is on HTTPS; see
 
 Repeat visits are quick either way: the app's assets are cached by your browser,
 so day-to-day use is not waiting on the Pi.
+
+---
+
+### Show what's on tap
+
+Kegerator Mode turns a tablet into a tap list for your kegerator.
+
+![The On Tap page](docs/screenshots/on-tap.jpg)
+*The On Tap page: which batch is on each tap, and how the board looks*
+
+1. Open **On Tap** in the sidebar (on a phone, the **On Tap** button at the top
+   of the Brew Log) and **Add tap** once for each faucet, left to right. Give a
+   tap a name if it helps, such as "Nitro".
+2. Pick the batch on each tap. Only packaged batches are offered, kegged ones
+   first. Putting a batch on a tap takes it off any other, and **Kicked** empties
+   the tap when the keg runs dry. A batch on tap shows **On tap N** on its page.
+3. On the tablet, open `http://<host-ip>:<port>/kegerator` and bookmark it or
+   add it to the home screen. Tap **Full screen** (browsers that allow it), and
+   tap the screen to bring back **Full screen** and **Exit**.
+
+The board shows each tap's beer: a glass in the colour of the recipe's SRM, with bubbles rising through it, the
+name and style, ABV (measured, or the recipe's target), IBU, original and final
+gravity, your tasting notes, the batch photo and the date it went on tap. Tall
+screens stack the taps, wide screens line them up, and the text scales to the
+tablet. It checks for changes every minute; if FermentOS can't be reached, the
+last list stays up with an amber dot by the clock. The heading is your brewery
+name from **Settings → Brewing**, if you set one.
+
+Pick the board's look under **Kegerator Mode theme** on the On Tap page:
+**Plain** (dark and simple), **English Pub** (wood panelling, bottle-green
+boards framed in brass, serif lettering) or **Modern** (frosted glass, each
+tap lit in its beer's colour). The tablet changes over at its next refresh.
+For still glasses, turn off **Bubbles in the glasses** on the same page.
+
+Turn on **Show what's brewing** on the same page to add a **Brewing now**
+panel: beside the taps on a wide screen, below them on a tall one. It shows
+up to three batches that are fermenting or conditioning, newest first, each
+with its stage and day, its latest temperature and gravity, and the graph of
+both over the batch, the same readings as the brew page's fermentation chart.
+The stage's temperature range is shaded, and temperatures are in your
+fermentation temperature unit. The panel is hidden when nothing is brewing.
+
+- **No sign-in needed.** With [sign-in](#sign-in-and-accounts) on, the tap list
+  still opens without an account, so a shared tablet needs none. It shows only
+  what's on tap (and, with Show what's brewing on, the name, stage and
+  readings of what's brewing): no notes, scores or anything else from the
+  app. Leaving the board goes back to the sign-in screen.
+- **Keeping the screen on.** Over [HTTPS](#serve-fermentos-over-https-optional)
+  the board keeps the tablet's screen awake by itself. Over plain HTTP, set the
+  tablet's own screen timeout to never, or use its kiosk or guided-access mode.
+- **No bubbles in the glasses?** First check that **Bubbles in the glasses**
+  is on, on the On Tap page. If it is, the device is asking for less motion,
+  and the board leaves them out. Turn that setting off and reload the board:
+  - **iPad / iPhone:** Settings → Accessibility → Motion → Reduce Motion
+  - **Android:** Settings → Accessibility → Remove animations (the name
+    varies by maker)
+  - **Windows:** Settings → Accessibility → Visual effects → Animation
+    effects. Firefox follows this setting; Chrome and Edge may not, so the
+    bubbles can show in one browser and not another on the same PC.
+  - **macOS:** System Settings → Accessibility → Display → Reduce motion
 
 ---
 
@@ -815,7 +918,7 @@ Click **Open** on a flow's card to see it as a diagram, or choose **Blank flow**
 
 Click a step in the left-hand list to add it under the selected step, or drag it onto the canvas. To join two steps, drag from the dot at the bottom of one to the dot at the top of the next. A step can branch into several steps, but each step follows only one. Select a step to change its settings on the right; press **Delete** to remove a step or a line.
 
-Save with **Save** or Ctrl+S. A flow that's turned off saves even when it's unfinished, and any problems are shown in red on the steps they concern. A flow that's on only saves once every step is valid. Steps that don't suit the trigger are greyed out: a schedule can't hold a temperature, and a temperature flow can't wait.
+Save with **Save** or Ctrl+S. Leaving the editor with unsaved changes asks first. A flow that's turned off saves even when it's unfinished, and any problems are shown in red on the steps they concern. A flow that's on only saves once every step is valid. Steps that don't suit the trigger are greyed out: a schedule can't hold a temperature, and a temperature flow can't wait.
 
 While the flow is on, a green dot marks each step that was reached on the last check, and the lines leading to them move. The temperature step shows the current reading and the thermostat shows whether its relay is on.
 
@@ -830,6 +933,8 @@ A flow also switches its relays off and sends you a notification when it can no 
 - a relay can't be reached;
 - the flow hits an error;
 - two branches that share a relay are reached at the same time.
+
+If a step in a schedule run fails, such as a relay that can't be reached, the whole run stops there and you get a notification. Other branches don't carry on, even one partway through a wait, and the run's entry in the activity log lists what was done before it stopped. A relay already switched on for a set time is still switched off by the Shelly's own countdown.
 
 A flow with no relays (a temperature alert) has nothing to switch off, so it tells you it can't read the temperature and pauses its alerts instead. It picks up again by itself once the problem clears. These alerts go to the channel you set up in [Get alerts on your phone](#get-alerts-on-your-phone); set one up if you rely on flows.
 
@@ -907,11 +1012,18 @@ Only Brew Day, Fermenting, and Conditioning batches with a sensor assigned are
 monitored for alerts. Once a batch is **Packaged** it is finished, and a stale
 probe reading will never wake you up about it.
 
-Two housekeeping settings under **Settings → Brewing**: **Reading Retention**
-deletes readings older than the age you choose from packaged batches, along
-with old sensor readings that belong to no batch, every night. It is off until
-you turn it on, and what it deletes is gone. The default
-number of readings shown on a session page is set there too.
+Two housekeeping settings under **Settings → Brewing**. **Reading Retention**
+has two windows, both applied every night:
+- **Packaged batches** deletes readings older than the age you choose from
+  batches marked Packaged. It is off until you turn it on.
+- **Sensors not assigned to a brew** deletes readings older than 30 days from a
+  probe or iSpindel that isn't assigned to any batch, such as one left plugged
+  in between brews. Choose 7, 14, 30 or 90 days, or Forever to keep them all.
+  This one is on by default.
+
+Readings from active batches are never deleted, and every sensor keeps its most
+recent reading. What retention deletes is gone. The default number of readings
+shown on a session page is set there too.
 
 **Settings → Brewing → Brew Page Layout** sets the order of the cards on a brew's
 page, top to bottom: move a card with its arrows, or switch it off to hide it.
@@ -964,6 +1076,21 @@ pnpm --filter @workspace/api-server run build
 BASE_PATH=/ pnpm --filter @workspace/fermentos run build
 sudo systemctl restart fermentos
 ```
+
+### Send an error log for troubleshooting
+
+This works the same on Docker and bare-metal installs. When something isn't working, open **Settings → System → Updates** and scroll to **Error log**. It lists the server's warnings and errors from the last 30 days, newest first (up to 5,000 are kept). Click an entry to see the details logged with it, such as the error's stack trace. **Errors only** hides the warnings.
+
+**Export for troubleshooting** downloads one text file, `fermentos-diagnostics-<date>-<time>.txt`, to attach to a [GitHub issue](https://github.com/highaltidude/FermentOS/issues) or send to whoever is helping you. It contains:
+- your FermentOS version, commit and branch, and whether it runs in Docker or on bare metal;
+- Node.js, the operating system, uptime, memory, disk and CPU temperature;
+- whether the database is reachable, its PostgreSQL version and size;
+- what's set up, as counts and on/off only: sign-in, HTTPS, scheduled backups, notifications, recipes, active brews, sensors, devices and flows;
+- the warnings and errors themselves.
+
+Passwords, tokens, keys and cookies are removed before anything is saved to the log, so they never reach the file. Device names and addresses can still appear in error messages, so read the file through before posting it publicly.
+
+The log is kept in the database, so it survives restarts and updates; errors from while the database was unreachable are held in memory and saved once it's back. **Clear** empties it, for example once a problem is fixed and you want to see whether it comes back. The log isn't included in backups.
 
 ### Useful commands
 
@@ -1189,7 +1316,62 @@ relay was unreachable or the flow failed), plus `flowId` and `flowName`:
 
 By default no authentication is required — the API is designed for trusted local network use.
 
-You can optionally enable **API token lockdown** under **Settings → System → Integrations → API Access** with the **Require API token for external clients** switch, which becomes available once at least one token exists. When enabled, all external clients (scripts, Home Assistant, integrations) must supply a token. Browser requests from the FermentOS UI itself continue to work without a token (same-origin requests are always allowed).
+### Sign-in and accounts
+
+Anyone who can reach FermentOS on your network can use it until you turn
+sign-in on. Then every page asks for a username and password first.
+
+<p align="center"><img src="docs/screenshots/sign-in.jpg" alt="The sign-in screen" width="560"></p>
+
+1. Open **Settings → System → Integrations → Accounts** and add your account.
+   The first one you add also signs this browser in.
+2. Add an account for anyone else who brews with you. Everyone has the same
+   access; there are no roles.
+3. Turn on **Require sign-in**. It can only be turned on from a browser that is
+   signed in, so you can't lock yourself out by accident.
+
+Each browser stays signed in for 30 days after it was last used. **Sign out**
+is at the bottom of the sidebar (top-left on a phone), and **Sign out
+everywhere** under Your Account ends every session for your account, this one
+included. Changing your password signs your other devices out; setting someone
+else's password from the account list signs them out everywhere.
+
+With sign-in on:
+
+- **Home Assistant, iSpindel, Kegerator Mode and the health check keep working.** The
+  always-exempt endpoints listed below stay open, so you don't need to change
+  anything on those devices.
+- **Scripts need an API token.** Being on the same host no longer counts, so
+  external clients without `Authorization: Bearer …` are refused, as with
+  token lockdown.
+- **Use HTTPS if you can.** Over plain HTTP the password crosses your network
+  unencrypted. [Serve FermentOS over HTTPS](#serve-fermentos-over-https-optional)
+  takes one switch, and the sign-in cookie is then kept to HTTPS.
+
+Five wrong passwords in a row for one username lock further tries out for 30
+seconds, doubling with each further miss up to 15 minutes.
+
+**Locked out?** Run the recovery command on the machine FermentOS runs on. It
+talks to the database directly, so it works whether or not the app is running.
+
+```bash
+# Bare-metal install: from the FermentOS folder (where install.sh is)
+node --env-file=.env artifacts/api-server/dist/auth-cli.mjs disable-sign-in
+
+# Docker
+docker compose exec app node artifacts/api-server/dist/auth-cli.mjs disable-sign-in
+```
+
+The other commands are `status` (whether sign-in is on, and the accounts),
+`reset-password <username>` (prints a new random password and signs that
+account out everywhere) and `add-user <username>` (adds an account with a
+random password). A new password works straight away, unless you have just
+hit the wrong-password lockout: that lives in the running app, so wait it out
+(at most 15 minutes) or restart FermentOS.
+
+### API tokens
+
+You can optionally enable **API token lockdown** under **Settings → System → Integrations → API Access** with the **Require API token for external clients** switch, which becomes available once at least one token exists. When enabled, all external clients (scripts, Home Assistant, integrations) must supply a token. Browser requests from the FermentOS UI itself continue to work without a token (same-origin requests are allowed, or with [sign-in](#sign-in-and-accounts) on, signed-in ones).
 
 **Generating a token:** Settings → System → Integrations → API Access → enter a name → choose a scope → **Generate**. Copy the token immediately — it is only shown once.
 
@@ -1205,6 +1387,7 @@ Authorization: Bearer <token>
 - `GET /api/admin/repair-script`, `GET /api/admin/sudoers-line` — recovery scripts, must stay reachable from a plain `curl` on the host even if you lock yourself out
 - `GET /api/ha/status` — read-only Home Assistant polling target
 - `POST /api/integrations/ispindel`, `GET /api/integrations/ispindel/status` — the iSpindel device itself can't send a bearer token
+- `GET /api/tap-board`, `GET /api/tap-board/photo/:position` — Kegerator Mode's read-only tap list, so a wall tablet needs no account or token
 
 Note: `/api/admin/auth/*` (the token-management endpoints themselves) are **not** exempt, even under lockdown — otherwise an external caller could mint itself a token or disable the lock entirely.
 
@@ -1375,7 +1558,7 @@ response shape, is [`lib/api-spec/openapi.yaml`](lib/api-spec/openapi.yaml).
 | GET | `/api/recipes/:id` | Get a recipe with its ingredients, steps, batch rating summary, and fork lineage |
 | PUT | `/api/recipes/:id` | Update a recipe |
 | DELETE | `/api/recipes/:id` | Delete a recipe (its forks move up to its own parent) |
-| POST | `/api/recipes/:id/fork` | Copy a recipe, its ingredients, steps and Brew Flow links into a new recipe forked from it |
+| POST | `/api/recipes/:id/fork` | Copy a recipe, its ingredients, steps and Brew Flow links into a new recipe forked from it, optionally scaled to a new batch size |
 | GET | `/api/recipes/:id/history` | The recipe's brews, newest first, with what changed between each and since the last one |
 | GET | `/api/recipes/styles` | Recipe counts grouped by style |
 | GET | `/api/recipes/:id/ingredients` | List ingredients for a recipe |
@@ -1446,7 +1629,12 @@ Ingredients are returned in the order they were added.
 
 **Forks and version history.** `POST /api/recipes/:id/fork` takes an optional
 `{ "name": "Pacific IPA v2" }` (the default is the parent's name with the next
-version number) and returns `201` with the new recipe. Every recipe carries
+version number) and returns `201` with the new recipe. Add `"batchSizeGallons"`
+(a number above 0) to scale the copy: ingredient amounts and water salts
+change by the ratio of the new batch size to the old, items in whole units
+(`pkg`, `each`, `tab` and the like) round up, and OG, IBU and colour are copied
+unchanged. The default name for a scaled copy is the parent's name with the new
+size, e.g. "Pacific IPA (10 gal)". Every recipe carries
 `parentRecipeId`; `GET /api/recipes/:id` adds `parent` and `forks` (each
 `{ id, name }`) and `familyStats` (`recipeCount`, `batchCount`,
 `ratedBatchCount`, `avgScore` across the recipe and every recipe related to it
@@ -1574,8 +1762,8 @@ Must contain every step ID belonging to the recipe, or the request is rejected.
 | POST | `/api/brew-sessions` | Create a brew session |
 | GET | `/api/brew-sessions/:id` | Get a brew session with status log |
 | GET | `/api/brew-sessions/:id/recipe-snapshot` | The recipe as this batch was brewed, and what has changed in it since |
-| PUT | `/api/brew-sessions/:id` | Update a brew session |
-| DELETE | `/api/brew-sessions/:id` | Delete a brew session |
+| PUT | `/api/brew-sessions/:id` | Update a brew session (`409` if a new recipe, version or brew-day batch size is short of stock) |
+| DELETE | `/api/brew-sessions/:id` | Delete a brew session (on brew day, its deducted stock goes back) |
 | GET | `/api/brew-sessions/:id/readings` | List fermentation readings |
 | POST | `/api/brew-sessions/:id/readings` | Add a fermentation reading |
 | DELETE | `/api/readings/:id` | Delete a fermentation reading |
@@ -1629,8 +1817,13 @@ version's ingredients are counted.
 
 `PUT /api/brew-sessions/:id` accepts the same fields, plus
 `autoAdvanceToConditioning` (`true` | `false` | `null` to follow the global
-setting) and `tastingNotes`. Changing `recipeVariant` afterwards changes what
-the boil timer lists but does not return or re-deduct stock. Setting `status` to `packaged` unassigns any sensor
+setting) and `tastingNotes`. Changing `recipeId` or `recipeVariant` afterwards
+changes what the boil timer lists, and on a session that took stock it gives
+the old ingredients back and takes the new ones; so does changing
+`batchSizeGallons` while the session is on brew day. If the new amounts are
+short it returns `409` with `shortages`, as above, and changes nothing.
+`DELETE /api/brew-sessions/:id` gives the stock back for a session still on
+brew day. Setting `status` to `packaged` unassigns any sensor
 on the session. Setting `status` from `conditioning` back to `fermenting` while
 auto-advance is on for the batch also sets `autoAdvanceToConditioning` to
 `false`, unless the same request sets it.
@@ -1843,7 +2036,7 @@ Each of these follows the same `GET`/`PUT` pattern, returning and accepting the 
 | Endpoint | Body | Notes |
 |----------|------|-------|
 | `/api/settings/inventory-enforcement` | `{ "enabled": boolean }` | Blocks starting a brew day if required ingredients aren't in stock |
-| `/api/settings/reading-retention` | `{ "days": 0 \| 90 \| 180 \| 365 \| 730 \| null }` | Nightly, deletes readings older than N days that belong to packaged sessions, and sensor readings not tied to any session; `0`/`null` keeps forever |
+| `/api/settings/reading-retention` | `{ "days": 0 \| 90 \| 180 \| 365 \| 730 \| null }` | Nightly retention. `days`: readings older than N days from packaged sessions (default off). `unassignedDays` (`0`, `7`, `14`, `30`, `90` or `null`): sensor readings tied to no session (default 30). An omitted field is left unchanged; `0`/`null` keeps forever. Each sensor's newest reading is always kept. GET returns both |
 | `/api/settings/brewery-name` | `{ "name": string \| null }` | Shown in the UI header |
 | `/api/settings/default-readings-shown` | `{ "count": 5 \| 10 \| 25 \| 50 \| 100 }` | Default number of readings shown on a fresh fermentation chart |
 | `/api/settings/brew-layout` | `{ "order": ["water", "dryHops", "tasting", …], "hidden": ["heatingCooling"] }` | The brew page's cards top to bottom, and the ones hidden. Sections: `water`, `dryHops`, `tasting`, `recipeAsBrewed`, `stageHistory`, `tempControl`, `heatingCooling`, `telemetry`, `sensors`, `sensorReadings`, `fermentationChart`, `referenceCharts`, `readings`. An unknown section is a `400`; one left out of `order` keeps its default place, so `GET` always lists all of them |
@@ -1922,7 +2115,7 @@ Passwords are never returned; responses carry `hasPassword` instead. Once a prob
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/flows` | List flows. Each includes `kind` (`temperature` \| `schedule`, or `null` while invalid), `problems` (`[{ nodeId, message }]`), the relays it switches (`relayDeviceIds`), the recipes it's linked to (`recipeIds`), `lastError` and `lastRun` |
+| GET | `/api/flows` | List flows. Each includes `kind` (`temperature` \| `schedule`; `null` while the graph itself has problems, but still set when the only problems are a relay another flow controls or recipe links on a schedule flow), `problems` (`[{ nodeId, message }]`), the relays it switches (`relayDeviceIds`), the recipes it's linked to (`recipeIds`), `lastError` and `lastRun` |
 | POST | `/api/flows` | Create a flow — body `{ "name": string, "description"?: string, "graph": FlowGraph, "recipeIds"?: number[] }`. New flows start turned off, so a half-built graph can be saved. Unknown recipe ids → `400` |
 | GET | `/api/flows/:id` | Get one flow |
 | PUT | `/api/flows/:id` | Update any of `name`, `description`, `graph`, `recipeIds` (replaces the links). A flow that is on only accepts changes that leave it with no problems (`400` with `problems`). Only temperature flows can be linked to recipes |
@@ -2032,6 +2225,9 @@ and `rollback` and `reboot` return `409`.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/admin/version` | Current commit hash/branch/message, whether an update is available, and update-lock state |
+| GET | `/api/admin/error-log?level=&limit=&before=` | Warnings and errors from the server log, newest first, as `{ entries: [{ id, at, level, message, context }], total }`. `level=error` shows errors only (fatal included); `limit` defaults to 200, max 1000; `before` (ISO time) pages back. Kept 30 days, at most 5,000; secrets are removed before storing. `id` is `null` for entries not yet saved |
+| DELETE | `/api/admin/error-log` | Delete every entry; returns `{ deleted }` |
+| GET | `/api/admin/error-log/export` | Download the troubleshooting file (`text/plain` attachment): version, runtime, system and database details, what's set up (counts and on/off only), and the last 30 days of warnings and errors, at most 1,000 |
 | POST | `/api/admin/update` | Start an in-app update (pull, install, migrate, build, restart). Returns `409` while backup coverage is below 100% or another update, rollback or HTTPS job is running |
 | GET | `/api/admin/update-log` | The last 200 lines of the update log, as `{ "log": string }` |
 | GET | `/api/admin/release-notes` | GitHub release notes, annotated with whether each release is newer than what's currently running |
@@ -2056,6 +2252,43 @@ and `rollback` and `reboot` return `409`.
 | PUT | `/api/admin/auth/status` | Enable/disable lockdown — body `{ "required": boolean }` (requires at least one token to enable) |
 | POST | `/api/admin/auth/tokens` | Create a token — body `{ "name": string, "scope"?: "read" \| "write" }`. The plaintext token is only returned once, in this response |
 | DELETE | `/api/admin/auth/tokens/:id` | Delete a token (auto-disables lockdown if it was the last one) |
+
+---
+
+### Sign-in and accounts
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/auth/me` | `{ signInRequired, user }`: whether sign-in is on, and the account this browser is signed in as (or `null`). Always open |
+| POST | `/api/auth/login` | Sign in — body `{ "username", "password" }`. Sets the `fermentos_session` cookie (HttpOnly, 30 days). `401` for a wrong username or password, `429` with `Retry-After` after repeated failures. Always open |
+| POST | `/api/auth/logout` | Sign this browser out. Always open |
+| POST | `/api/auth/logout-everywhere` | End every session for the signed-in account, this one included |
+| PUT | `/api/auth/password` | Change your own password — body `{ "currentPassword", "newPassword" }`. Signs your other devices out |
+| GET | `/api/admin/auth/users` | The accounts, oldest first (no password hashes) |
+| POST | `/api/admin/auth/users` | Add an account — body `{ "username", "password" }`. Usernames are up to 40 letters, digits, dots, dashes or underscores, stored lowercased; passwords need 8 or more characters. `409` if the name is taken |
+| DELETE | `/api/admin/auth/users/:id` | Remove an account, signing it out everywhere. `400` for the last account while sign-in is on |
+| PUT | `/api/admin/auth/users/:id/password` | Set an account's password — body `{ "password" }`. Signs it out everywhere |
+| PUT | `/api/admin/auth/sign-in` | Turn sign-in on or off — body `{ "required": boolean }`. Turning it on needs an account and a request signed in as one |
+
+With sign-in on, a request that isn't signed in and carries no valid token gets
+`401 { "error": "Sign in required", "signIn": true }`. The `signIn` flag is how
+the web UI tells it apart from the token lockdown's `401`, and brings the
+sign-in screen back when a session ends.
+
+---
+
+### Taps and Kegerator Mode
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/taps` | The taps in handle order: `{ id, position, label, tappedAt, batch }`, where `batch` is `{ id, recipeName, packagedDate, packagingMethod }` or `null` for an empty tap |
+| POST | `/api/taps` | Add an empty tap after the last one — optional body `{ "label" }`. Up to 24 taps |
+| PUT | `/api/taps/:id` | Body `{ "label"?, "brewSessionId"? }`. A batch id puts that batch on the tap (taking it off any other) and sets `tappedAt` to today; `null` empties the tap. `400` if the batch isn't packaged |
+| DELETE | `/api/taps/:id` | Remove a tap; the taps after it move up one |
+| GET | `/api/taps/settings` | `{ theme, showBrewing, bubbles }` |
+| PUT | `/api/taps/settings` | Body `{ "theme"?: "plain" | "pub" | "modern", "showBrewing"?: boolean, "bubbles"?: boolean }`; any of them. Returns the saved settings |
+| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, theme, taps: [{ position, label, beer }], brewing, bubbles }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. `brewing` is empty unless Show what's brewing is on; then each entry is `{ name, style, status, stageSince, originalGravity, unit, tempRange, points: [{ at, temp, gravity }] }`, at most three brews and 200 points each. Always open |
+| GET | `/api/tap-board/photo/:position` | The photo of the batch on that tap. `404` for an empty tap or no photo. Always open |
 
 ---
 

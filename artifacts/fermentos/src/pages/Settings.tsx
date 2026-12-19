@@ -20,6 +20,8 @@ import {
   Bell,
   ShieldCheck,
   LayoutList,
+  Users,
+  AlertTriangle,
 } from "lucide-react";
 import { SystemHealthPanel } from "@/components/SystemHealthPanel";
 import { BreweryNamePanel } from "./settings/brewing/BreweryNamePanel";
@@ -32,7 +34,9 @@ import { ReadingRetentionPanel } from "./settings/brewing/ReadingRetentionPanel"
 import { FermentTempPanel } from "./settings/brewing/FermentTempPanel";
 import { NotificationsPanel } from "./settings/brewing/NotificationsPanel";
 import { SystemUpdatePanel } from "./settings/system/updates/SystemUpdatePanel";
+import { ErrorLogPanel } from "./settings/system/updates/ErrorLogPanel";
 import { ApiAccessPanel } from "./settings/system/ApiAccessPanel";
+import { AccountsPanel } from "./settings/system/AccountsPanel";
 import { HttpsPanel } from "./settings/system/HttpsPanel";
 import { ISpindelPanel } from "./settings/system/integrations/ISpindelPanel";
 import { HomeAssistantPanel } from "./settings/system/integrations/HomeAssistantPanel";
@@ -170,7 +174,7 @@ export default function Settings() {
                 <h2 className="text-sm font-semibold text-foreground">Reading Retention</h2>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Automatically delete old fermentation and sensor readings from packaged sessions to keep your database small.
+                Automatically delete old readings from packaged batches and unassigned sensors to keep your database small.
               </p>
             </div>
             <div className="p-4">
@@ -256,6 +260,7 @@ export default function Settings() {
 
           {/* Updates — version, update actions, release notes, rollback/history only */}
           {systemSection === "updates" && (
+            <div className="space-y-4">
             <div className="bg-card border border-card-border rounded-lg">
               <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 text-muted-foreground" />
@@ -268,18 +273,47 @@ export default function Settings() {
                 <SystemUpdatePanel />
               </div>
             </div>
+
+            {/* Error log — warnings and errors, and the troubleshooting export */}
+            <div className="bg-card border border-card-border rounded-lg">
+              <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-muted-foreground" />
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Error log</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">Warnings and errors from the last 30 days. Export them to send for troubleshooting.</p>
+                </div>
+              </div>
+              <div className="p-4">
+                <ErrorLogPanel />
+              </div>
+            </div>
+            </div>
           )}
 
           {/* Connectivity — API tokens, webhooks, MQTT, device integrations */}
           {systemSection === "connectivity" && (
             <div className="space-y-4">
+              {/* Accounts — web UI sign-in */}
+              <div className="bg-card border border-card-border rounded-lg">
+                <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
+                  <Users className="w-4 h-4 text-muted-foreground" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">Accounts</h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">Who can sign in to this web UI, and whether they have to. Off by default: anyone who can reach this page can use it.</p>
+                  </div>
+                </div>
+                <div className="p-4">
+                  <AccountsPanel />
+                </div>
+              </div>
+
               {/* API Access — functional today */}
               <div className="bg-card border border-card-border rounded-lg">
                 <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
                   <Lock className="w-4 h-4 text-muted-foreground" />
                   <div>
                     <h2 className="text-sm font-semibold text-foreground">API Access</h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">Manage bearer tokens for external clients — scripts, Home Assistant, mobile apps. Browser sessions from this UI are always allowed.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Manage bearer tokens for external clients — scripts, Home Assistant, mobile apps. Browser sessions from this UI are allowed, or with sign-in on, signed-in ones. Sign-in also blocks external clients without a token.</p>
                   </div>
                 </div>
                 <div className="p-4">

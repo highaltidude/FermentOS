@@ -10,6 +10,8 @@ import { startDevicePoller } from "./services/devicePoller";
 import { startFlowEngine, RELAY_HEARTBEAT_SEC } from "./services/flowEngine";
 import { closeStaleRelayRuns } from "./services/relayRuns";
 import { isNodeSupported, MIN_NODE_MAJOR } from "./lib/nodeVersion";
+import { startErrorLogFlusher } from "./services/errorLog";
+import { pool } from "@workspace/db";
 
 if (!isNodeSupported()) {
   logger.warn(
@@ -17,6 +19,16 @@ if (!isNodeSupported()) {
     `Node.js ${process.version} is older than FermentOS supports (${MIN_NODE_MAJOR} or newer). Kit-sheet PDF import will not work; upgrade Node.js.`,
   );
 }
+
+// An idle connection dropped by Postgres (a restart, an upgrade, the
+// container stopping) is reported on the pool. Without a handler Node treats
+// it as unhandled and the whole app exits; the pool replaces the connection on
+// the next query, so logging it is enough.
+pool.on("error", (err) => logger.error({ err }, "Lost a database connection; it will reconnect on the next query"));
+
+// Warnings and errors are captured from the first log line; this saves them
+// to the database for Settings → Updates.
+startErrorLogFlusher();
 
 const rawPort = process.env["PORT"];
 

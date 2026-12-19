@@ -82,6 +82,12 @@ export const offFlavorEnum = [
   "light_struck",
 ] as const;
 
+/** One inventory row a batch drew down, and by how much. */
+export interface InventoryDeduction {
+  inventoryId: number;
+  amount: number;
+}
+
 export const brewSessionsTable = pgTable("brew_sessions", {
   id: serial("id").primaryKey(),
   recipeId: integer("recipe_id").references(() => recipesTable.id, { onDelete: "set null" }),
@@ -140,6 +146,13 @@ export const brewSessionsTable = pgTable("brew_sessions", {
   // The recipe as brewed. Taken when the session is created and again when it
   // leaves brew_day; null for sessions from before version history.
   recipeSnapshot: jsonb("recipe_snapshot").$type<RecipeSnapshot>(),
+  // What this batch took from inventory when ingredient enforcement was on,
+  // so it can be given back if the batch is deleted on brew day or re-taken
+  // when its recipe, version or brew-day batch size changes. Not foreign
+  // keys: a stock row deleted since is just skipped on the way back. Null
+  // when nothing was taken on record (enforcement off, no recipe, or a batch
+  // from before this was kept); [] when enforcement was on but nothing matched.
+  inventoryDeductions: jsonb("inventory_deductions").$type<InventoryDeduction[]>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

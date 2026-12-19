@@ -19,6 +19,7 @@ import { parseKitSheet } from "../lib/kitSheet";
 import { parseBeerXml } from "../lib/beerXml";
 import { getUnitSystem } from "../services/unitSystem";
 import { normalizeIngredientVariants, normalizeRecipeVariants } from "../lib/recipeVariants";
+import { scaleFactor, scaleIngredients, scaleWater } from "../lib/recipeScale";
 import { extractPdfTextItems, PdfEngineUnavailableError } from "../services/pdfText";
 import { isNodeSupported, MIN_NODE_MAJOR } from "../lib/nodeVersion";
 import { reloadFlows } from "../services/flowEngine";
@@ -186,7 +187,16 @@ router.post("/recipes/:id/fork", async (req, res) => {
   if (!parent) return res.status(404).json({ error: "Recipe not found" });
 
   const { id: _id, createdAt: _created, updatedAt: _updated, ...fields } = parent;
-  const name = body.data.name?.trim() || nextVersionName(parent.name);
+  // A scaled copy: every amount by the same ratio, so OG, IBU and colour hold.
+  const targetGallons = body.data.batchSizeGallons;
+  const factor = scaleFactor(parent.batchSizeGallons, targetGallons);
+  const scaled = targetGallons != null && factor !== 1;
+  if (scaled) {
+    fields.batchSizeGallons = targetGallons;
+    if (fields.water) fields.water = scaleWater(fields.water, factor);
+  }
+  const name =
+    body.data.name?.trim() || (scaled ? `${parent.name} (${Math.round(targetGallons * 100) / 100} gal)` : nextVersionName(parent.name));
 
   // One transaction, like import: the fork arrives whole or not at all.
   const { fork, linkedFlows } = await db.transaction(async (tx) => {
@@ -201,7 +211,9 @@ router.post("/recipes/:id/fork", async (req, res) => {
       tx.select().from(flowRecipesTable).where(eq(flowRecipesTable.recipeId, id)),
     ]);
     if (ingredients.length > 0) {
-      await tx.insert(recipeIngredientsTable).values(ingredients.map(({ id: _i, ...i }) => ({ ...i, recipeId: forkId })));
+      await tx
+        .insert(recipeIngredientsTable)
+        .values(scaleIngredients(ingredients, factor).map(({ id: _i, ...i }) => ({ ...i, recipeId: forkId })));
     }
     if (steps.length > 0) {
       await tx.insert(recipeStepsTable).values(steps.map(({ id: _s, ...s }) => ({ ...s, recipeId: forkId })));
@@ -216,7 +228,7 @@ router.post("/recipes/:id/fork", async (req, res) => {
   if (linkedFlows > 0) {
     await reloadFlows().catch((err) => req.log.error({ err }, "Failed to reload flows after fork"));
   }
-  req.log.info({ recipeId: id, forkId: fork.id }, "Recipe forked");
+  req.log.info({ recipeId: id, forkId: fork.id, factor }, "Recipe forked");
   return res.status(201).json({ ...fork, avgScore: null, ratedBatchCount: 0, batchCount: 0 });
 });
 

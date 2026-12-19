@@ -13,7 +13,21 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
+      # GitHub's GraphQL API occasionally fails release-please's commit-history
+      # query with a server-side error, and a re-run a minute later works (#154).
+      # Try once more before failing the job, so the release PR doesn't quietly
+      # miss the commits just pushed.
       - uses: googleapis/release-please-action@v5
+        id: release
+        continue-on-error: true
+        with:
+          target-branch: main
+          config-file: .github/release-please/config-main.json
+          manifest-file: .github/release-please/manifest-main.json
+      - if: steps.release.outcome == 'failure'
+        run: sleep 30
+      - if: steps.release.outcome == 'failure'
+        uses: googleapis/release-please-action@v5
         with:
           target-branch: main
           config-file: .github/release-please/config-main.json

@@ -1,11 +1,16 @@
 import { Router } from "express";
-import { eq, desc } from "drizzle-orm";
-import { db, apiTokensTable } from "@workspace/db";
+import { eq, desc, asc } from "drizzle-orm";
+import { db, apiTokensTable, usersTable } from "@workspace/db";
+import { CreateUserBody, ResetUserPasswordBody, SetSignInRequiredBody } from "@workspace/api-zod";
 import {
   isAuthRequired,
   setAuthRequired,
   generateToken,
+  signedInUser,
 } from "../middlewares/apiAuth";
+import { deleteUserSessions, isSignInRequired, setSignInRequired } from "../services/userSessions";
+import { hashPassword, normalizeUsername, passwordProblem } from "../lib/passwords";
+import { parseIdParam } from "../lib/http";
 
 const router = Router();
 
@@ -79,6 +84,96 @@ router.delete("/tokens/:id", async (req, res): Promise<void> => {
   }
 
   res.status(204).send();
+});
+
+// ── Web UI accounts and sign-in ─────────────────────────────────────────────
+
+const userColumns = {
+  id: usersTable.id,
+  username: usersTable.username,
+  createdAt: usersTable.createdAt,
+  lastLoginAt: usersTable.lastLoginAt,
+};
+
+// GET /api/admin/auth/users
+router.get("/users", async (_req, res) => {
+  res.json(await db.select(userColumns).from(usersTable).orderBy(asc(usersTable.createdAt), asc(usersTable.id)));
+});
+
+// POST /api/admin/auth/users   { username, password }
+router.post("/users", async (req, res): Promise<void> => {
+  const problem = passwordProblem(req.body?.password);
+  if (problem) { res.status(400).json({ error: problem }); return; }
+  const body = CreateUserBody.safeParse(req.body);
+  const username = body.success ? normalizeUsername(body.data.username) : null;
+  if (!body.success || !username) {
+    res.status(400).json({ error: "Usernames are up to 40 letters, digits, dots, dashes or underscores" });
+    return;
+  }
+  const [taken] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, username));
+  if (taken) { res.status(409).json({ error: `There is already an account called ${username}` }); return; }
+
+  const [row] = await db
+    .insert(usersTable)
+    .values({ username, passwordHash: await hashPassword(body.data.password) })
+    .returning(userColumns);
+  req.log.info({ username }, "Account added");
+  res.status(201).json(row);
+});
+
+// DELETE /api/admin/auth/users/:id
+router.delete("/users/:id", async (req, res): Promise<void> => {
+  const id = parseIdParam(req, res);
+  if (id === undefined) return;
+  if (await isSignInRequired()) {
+    const users = await db.select({ id: usersTable.id }).from(usersTable).limit(2);
+    if (users.length === 1 && users[0]!.id === id) {
+      res.status(400).json({ error: "This is the only account. Turn sign-in off before removing it." });
+      return;
+    }
+  }
+  // Its sessions go with it (cascade).
+  await db.delete(usersTable).where(eq(usersTable.id, id));
+  res.status(204).send();
+});
+
+// PUT /api/admin/auth/users/:id/password   { password }
+router.put("/users/:id/password", async (req, res): Promise<void> => {
+  const id = parseIdParam(req, res);
+  if (id === undefined) return;
+  const problem = passwordProblem(req.body?.password);
+  if (problem) { res.status(400).json({ error: problem }); return; }
+  const body = ResetUserPasswordBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Invalid request body" }); return; }
+
+  const [row] = await db
+    .update(usersTable)
+    .set({ passwordHash: await hashPassword(body.data.password) })
+    .where(eq(usersTable.id, id))
+    .returning({ id: usersTable.id });
+  if (!row) { res.status(404).json({ error: "No such account" }); return; }
+  // Signed out everywhere, except this browser when it is resetting its own.
+  const signed = signedInUser(res);
+  await deleteUserSessions(id, signed?.id === id ? signed.sessionId : undefined);
+  res.status(204).send();
+});
+
+// PUT /api/admin/auth/sign-in   { required }
+router.put("/sign-in", async (req, res): Promise<void> => {
+  const body = SetSignInRequiredBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Invalid request body" }); return; }
+  if (body.data.required) {
+    const [anyUser] = await db.select({ id: usersTable.id }).from(usersTable).limit(1);
+    if (!anyUser) { res.status(400).json({ error: "Add an account before turning sign-in on." }); return; }
+    // Only a signed-in browser can turn it on, so whoever does is never shut out.
+    if (!signedInUser(res)) {
+      res.status(400).json({ error: "Sign in with one of the accounts before turning sign-in on." });
+      return;
+    }
+  }
+  await setSignInRequired(body.data.required);
+  req.log.info({ required: body.data.required }, "Web UI sign-in changed");
+  res.json({ required: body.data.required });
 });
 
 export default router;

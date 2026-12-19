@@ -36,7 +36,401 @@ tags:
     description: Shelly devices FermentOS polls and switches (Gen1, and Gen2+ including The Pill)
   - name: system
     description: Host system stats and health history
+  - name: auth
+    description: Signing in to the web UI, and the accounts that can
+  - name: taps
+    description: The kegerator's taps, and the Kegerator Mode board
 paths:
+  /taps:
+    get:
+      operationId: listTaps
+      tags: [taps]
+      summary: The kegerator's taps in handle order, with the batch on each
+      responses:
+        "200":
+          description: Taps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Tap"
+    post:
+      operationId: addTap
+      tags: [taps]
+      summary: Add an empty tap after the last one
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddTapBody"
+      responses:
+        "201":
+          description: The new tap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tap"
+        "400":
+          description: Invalid input, or already at the tap limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /taps/settings:
+    get:
+      operationId: getTapSettings
+      tags: [taps]
+      summary: Kegerator Mode's theme, and whether it shows what's brewing
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TapSettings"
+    put:
+      operationId: updateTapSettings
+      tags: [taps]
+      summary: Change Kegerator Mode's theme, or whether it shows what's brewing
+      description: Send either or both; the other is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTapSettingsBody"
+      responses:
+        "200":
+          description: The saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TapSettings"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /taps/{id}:
+    put:
+      operationId: updateTap
+      tags: [taps]
+      summary: Rename a tap, put a packaged batch on it, or empty it (kicked)
+      description: >-
+        A batch already on another tap moves to this one. Only packaged
+        batches can go on a tap.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTapBody"
+      responses:
+        "200":
+          description: The updated tap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tap"
+        "400":
+          description: Invalid input, or the batch isn't packaged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tap or batch not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteTap
+      tags: [taps]
+      summary: Remove a tap; the taps after it move up one
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: Tap not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tap-board:
+    get:
+      operationId: getTapBoard
+      tags: [taps]
+      summary: What's on tap, for Kegerator Mode
+      description: >-
+        Open without sign-in or an API token, so a wall tablet needs no
+        account. Read-only, and carries only what a guest would see.
+      responses:
+        "200":
+          description: The tap board
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TapBoard"
+
+  /tap-board/photo/{position}:
+    get:
+      operationId: getTapBoardPhoto
+      tags: [taps]
+      summary: The photo of the batch on a tap, for Kegerator Mode
+      description: Open without sign-in, like the board itself.
+      parameters:
+        - name: position
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The photo
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Empty tap, or no photo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Whether sign-in is on, and who this browser is signed in as
+      description: Open to everyone, so the sign-in screen can ask.
+      responses:
+        "200":
+          description: Sign-in state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMe"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Sign in, setting a 30-day session cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMe"
+        "400":
+          description: Username or password missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Wrong username or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many failed attempts; the body's error says how long to wait
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Sign this browser out
+      responses:
+        "204":
+          description: Signed out
+
+  /auth/logout-everywhere:
+    post:
+      operationId: logoutEverywhere
+      tags: [auth]
+      summary: Sign the signed-in account out on every device, this one included
+      responses:
+        "204":
+          description: Signed out everywhere
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/password:
+    put:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change your own password; signs your other devices out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordBody"
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          description: The new password isn't acceptable, or the current one is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/users:
+    get:
+      operationId: listUsers
+      tags: [auth]
+      summary: Accounts that can sign in to the web UI
+      responses:
+        "200":
+          description: Accounts, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuthUser"
+    post:
+      operationId: createUser
+      tags: [auth]
+      summary: Add an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: Account added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Username or password not acceptable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: That username is taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/users/{id}:
+    delete:
+      operationId: deleteUser
+      tags: [auth]
+      summary: Remove an account, signing it out everywhere
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Removed
+        "400":
+          description: The last account can't be removed while sign-in is on
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/users/{id}/password:
+    put:
+      operationId: resetUserPassword
+      tags: [auth]
+      summary: Set an account's password, signing it out everywhere
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordBody"
+      responses:
+        "204":
+          description: Password set
+        "400":
+          description: The password isn't acceptable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/sign-in:
+    put:
+      operationId: setSignInRequired
+      tags: [auth]
+      summary: Turn web UI sign-in on or off
+      description: >-
+        Turning it on needs at least one account, and the request has to come
+        from a browser signed in as one, so nobody can lock themselves out.
+        Turning it off keeps the accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetSignInBody"
+      responses:
+        "200":
+          description: The new setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetSignInBody"
+        "400":
+          description: No accounts yet, or this browser isn't signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -614,6 +1008,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BrewSession"
+        "409":
+          description: >-
+            Ingredient enforcement is on and inventory is short for the recipe.
+            The body also carries `shortages`, one entry per ingredient that is short.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /brew-sessions/{id}:
     get:
@@ -654,6 +1056,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BrewSession"
+        "409":
+          description: >-
+            Ingredient enforcement is on and inventory is short for the new recipe, version or brew-day batch size. Nothing is
+            changed: the batch keeps its earlier deduction. The
+            body also carries `shortages`, one entry per ingredient that is short.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Not found
           content:
@@ -664,6 +1075,9 @@ paths:
       operationId: deleteBrewSession
       tags: [brew-sessions]
       summary: Delete a brew session
+      description: >-
+        A batch still on brew day gives back the stock ingredient enforcement
+        took for it. Past brew day the ingredients were used, so stock stays as is.
       parameters:
         - $ref: "#/components/parameters/IdParam"
       responses:
@@ -1916,6 +2330,74 @@ paths:
                 items:
                   $ref: "#/components/schemas/SystemHealthSample"
 
+  /admin/error-log:
+    get:
+      operationId: listErrorLog
+      tags: [system]
+      summary: Warnings and errors from the server log, newest first
+      description: >-
+        Kept 30 days (at most 5,000). Passwords, tokens and keys are removed
+        before anything is stored. Entries from the last few seconds, or from
+        while the database was unreachable, have a null id.
+      parameters:
+        - name: level
+          in: query
+          required: false
+          description: "error: errors only (including fatal). Omit for warnings and errors."
+          schema:
+            type: string
+            enum: [warn, error]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+        - name: before
+          in: query
+          required: false
+          description: Only entries before this time, for paging back.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: A page of the error log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorLogPage"
+    delete:
+      operationId: clearErrorLog
+      tags: [system]
+      summary: Delete every error log entry
+      responses:
+        "200":
+          description: How many entries were deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearErrorLogResult"
+
+  /admin/error-log/export:
+    get:
+      operationId: exportErrorLog
+      tags: [system]
+      summary: Download a troubleshooting file
+      description: >-
+        Plain text: version, runtime, system and database details, which
+        features are set up (counts and on/off only), and the last 30 days of
+        warnings and errors. Passwords, tokens, keys and cookies are removed.
+      responses:
+        "200":
+          description: The diagnostics file, as an attachment
+          content:
+            text/plain:
+              schema:
+                type: string
+
   /admin/https:
     get:
       operationId: getHttpsStatus
@@ -2437,6 +2919,47 @@ components:
       schema:
         type: integer
   schemas:
+    ErrorLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+          description: Null until the entry is saved to the database.
+        at:
+          type: string
+          format: date-time
+        level:
+          type: string
+          enum: [warn, error, fatal]
+        message:
+          type: string
+        context:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: What was logged with the message, such as the error and its stack, scrubbed of secrets.
+      required: [id, at, level, message, context]
+
+    ErrorLogPage:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorLogEntry"
+        total:
+          type: integer
+          description: Entries matching the level filter, across all pages.
+      required: [entries, total]
+
+    ClearErrorLogResult:
+      type: object
+      properties:
+        deleted:
+          type: integer
+      required: [deleted]
+
     FlowGraph:
       type: object
       description: >-
@@ -2543,7 +3066,11 @@ components:
           type: string
           enum: [temperature, schedule]
           nullable: true
-          description: Decided by the trigger; null while the graph has problems
+          description: >-
+            Decided by the trigger. Null while the graph itself has problems.
+            Still set when the only problems are a relay another enabled flow
+            controls, or recipe links on a schedule flow, so check problems
+            before turning a flow on.
         problems:
           type: array
           items:
@@ -2952,6 +3479,304 @@ components:
           type: string
       required: [error]
 
+    TapBatch:
+      type: object
+      description: The batch on a tap, as the Taps page lists it.
+      properties:
+        id:
+          type: integer
+        recipeName:
+          type: string
+        packagedDate:
+          type: string
+          format: date
+          nullable: true
+        packagingMethod:
+          type: string
+          enum: [keg, bottle]
+          nullable: true
+      required: [id, recipeName, packagedDate, packagingMethod]
+
+    Tap:
+      type: object
+      properties:
+        id:
+          type: integer
+        position:
+          type: integer
+        label:
+          type: string
+          nullable: true
+        tappedAt:
+          type: string
+          format: date
+          nullable: true
+        batch:
+          allOf:
+            - $ref: "#/components/schemas/TapBatch"
+          nullable: true
+      required: [id, position, label, tappedAt, batch]
+
+    AddTapBody:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 40
+          nullable: true
+
+    UpdateTapBody:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 40
+          nullable: true
+        brewSessionId:
+          type: integer
+          nullable: true
+          description: The batch to put on the tap; null empties it.
+
+    TapBeer:
+      type: object
+      properties:
+        name:
+          type: string
+        style:
+          type: string
+          nullable: true
+        abv:
+          type: number
+          nullable: true
+        ibu:
+          type: number
+          nullable: true
+        srm:
+          type: number
+          nullable: true
+        originalGravity:
+          type: number
+          nullable: true
+        finalGravity:
+          type: number
+          nullable: true
+        tastingNotes:
+          type: string
+          nullable: true
+        tappedAt:
+          type: string
+          format: date
+          nullable: true
+        packagedDate:
+          type: string
+          format: date
+          nullable: true
+        hasPhoto:
+          type: boolean
+      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto]
+
+    TapBoardTap:
+      type: object
+      properties:
+        position:
+          type: integer
+        label:
+          type: string
+          nullable: true
+        beer:
+          allOf:
+            - $ref: "#/components/schemas/TapBeer"
+          nullable: true
+      required: [position, label, beer]
+
+    TapBoard:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+          description: The brewery name from Settings, if one is set.
+        taps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TapBoardTap"
+        theme:
+          $ref: "#/components/schemas/KegeratorTheme"
+        brewing:
+          type: array
+          description: >-
+            Batches fermenting or conditioning, newest first and at most three,
+            when Show what's brewing is on; otherwise empty.
+          items:
+            $ref: "#/components/schemas/TapBoardBrew"
+        bubbles:
+          type: boolean
+          description: Whether the glasses have rising bubbles.
+      required: [title, taps, theme, brewing, bubbles]
+
+    TapBoardBrew:
+      type: object
+      properties:
+        name:
+          type: string
+        style:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [fermenting, conditioning]
+        stageSince:
+          type: string
+          format: date-time
+          description: When the batch entered its current stage.
+        originalGravity:
+          type: number
+          nullable: true
+        unit:
+          type: string
+          enum: [F, C]
+          description: The unit of every temperature here, from the fermentation temperature setting.
+        tempRange:
+          type: object
+          nullable: true
+          description: The stage's temperature range, when one is set.
+          properties:
+            min:
+              type: number
+              nullable: true
+            max:
+              type: number
+              nullable: true
+          required: [min, max]
+        points:
+          type: array
+          description: Readings oldest first, averaged down to at most 200 points.
+          items:
+            $ref: "#/components/schemas/TapBoardReading"
+      required: [name, style, status, stageSince, originalGravity, unit, tempRange, points]
+
+    TapBoardReading:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        temp:
+          type: number
+          nullable: true
+        gravity:
+          type: number
+          nullable: true
+      required: [at, temp, gravity]
+
+    KegeratorTheme:
+      type: string
+      enum: [plain, pub, modern]
+      description: >-
+        How Kegerator Mode looks. plain is the default; pub is an English pub,
+        in wood, green and brass; modern is frosted glass lit by each beer's colour.
+
+    TapSettings:
+      type: object
+      properties:
+        theme:
+          $ref: "#/components/schemas/KegeratorTheme"
+        showBrewing:
+          type: boolean
+          description: Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.
+        bubbles:
+          type: boolean
+          description: >-
+            Whether the glasses in Kegerator Mode have rising bubbles. On unless
+            turned off; a device set to reduce motion never shows them.
+      required: [theme, showBrewing, bubbles]
+
+    UpdateTapSettingsBody:
+      type: object
+      properties:
+        theme:
+          $ref: "#/components/schemas/KegeratorTheme"
+        showBrewing:
+          type: boolean
+        bubbles:
+          type: boolean
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, username, createdAt, lastLoginAt]
+
+    AuthMe:
+      type: object
+      properties:
+        signInRequired:
+          type: boolean
+        user:
+          description: The account this browser is signed in as, or null
+          allOf:
+            - $ref: "#/components/schemas/AuthUser"
+          nullable: true
+      required: [signInRequired, user]
+
+    LoginBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+
+    ChangePasswordBody:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 200
+      required: [currentPassword, newPassword]
+
+    CreateUserBody:
+      type: object
+      properties:
+        username:
+          type: string
+          description: Letters, digits, dots, dashes and underscores; up to 40 characters, stored lowercased
+        password:
+          type: string
+          minLength: 8
+          maxLength: 200
+      required: [username, password]
+
+    ResetPasswordBody:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 8
+          maxLength: 200
+      required: [password]
+
+    SetSignInBody:
+      type: object
+      properties:
+        required:
+          type: boolean
+      required: [required]
+
     HttpsStatus:
       type: object
       properties:
@@ -3256,7 +4081,11 @@ components:
       properties:
         name:
           type: string
-          description: Name for the fork. Defaults to the parent's name with the next version number, e.g. "Pale Ale v2".
+          description: Name for the fork. Defaults to the parent's name with the next version number, e.g. "Pale Ale v2", or with the new batch size when scaling, e.g. "Pale Ale (10 gal)".
+        batchSizeGallons:
+          type: number
+          exclusiveMinimum: 0
+          description: Scale the fork to this batch size. Ingredient amounts and water salts change by the same ratio; whole items such as yeast packs round up. Gravity, IBU and colour are copied unchanged.
 
     RecipeSnapshotIngredient:
       type: object
@@ -4591,14 +5420,25 @@ components:
         days:
           type: integer
           nullable: true
-      required: [days]
+          description: Days to keep readings from packaged batches; null keeps them forever
+        unassignedDays:
+          type: integer
+          nullable: true
+          description: Days to keep sensor readings tied to no brew session (default 30); null keeps them forever
+      required: [days, unassignedDays]
 
     ReadingRetentionBody:
       type: object
+      description: Send either field or both; an omitted field is left unchanged
       properties:
         days:
           type: integer
           nullable: true
+          description: 0 or null keeps forever; otherwise 90, 180, 365 or 730
+        unassignedDays:
+          type: integer
+          nullable: true
+          description: 0 or null keeps forever; otherwise 7, 14, 30 or 90
 
     DefaultReadingsShownResponse:
       type: object

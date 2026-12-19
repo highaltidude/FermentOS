@@ -8,6 +8,391 @@
 import * as zod from "zod";
 
 /**
+ * @summary The kegerator's taps in handle order, with the batch on each
+ */
+export const ListTapsResponseItem = zod.object({
+  id: zod.int(),
+  position: zod.int(),
+  label: zod.string().nullable(),
+  tappedAt: zod.iso.date().nullable(),
+  batch: zod.union([
+    zod
+      .object({
+        id: zod.int(),
+        recipeName: zod.string(),
+        packagedDate: zod.iso.date().nullable(),
+        packagingMethod: zod
+          .union([zod.literal("keg"), zod.literal("bottle"), zod.literal(null)])
+          .nullable(),
+      })
+      .describe("The batch on a tap, as the Taps page lists it."),
+    zod.null(),
+  ]),
+});
+export const ListTapsResponse = zod.array(ListTapsResponseItem);
+
+/**
+ * @summary Add an empty tap after the last one
+ */
+export const addTapBodyLabelMax = 40;
+
+export const AddTapBody = zod.object({
+  label: zod.string().max(addTapBodyLabelMax).nullish(),
+});
+
+export const AddTapResponse = zod.object({
+  id: zod.int(),
+  position: zod.int(),
+  label: zod.string().nullable(),
+  tappedAt: zod.iso.date().nullable(),
+  batch: zod.union([
+    zod
+      .object({
+        id: zod.int(),
+        recipeName: zod.string(),
+        packagedDate: zod.iso.date().nullable(),
+        packagingMethod: zod
+          .union([zod.literal("keg"), zod.literal("bottle"), zod.literal(null)])
+          .nullable(),
+      })
+      .describe("The batch on a tap, as the Taps page lists it."),
+    zod.null(),
+  ]),
+});
+
+/**
+ * @summary Kegerator Mode's theme, and whether it shows what's brewing
+ */
+export const GetTapSettingsResponse = zod.object({
+  theme: zod
+    .enum(["plain", "pub", "modern"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  showBrewing: zod
+    .boolean()
+    .describe(
+      "Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.",
+    ),
+  bubbles: zod
+    .boolean()
+    .describe(
+      "Whether the glasses in Kegerator Mode have rising bubbles. On unless turned off; a device set to reduce motion never shows them.",
+    ),
+});
+
+/**
+ * Send either or both; the other is kept.
+ * @summary Change Kegerator Mode's theme, or whether it shows what's brewing
+ */
+export const UpdateTapSettingsBody = zod.object({
+  theme: zod
+    .enum(["plain", "pub", "modern"])
+    .optional()
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  showBrewing: zod.boolean().optional(),
+  bubbles: zod.boolean().optional(),
+});
+
+export const UpdateTapSettingsResponse = zod.object({
+  theme: zod
+    .enum(["plain", "pub", "modern"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  showBrewing: zod
+    .boolean()
+    .describe(
+      "Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph.",
+    ),
+  bubbles: zod
+    .boolean()
+    .describe(
+      "Whether the glasses in Kegerator Mode have rising bubbles. On unless turned off; a device set to reduce motion never shows them.",
+    ),
+});
+
+/**
+ * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
+ * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
+ */
+export const UpdateTapParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const updateTapBodyLabelMax = 40;
+
+export const UpdateTapBody = zod.object({
+  label: zod.string().max(updateTapBodyLabelMax).nullish(),
+  brewSessionId: zod
+    .int()
+    .nullish()
+    .describe("The batch to put on the tap; null empties it."),
+});
+
+export const UpdateTapResponse = zod.object({
+  id: zod.int(),
+  position: zod.int(),
+  label: zod.string().nullable(),
+  tappedAt: zod.iso.date().nullable(),
+  batch: zod.union([
+    zod
+      .object({
+        id: zod.int(),
+        recipeName: zod.string(),
+        packagedDate: zod.iso.date().nullable(),
+        packagingMethod: zod
+          .union([zod.literal("keg"), zod.literal("bottle"), zod.literal(null)])
+          .nullable(),
+      })
+      .describe("The batch on a tap, as the Taps page lists it."),
+    zod.null(),
+  ]),
+});
+
+/**
+ * @summary Remove a tap; the taps after it move up one
+ */
+export const DeleteTapParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteTapResponse = zod.void();
+
+/**
+ * Open without sign-in or an API token, so a wall tablet needs no account. Read-only, and carries only what a guest would see.
+ * @summary What's on tap, for Kegerator Mode
+ */
+export const GetTapBoardResponse = zod.object({
+  title: zod
+    .string()
+    .nullable()
+    .describe("The brewery name from Settings, if one is set."),
+  taps: zod.array(
+    zod.object({
+      position: zod.int(),
+      label: zod.string().nullable(),
+      beer: zod.union([
+        zod.object({
+          name: zod.string(),
+          style: zod.string().nullable(),
+          abv: zod.number().nullable(),
+          ibu: zod.number().nullable(),
+          srm: zod.number().nullable(),
+          originalGravity: zod.number().nullable(),
+          finalGravity: zod.number().nullable(),
+          tastingNotes: zod.string().nullable(),
+          tappedAt: zod.iso.date().nullable(),
+          packagedDate: zod.iso.date().nullable(),
+          hasPhoto: zod.boolean(),
+        }),
+        zod.null(),
+      ]),
+    }),
+  ),
+  theme: zod
+    .enum(["plain", "pub", "modern"])
+    .describe(
+      "How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.",
+    ),
+  brewing: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        style: zod.string().nullable(),
+        status: zod.enum(["fermenting", "conditioning"]),
+        stageSince: zod.iso
+          .datetime({ offset: true })
+          .describe("When the batch entered its current stage."),
+        originalGravity: zod.number().nullable(),
+        unit: zod
+          .enum(["F", "C"])
+          .describe(
+            "The unit of every temperature here, from the fermentation temperature setting.",
+          ),
+        tempRange: zod
+          .object({
+            min: zod.number().nullable(),
+            max: zod.number().nullable(),
+          })
+          .nullable()
+          .describe("The stage's temperature range, when one is set."),
+        points: zod
+          .array(
+            zod.object({
+              at: zod.iso.datetime({ offset: true }),
+              temp: zod.number().nullable(),
+              gravity: zod.number().nullable(),
+            }),
+          )
+          .describe(
+            "Readings oldest first, averaged down to at most 200 points.",
+          ),
+      }),
+    )
+    .describe(
+      "Batches fermenting or conditioning, newest first and at most three, when Show what's brewing is on; otherwise empty.",
+    ),
+  bubbles: zod.boolean().describe("Whether the glasses have rising bubbles."),
+});
+
+/**
+ * Open without sign-in, like the board itself.
+ * @summary The photo of the batch on a tap, for Kegerator Mode
+ */
+export const GetTapBoardPhotoParams = zod.object({
+  position: zod.coerce.number().int(),
+});
+
+export const GetTapBoardPhotoResponse = zod.unknown();
+
+/**
+ * Open to everyone, so the sign-in screen can ask.
+ * @summary Whether sign-in is on, and who this browser is signed in as
+ */
+export const GetMeResponse = zod.object({
+  signInRequired: zod.boolean(),
+  user: zod
+    .union([
+      zod.object({
+        id: zod.int(),
+        username: zod.string(),
+        createdAt: zod.iso.datetime({ offset: true }),
+        lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+      }),
+      zod.null(),
+    ])
+    .describe("The account this browser is signed in as, or null"),
+});
+
+/**
+ * @summary Sign in, setting a 30-day session cookie
+ */
+export const LoginBody = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  signInRequired: zod.boolean(),
+  user: zod
+    .union([
+      zod.object({
+        id: zod.int(),
+        username: zod.string(),
+        createdAt: zod.iso.datetime({ offset: true }),
+        lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+      }),
+      zod.null(),
+    ])
+    .describe("The account this browser is signed in as, or null"),
+});
+
+/**
+ * @summary Sign this browser out
+ */
+export const LogoutResponse = zod.void();
+
+/**
+ * @summary Sign the signed-in account out on every device, this one included
+ */
+export const LogoutEverywhereResponse = zod.void();
+
+/**
+ * @summary Change your own password; signs your other devices out
+ */
+export const changePasswordBodyNewPasswordMin = 8;
+export const changePasswordBodyNewPasswordMax = 200;
+
+export const ChangePasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod
+    .string()
+    .min(changePasswordBodyNewPasswordMin)
+    .max(changePasswordBodyNewPasswordMax),
+});
+
+export const ChangePasswordResponse = zod.void();
+
+/**
+ * @summary Accounts that can sign in to the web UI
+ */
+export const ListUsersResponseItem = zod.object({
+  id: zod.int(),
+  username: zod.string(),
+  createdAt: zod.iso.datetime({ offset: true }),
+  lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+});
+export const ListUsersResponse = zod.array(ListUsersResponseItem);
+
+/**
+ * @summary Add an account
+ */
+export const createUserBodyPasswordMin = 8;
+export const createUserBodyPasswordMax = 200;
+
+export const CreateUserBody = zod.object({
+  username: zod
+    .string()
+    .describe(
+      "Letters, digits, dots, dashes and underscores; up to 40 characters, stored lowercased",
+    ),
+  password: zod
+    .string()
+    .min(createUserBodyPasswordMin)
+    .max(createUserBodyPasswordMax),
+});
+
+export const CreateUserResponse = zod.object({
+  id: zod.int(),
+  username: zod.string(),
+  createdAt: zod.iso.datetime({ offset: true }),
+  lastLoginAt: zod.iso.datetime({ offset: true }).nullable(),
+});
+
+/**
+ * @summary Remove an account, signing it out everywhere
+ */
+export const DeleteUserParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteUserResponse = zod.void();
+
+/**
+ * @summary Set an account's password, signing it out everywhere
+ */
+export const ResetUserPasswordParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const resetUserPasswordBodyPasswordMin = 8;
+export const resetUserPasswordBodyPasswordMax = 200;
+
+export const ResetUserPasswordBody = zod.object({
+  password: zod
+    .string()
+    .min(resetUserPasswordBodyPasswordMin)
+    .max(resetUserPasswordBodyPasswordMax),
+});
+
+export const ResetUserPasswordResponse = zod.void();
+
+/**
+ * Turning it on needs at least one account, and the request has to come from a browser signed in as one, so nobody can lock themselves out. Turning it off keeps the accounts.
+ * @summary Turn web UI sign-in on or off
+ */
+export const SetSignInRequiredBody = zod.object({
+  required: zod.boolean(),
+});
+
+export const SetSignInRequiredResponse = zod.object({
+  required: zod.boolean(),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -2685,12 +3070,21 @@ export const ForkRecipeParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const forkRecipeBodyBatchSizeGallonsExclusiveMin = 0;
+
 export const ForkRecipeBody = zod.object({
   name: zod
     .string()
     .optional()
     .describe(
-      'Name for the fork. Defaults to the parent\'s name with the next version number, e.g. "Pale Ale v2".',
+      'Name for the fork. Defaults to the parent\'s name with the next version number, e.g. "Pale Ale v2", or with the new batch size when scaling, e.g. "Pale Ale (10 gal)".',
+    ),
+  batchSizeGallons: zod
+    .number()
+    .gt(forkRecipeBodyBatchSizeGallonsExclusiveMin)
+    .optional()
+    .describe(
+      "Scale the fork to this batch size. Ingredient amounts and water salts change by the same ratio; whole items such as yeast packs round up. Gravity, IBU and colour are copied unchanged.",
     ),
 });
 
@@ -4508,6 +4902,7 @@ export const UpdateBrewSessionResponse = zod.object({
 });
 
 /**
+ * A batch still on brew day gives back the stock ingredient enforcement took for it. Past brew day the ingredients were used, so stock stays as is.
  * @summary Delete a brew session
  */
 export const DeleteBrewSessionParams = zod.object({
@@ -5784,18 +6179,49 @@ export const SetSourceWaterResponse = zod.object({
  * @summary Get the reading retention window
  */
 export const GetReadingRetentionResponse = zod.object({
-  days: zod.int().nullable(),
+  days: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep readings from packaged batches; null keeps them forever",
+    ),
+  unassignedDays: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep sensor readings tied to no brew session (default 30); null keeps them forever",
+    ),
 });
 
 /**
  * @summary Set the reading retention window
  */
-export const SetReadingRetentionBody = zod.object({
-  days: zod.int().nullish(),
-});
+export const SetReadingRetentionBody = zod
+  .object({
+    days: zod
+      .int()
+      .nullish()
+      .describe("0 or null keeps forever; otherwise 90, 180, 365 or 730"),
+    unassignedDays: zod
+      .int()
+      .nullish()
+      .describe("0 or null keeps forever; otherwise 7, 14, 30 or 90"),
+  })
+  .describe("Send either field or both; an omitted field is left unchanged");
 
 export const SetReadingRetentionResponse = zod.object({
-  days: zod.int().nullable(),
+  days: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep readings from packaged batches; null keeps them forever",
+    ),
+  unassignedDays: zod
+    .int()
+    .nullable()
+    .describe(
+      "Days to keep sensor readings tied to no brew session (default 30); null keeps them forever",
+    ),
 });
 
 /**
@@ -8066,6 +8492,69 @@ export const GetSystemHealthHistoryResponse = zod.array(
 );
 
 /**
+ * Kept 30 days (at most 5,000). Passwords, tokens and keys are removed before anything is stored. Entries from the last few seconds, or from while the database was unreachable, have a null id.
+ * @summary Warnings and errors from the server log, newest first
+ */
+export const listErrorLogQueryLimitDefault = 200;
+export const listErrorLogQueryLimitMin = 1;
+export const listErrorLogQueryLimitMax = 1000;
+
+export const ListErrorLogQueryParams = zod.object({
+  level: zod
+    .enum(["warn", "error"])
+    .optional()
+    .describe(
+      "error: errors only (including fatal). Omit for warnings and errors.",
+    ),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(listErrorLogQueryLimitMin)
+    .max(listErrorLogQueryLimitMax)
+    .default(listErrorLogQueryLimitDefault),
+  before: zod.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only entries before this time, for paging back."),
+});
+
+export const ListErrorLogResponse = zod.object({
+  entries: zod.array(
+    zod.object({
+      id: zod
+        .int()
+        .nullable()
+        .describe("Null until the entry is saved to the database."),
+      at: zod.iso.datetime({ offset: true }),
+      level: zod.enum(["warn", "error", "fatal"]),
+      message: zod.string(),
+      context: zod
+        .record(zod.string(), zod.unknown())
+        .nullable()
+        .describe(
+          "What was logged with the message, such as the error and its stack, scrubbed of secrets.",
+        ),
+    }),
+  ),
+  total: zod
+    .int()
+    .describe("Entries matching the level filter, across all pages."),
+});
+
+/**
+ * @summary Delete every error log entry
+ */
+export const ClearErrorLogResponse = zod.object({
+  deleted: zod.int(),
+});
+
+/**
+ * Plain text: version, runtime, system and database details, which features are set up (counts and on/off only), and the last 30 days of warnings and errors. Passwords, tokens, keys and cookies are removed.
+ * @summary Download a troubleshooting file
+ */
+export const ExportErrorLogResponse = zod.string();
+
+/**
  * @summary HTTPS (Caddy front) status, plus the progress of any enable/disable job
  */
 export const GetHttpsStatusResponse = zod.object({
@@ -9023,7 +9512,9 @@ export const ListFlowsResponseItem = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9159,7 +9650,9 @@ export const CreateFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9251,7 +9744,9 @@ export const GetFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9398,7 +9893,9 @@ export const UpdateFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9499,7 +9996,9 @@ export const EnableFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod
@@ -9591,7 +10090,9 @@ export const DisableFlowResponse = zod.object({
       zod.literal(null),
     ])
     .nullable()
-    .describe("Decided by the trigger; null while the graph has problems"),
+    .describe(
+      "Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.",
+    ),
   problems: zod.array(
     zod.object({
       nodeId: zod

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   Background,
@@ -54,6 +54,7 @@ import {
   type GraphKind,
 } from "@/lib/flows";
 import { cn } from "@/lib/utils";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { formatShortDateTime } from "./settings/system/integrations/ispindelFormat";
 import { apiError } from "./Flows";
 
@@ -196,13 +197,9 @@ function Editor({ flow }: { flow: Flow | null }) {
     [edges, live],
   );
 
-  // Leaving with unsaved edits loses them; the browser asks first.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // Leaving with unsaved edits loses them, so ask first: on any link in the
+  // app, and on closing or reloading the tab.
+  useUnsavedChangesGuard(dirty, "Leave without saving your changes?");
 
   const refresh = (id: number) => {
     qc.invalidateQueries({ queryKey: getGetFlowQueryKey(id) });
@@ -322,10 +319,6 @@ function Editor({ flow }: { flow: Flow | null }) {
     setEdges((es) => es.filter((e) => e.source !== id && e.target !== id));
   };
 
-  const leave = (e: MouseEvent) => {
-    if (dirty && !confirm("Leave without saving your changes?")) e.preventDefault();
-  };
-
   const activity = (
     <div>
       <p className="text-xs font-medium text-muted-foreground mb-1.5">Recent activity</p>
@@ -351,7 +344,7 @@ function Editor({ flow }: { flow: Flow | null }) {
       {/* Header */}
       {/* md:pr-16 keeps Save clear of the floating theme toggle. */}
       <div className="px-4 md:pr-16 py-3 border-b border-border flex flex-wrap items-center gap-x-3 gap-y-2 bg-background">
-        <Link href="/flows" onClick={leave} className="text-muted-foreground hover:text-foreground" title="Back to Brew Flows">
+        <Link href="/flows" className="text-muted-foreground hover:text-foreground" title="Back to Brew Flows">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         {readOnly ? (

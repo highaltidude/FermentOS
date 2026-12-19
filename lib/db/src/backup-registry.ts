@@ -21,6 +21,7 @@ export const BACKUP_REGISTRY = [
   "beer_styles",
   "app_config",
   "api_tokens",
+  "users",
   "sensor_devices",
   "sensor_readings",
   "sensor_device_brew_assignments",
@@ -29,6 +30,7 @@ export const BACKUP_REGISTRY = [
   "flows",
   "flow_recipes",
   "relay_runs",
+  "taps",
 ] as const;
 
 export type BackedUpTable = (typeof BACKUP_REGISTRY)[number];
@@ -52,4 +54,12 @@ export const EXCLUDED_TABLES: readonly string[] = [
   // 14 days. A history of what already happened, not configuration; the flows
   // themselves are backed up.
   "flow_runs",
+  // Warnings and errors from the server log, for Settings → Updates and its
+  // troubleshooting export. Diagnostic history, not user data; pruned after
+  // 30 days, and a restore simply starts a fresh log.
+  "error_log",
+  // Web UI sign-ins: a hashed cookie value per browser, expiring after 30
+  // days unused. Nothing to recover — people simply sign in again. The
+  // accounts themselves (users) are backed up.
+  "user_sessions",
 ];

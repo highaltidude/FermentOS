@@ -5,6 +5,47 @@
  * FermentOS API
  * OpenAPI spec version: 0.1.0
  */
+export type ErrorLogEntryLevel =
+  (typeof ErrorLogEntryLevel)[keyof typeof ErrorLogEntryLevel];
+
+export const ErrorLogEntryLevel = {
+  warn: "warn",
+  error: "error",
+  fatal: "fatal",
+} as const;
+
+/**
+ * What was logged with the message, such as the error and its stack, scrubbed of secrets.
+ * @nullable
+ */
+export type ErrorLogEntryContext = { [key: string]: unknown } | null;
+
+export interface ErrorLogEntry {
+  /**
+   * Null until the entry is saved to the database.
+   * @nullable
+   */
+  id: number | null;
+  at: string;
+  level: ErrorLogEntryLevel;
+  message: string;
+  /**
+   * What was logged with the message, such as the error and its stack, scrubbed of secrets.
+   * @nullable
+   */
+  context: ErrorLogEntryContext;
+}
+
+export interface ErrorLogPage {
+  entries: ErrorLogEntry[];
+  /** Entries matching the level filter, across all pages. */
+  total: number;
+}
+
+export interface ClearErrorLogResult {
+  deleted: number;
+}
+
 export type FlowGraphVersion =
   (typeof FlowGraphVersion)[keyof typeof FlowGraphVersion];
 
@@ -76,7 +117,7 @@ export interface FlowValidationError {
 }
 
 /**
- * Decided by the trigger; null while the graph has problems
+ * Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.
  * @nullable
  */
 export type FlowKind = (typeof FlowKind)[keyof typeof FlowKind] | null;
@@ -120,7 +161,7 @@ export interface Flow {
   enabled: boolean;
   graph: FlowGraph;
   /**
-   * Decided by the trigger; null while the graph has problems
+   * Decided by the trigger. Null while the graph itself has problems. Still set when the only problems are a relay another enabled flow controls, or recipe links on a schedule flow, so check problems before turning a flow on.
    * @nullable
    */
   kind: FlowKind;
@@ -415,6 +456,238 @@ export interface HealthStatus {
 
 export interface ErrorResponse {
   error: string;
+}
+
+/**
+ * @nullable
+ */
+export type TapBatchPackagingMethod =
+  (typeof TapBatchPackagingMethod)[keyof typeof TapBatchPackagingMethod] | null;
+
+export const TapBatchPackagingMethod = {
+  keg: "keg",
+  bottle: "bottle",
+} as const;
+
+/**
+ * The batch on a tap, as the Taps page lists it.
+ */
+export interface TapBatch {
+  id: number;
+  recipeName: string;
+  /** @nullable */
+  packagedDate: string | null;
+  /** @nullable */
+  packagingMethod: TapBatchPackagingMethod;
+}
+
+export interface Tap {
+  id: number;
+  position: number;
+  /** @nullable */
+  label: string | null;
+  /** @nullable */
+  tappedAt: string | null;
+  batch: TapBatch | null;
+}
+
+export interface AddTapBody {
+  /**
+   * @maxLength 40
+   * @nullable
+   */
+  label?: string | null;
+}
+
+export interface UpdateTapBody {
+  /**
+   * @maxLength 40
+   * @nullable
+   */
+  label?: string | null;
+  /**
+   * The batch to put on the tap; null empties it.
+   * @nullable
+   */
+  brewSessionId?: number | null;
+}
+
+export interface TapBeer {
+  name: string;
+  /** @nullable */
+  style: string | null;
+  /** @nullable */
+  abv: number | null;
+  /** @nullable */
+  ibu: number | null;
+  /** @nullable */
+  srm: number | null;
+  /** @nullable */
+  originalGravity: number | null;
+  /** @nullable */
+  finalGravity: number | null;
+  /** @nullable */
+  tastingNotes: string | null;
+  /** @nullable */
+  tappedAt: string | null;
+  /** @nullable */
+  packagedDate: string | null;
+  hasPhoto: boolean;
+}
+
+export interface TapBoardTap {
+  position: number;
+  /** @nullable */
+  label: string | null;
+  beer: TapBeer | null;
+}
+
+/**
+ * How Kegerator Mode looks. plain is the default; pub is an English pub, in wood, green and brass; modern is frosted glass lit by each beer's colour.
+ */
+export type KegeratorTheme =
+  (typeof KegeratorTheme)[keyof typeof KegeratorTheme];
+
+export const KegeratorTheme = {
+  plain: "plain",
+  pub: "pub",
+  modern: "modern",
+} as const;
+
+export type TapBoardBrewStatus =
+  (typeof TapBoardBrewStatus)[keyof typeof TapBoardBrewStatus];
+
+export const TapBoardBrewStatus = {
+  fermenting: "fermenting",
+  conditioning: "conditioning",
+} as const;
+
+/**
+ * The unit of every temperature here, from the fermentation temperature setting.
+ */
+export type TapBoardBrewUnit =
+  (typeof TapBoardBrewUnit)[keyof typeof TapBoardBrewUnit];
+
+export const TapBoardBrewUnit = {
+  F: "F",
+  C: "C",
+} as const;
+
+export interface TapBoardReading {
+  at: string;
+  /** @nullable */
+  temp: number | null;
+  /** @nullable */
+  gravity: number | null;
+}
+
+/**
+ * The stage's temperature range, when one is set.
+ * @nullable
+ */
+export type TapBoardBrewTempRange = {
+  /** @nullable */
+  min: number | null;
+  /** @nullable */
+  max: number | null;
+} | null;
+
+export interface TapBoardBrew {
+  name: string;
+  /** @nullable */
+  style: string | null;
+  status: TapBoardBrewStatus;
+  /** When the batch entered its current stage. */
+  stageSince: string;
+  /** @nullable */
+  originalGravity: number | null;
+  /** The unit of every temperature here, from the fermentation temperature setting. */
+  unit: TapBoardBrewUnit;
+  /**
+   * The stage's temperature range, when one is set.
+   * @nullable
+   */
+  tempRange: TapBoardBrewTempRange;
+  /** Readings oldest first, averaged down to at most 200 points. */
+  points: TapBoardReading[];
+}
+
+export interface TapBoard {
+  /**
+   * The brewery name from Settings, if one is set.
+   * @nullable
+   */
+  title: string | null;
+  taps: TapBoardTap[];
+  theme: KegeratorTheme;
+  /** Batches fermenting or conditioning, newest first and at most three, when Show what's brewing is on; otherwise empty. */
+  brewing: TapBoardBrew[];
+  /** Whether the glasses have rising bubbles. */
+  bubbles: boolean;
+}
+
+export interface TapSettings {
+  theme: KegeratorTheme;
+  /** Whether Kegerator Mode also shows what's fermenting and conditioning, with its graph. */
+  showBrewing: boolean;
+  /** Whether the glasses in Kegerator Mode have rising bubbles. On unless turned off; a device set to reduce motion never shows them. */
+  bubbles: boolean;
+}
+
+export interface UpdateTapSettingsBody {
+  theme?: KegeratorTheme;
+  showBrewing?: boolean;
+  bubbles?: boolean;
+}
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  createdAt: string;
+  /** @nullable */
+  lastLoginAt: string | null;
+}
+
+export interface AuthMe {
+  signInRequired: boolean;
+  /** The account this browser is signed in as, or null */
+  user: AuthUser | null;
+}
+
+export interface LoginBody {
+  username: string;
+  password: string;
+}
+
+export interface ChangePasswordBody {
+  currentPassword: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  newPassword: string;
+}
+
+export interface CreateUserBody {
+  /** Letters, digits, dots, dashes and underscores; up to 40 characters, stored lowercased */
+  username: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  password: string;
+}
+
+export interface ResetPasswordBody {
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  password: string;
+}
+
+export interface SetSignInBody {
+  required: boolean;
 }
 
 export type HttpsStatusInstallType =
@@ -877,8 +1150,13 @@ export type RecipeWithIngredients = Recipe & {
 };
 
 export interface ForkRecipeBody {
-  /** Name for the fork. Defaults to the parent's name with the next version number, e.g. "Pale Ale v2". */
+  /** Name for the fork. Defaults to the parent's name with the next version number, e.g. "Pale Ale v2", or with the new batch size when scaling, e.g. "Pale Ale (10 gal)". */
   name?: string;
+  /**
+   * Scale the fork to this batch size. Ingredient amounts and water salts change by the same ratio; whole items such as yeast packs round up. Gravity, IBU and colour are copied unchanged.
+   * @exclusiveMinimum 0
+   */
+  batchSizeGallons?: number;
 }
 
 export interface RecipeSnapshotIngredient {
@@ -1798,13 +2076,32 @@ export interface SourceWater {
 }
 
 export interface ReadingRetentionResponse {
-  /** @nullable */
+  /**
+   * Days to keep readings from packaged batches; null keeps them forever
+   * @nullable
+   */
   days: number | null;
+  /**
+   * Days to keep sensor readings tied to no brew session (default 30); null keeps them forever
+   * @nullable
+   */
+  unassignedDays: number | null;
 }
 
+/**
+ * Send either field or both; an omitted field is left unchanged
+ */
 export interface ReadingRetentionBody {
-  /** @nullable */
+  /**
+   * 0 or null keeps forever; otherwise 90, 180, 365 or 730
+   * @nullable
+   */
   days?: number | null;
+  /**
+   * 0 or null keeps forever; otherwise 7, 14, 30 or 90
+   * @nullable
+   */
+  unassignedDays?: number | null;
 }
 
 export interface DefaultReadingsShownResponse {
@@ -2750,6 +3047,26 @@ export type GetSystemHealthHistoryParams = {
    */
   hours?: number;
 };
+
+export type ListErrorLogParams = {
+  /** error: errors only (including fatal). Omit for warnings and errors. */
+  level?: ListErrorLogLevel;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  limit?: number;
+  /** Only entries before this time, for paging back. */
+  before?: string;
+};
+
+export type ListErrorLogLevel =
+  (typeof ListErrorLogLevel)[keyof typeof ListErrorLogLevel];
+
+export const ListErrorLogLevel = {
+  warn: "warn",
+  error: "error",
+} as const;
 
 export type DeleteOutputDeviceParams = {
   /** Remove it even if the relay can't be switched off first */

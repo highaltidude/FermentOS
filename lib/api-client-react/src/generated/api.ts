@@ -18,7 +18,10 @@ import type {
 
 import type {
   ActiveBrew,
+  AddTapBody,
   AssignDeviceBody,
+  AuthMe,
+  AuthUser,
   BackupAuditResult,
   BeerStyle,
   BeerXmlParseError,
@@ -32,6 +35,8 @@ import type {
   BrewSessionWithReadings,
   BreweryNameBody,
   BreweryNameResponse,
+  ChangePasswordBody,
+  ClearErrorLogResult,
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
@@ -44,6 +49,7 @@ import type {
   CreateRecipeIngredientBody,
   CreateRecipeStepBody,
   CreateSensorDeviceBody,
+  CreateUserBody,
   DashboardSummary,
   DefaultReadingsShownBody,
   DefaultReadingsShownResponse,
@@ -51,6 +57,7 @@ import type {
   DryHopScheduleItem,
   Equipment,
   EquipmentProfile,
+  ErrorLogPage,
   ErrorResponse,
   FermentTempUnitBody,
   FermentTempUnitResponse,
@@ -78,11 +85,13 @@ import type {
   KitSheetParseError,
   ListBrewSessionsParams,
   ListEquipmentParams,
+  ListErrorLogParams,
   ListFlowRunsParams,
   ListISpindelDeviceReadingsParams,
   ListInventoryParams,
   ListRecipesParams,
   ListSensorReadingsParams,
+  LoginBody,
   NotificationSettings,
   NotificationTestResult,
   OutputDevice,
@@ -96,6 +105,7 @@ import type {
   RecipeStep,
   RecipeWithIngredients,
   ReorderRecipeStepsBody,
+  ResetPasswordBody,
   RunFlowResult,
   SensorDevice,
   SensorDeviceWithStatus,
@@ -103,12 +113,16 @@ import type {
   SetBrewTempSensorBody,
   SetOutputDeviceRelayBody,
   SetSensorRoleBody,
+  SetSignInBody,
   SimulateISpindelReading200,
   SimulateReadingBody,
   SourceWater,
   StyleCount,
   SystemHealthSample,
   SystemStats,
+  Tap,
+  TapBoard,
+  TapSettings,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
   UnitSystemBody,
@@ -124,6 +138,8 @@ import type {
   UpdateRecipeIngredientBody,
   UpdateRecipeStepBody,
   UpdateSensorDeviceBody,
+  UpdateTapBody,
+  UpdateTapSettingsBody,
   UpsertBrewRatingBody,
 } from "./api.schemas";
 
@@ -190,6 +206,1519 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export const getListTapsUrl = () => {
+  return `/api/taps`;
+};
+
+/**
+ * @summary The kegerator's taps in handle order, with the batch on each
+ */
+export const listTaps = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Tap[]> => {
+  return customFetch<Tap[]>(getListTapsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListTapsQueryKey = () => {
+  return [`/api/taps`] as const;
+};
+
+export const getListTapsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTapsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTaps>>> = ({
+    signal,
+  }) => listTaps({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTaps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListTapsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTaps>>
+>;
+export type ListTapsQueryError = ErrorType<unknown>;
+
+/** @summary The kegerator's taps in handle order, with the batch on each */
+export function useListTaps<
+  TData = Awaited<ReturnType<typeof listTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListTapsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAddTapUrl = () => {
+  return `/api/taps`;
+};
+
+/**
+ * @summary Add an empty tap after the last one
+ */
+export const addTap = async (
+  addTapBody?: AddTapBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Tap> => {
+  return customFetch<Tap>(getAddTapUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(addTapBody),
+  });
+};
+
+export const getAddTapMutationKey = () => ["addTap"] as const;
+
+export const getAddTapMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addTap>>,
+    TError,
+    AddTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addTap>>,
+  TError,
+  AddTapMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAddTapMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addTap>>,
+    AddTapMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addTap(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddTapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addTap>>
+>;
+export type AddTapMutationBody = BodyType<AddTapBody> | undefined;
+export type AddTapMutationError = ErrorType<ErrorResponse>;
+export type AddTapMutationVariables = { data?: BodyType<AddTapBody> };
+
+/** @summary Add an empty tap after the last one */
+export const useAddTap = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addTap>>,
+    TError,
+    AddTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addTap>>,
+  TError,
+  AddTapMutationVariables,
+  TContext
+> => {
+  return useMutation(getAddTapMutationOptions(options));
+};
+
+export const getGetTapSettingsUrl = () => {
+  return `/api/taps/settings`;
+};
+
+/**
+ * @summary Kegerator Mode's theme, and whether it shows what's brewing
+ */
+export const getTapSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TapSettings> => {
+  return customFetch<TapSettings>(getGetTapSettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTapSettingsQueryKey = () => {
+  return [`/api/taps/settings`] as const;
+};
+
+export const getGetTapSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTapSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTapSettingsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTapSettings>>> = ({
+    signal,
+  }) => getTapSettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTapSettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTapSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTapSettings>>
+>;
+export type GetTapSettingsQueryError = ErrorType<unknown>;
+
+/** @summary Kegerator Mode's theme, and whether it shows what's brewing */
+export function useGetTapSettings<
+  TData = Awaited<ReturnType<typeof getTapSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTapSettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getUpdateTapSettingsUrl = () => {
+  return `/api/taps/settings`;
+};
+
+/**
+ * Send either or both; the other is kept.
+ * @summary Change Kegerator Mode's theme, or whether it shows what's brewing
+ */
+export const updateTapSettings = async (
+  updateTapSettingsBody: UpdateTapSettingsBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TapSettings> => {
+  return customFetch<TapSettings>(getUpdateTapSettingsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateTapSettingsBody),
+  });
+};
+
+export const getUpdateTapSettingsMutationKey = () =>
+  ["updateTapSettings"] as const;
+
+export const getUpdateTapSettingsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTapSettings>>,
+    TError,
+    UpdateTapSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTapSettings>>,
+  TError,
+  UpdateTapSettingsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateTapSettingsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTapSettings>>,
+    UpdateTapSettingsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateTapSettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTapSettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTapSettings>>
+>;
+export type UpdateTapSettingsMutationBody = BodyType<UpdateTapSettingsBody>;
+export type UpdateTapSettingsMutationError = ErrorType<ErrorResponse>;
+export type UpdateTapSettingsMutationVariables = {
+  data: BodyType<UpdateTapSettingsBody>;
+};
+
+/**
+ * Send either or both; the other is kept.
+ * @summary Change Kegerator Mode's theme, or whether it shows what's brewing
+ */
+export const useUpdateTapSettings = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTapSettings>>,
+    TError,
+    UpdateTapSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTapSettings>>,
+  TError,
+  UpdateTapSettingsMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateTapSettingsMutationOptions(options));
+};
+
+export const getUpdateTapUrl = (id: number) => {
+  return `/api/taps/${id}`;
+};
+
+/**
+ * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
+ * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
+ */
+export const updateTap = async (
+  id: number,
+  updateTapBody: UpdateTapBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Tap> => {
+  return customFetch<Tap>(getUpdateTapUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateTapBody),
+  });
+};
+
+export const getUpdateTapMutationKey = () => ["updateTap"] as const;
+
+export const getUpdateTapMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTap>>,
+    TError,
+    UpdateTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTap>>,
+  TError,
+  UpdateTapMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateTapMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTap>>,
+    UpdateTapMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateTap(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTap>>
+>;
+export type UpdateTapMutationBody = BodyType<UpdateTapBody>;
+export type UpdateTapMutationError = ErrorType<ErrorResponse>;
+export type UpdateTapMutationVariables = {
+  id: number;
+  data: BodyType<UpdateTapBody>;
+};
+
+/**
+ * A batch already on another tap moves to this one. Only packaged batches can go on a tap.
+ * @summary Rename a tap, put a packaged batch on it, or empty it (kicked)
+ */
+export const useUpdateTap = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTap>>,
+    TError,
+    UpdateTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTap>>,
+  TError,
+  UpdateTapMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateTapMutationOptions(options));
+};
+
+export const getDeleteTapUrl = (id: number) => {
+  return `/api/taps/${id}`;
+};
+
+/**
+ * @summary Remove a tap; the taps after it move up one
+ */
+export const deleteTap = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteTapUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteTapMutationKey = () => ["deleteTap"] as const;
+
+export const getDeleteTapMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTap>>,
+    TError,
+    DeleteTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTap>>,
+  TError,
+  DeleteTapMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteTapMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTap>>,
+    DeleteTapMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteTap(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTap>>
+>;
+
+export type DeleteTapMutationError = ErrorType<ErrorResponse>;
+export type DeleteTapMutationVariables = { id: number };
+
+/** @summary Remove a tap; the taps after it move up one */
+export const useDeleteTap = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTap>>,
+    TError,
+    DeleteTapMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTap>>,
+  TError,
+  DeleteTapMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteTapMutationOptions(options));
+};
+
+export const getGetTapBoardUrl = () => {
+  return `/api/tap-board`;
+};
+
+/**
+ * Open without sign-in or an API token, so a wall tablet needs no account. Read-only, and carries only what a guest would see.
+ * @summary What's on tap, for Kegerator Mode
+ */
+export const getTapBoard = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TapBoard> => {
+  return customFetch<TapBoard>(getGetTapBoardUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTapBoardQueryKey = () => {
+  return [`/api/tap-board`] as const;
+};
+
+export const getGetTapBoardQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTapBoard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTapBoardQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTapBoard>>> = ({
+    signal,
+  }) => getTapBoard({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoard>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTapBoardQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTapBoard>>
+>;
+export type GetTapBoardQueryError = ErrorType<unknown>;
+
+/**
+ * Open without sign-in or an API token, so a wall tablet needs no account. Read-only, and carries only what a guest would see.
+ * @summary What's on tap, for Kegerator Mode
+ */
+export function useGetTapBoard<
+  TData = Awaited<ReturnType<typeof getTapBoard>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoard>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTapBoardQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetTapBoardPhotoUrl = (position: number) => {
+  return `/api/tap-board/photo/${position}`;
+};
+
+/**
+ * Open without sign-in, like the board itself.
+ * @summary The photo of the batch on a tap, for Kegerator Mode
+ */
+export const getTapBoardPhoto = async (
+  position: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Blob> => {
+  return customFetch<Blob>(getGetTapBoardPhotoUrl(position), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTapBoardPhotoQueryKey = (position: number) => {
+  return [`/api/tap-board/photo/${position}`] as const;
+};
+
+export const getGetTapBoardPhotoQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTapBoardPhoto>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  position: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTapBoardPhoto>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTapBoardPhotoQueryKey(position);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTapBoardPhoto>>
+  > = ({ signal }) => getTapBoardPhoto(position, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: position !== null && position !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTapBoardPhoto>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTapBoardPhotoQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTapBoardPhoto>>
+>;
+export type GetTapBoardPhotoQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * Open without sign-in, like the board itself.
+ * @summary The photo of the batch on a tap, for Kegerator Mode
+ */
+export function useGetTapBoardPhoto<
+  TData = Awaited<ReturnType<typeof getTapBoardPhoto>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  position: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTapBoardPhoto>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTapBoardPhotoQueryOptions(position, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetMeUrl = () => {
+  return `/api/auth/me`;
+};
+
+/**
+ * Open to everyone, so the sign-in screen can ask.
+ * @summary Whether sign-in is on, and who this browser is signed in as
+ */
+export const getMe = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthMe> => {
+  return customFetch<AuthMe>(getGetMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMeQueryKey = () => {
+  return [`/api/auth/me`] as const;
+};
+
+export const getGetMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({
+    signal,
+  }) => getMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>;
+export type GetMeQueryError = ErrorType<unknown>;
+
+/**
+ * Open to everyone, so the sign-in screen can ask.
+ * @summary Whether sign-in is on, and who this browser is signed in as
+ */
+export function useGetMe<
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getLoginUrl = () => {
+  return `/api/auth/login`;
+};
+
+/**
+ * @summary Sign in, setting a 30-day session cookie
+ */
+export const login = async (
+  loginBody: LoginBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthMe> => {
+  return customFetch<AuthMe>(getLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(loginBody),
+  });
+};
+
+export const getLoginMutationKey = () => ["login"] as const;
+
+export const getLoginMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    LoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLoginMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof login>>,
+    LoginMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return login(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof login>>
+>;
+export type LoginMutationBody = BodyType<LoginBody>;
+export type LoginMutationError = ErrorType<ErrorResponse>;
+export type LoginMutationVariables = { data: BodyType<LoginBody> };
+
+/** @summary Sign in, setting a 30-day session cookie */
+export const useLogin = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    LoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  return useMutation(getLoginMutationOptions(options));
+};
+
+export const getLogoutUrl = () => {
+  return `/api/auth/logout`;
+};
+
+/**
+ * @summary Sign this browser out
+ */
+export const logout = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLogoutMutationKey = () => ["logout"] as const;
+
+export const getLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getLogoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logout>>,
+    void
+  > = () => {
+    return logout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logout>>
+>;
+
+export type LogoutMutationError = ErrorType<unknown>;
+
+/** @summary Sign this browser out */
+export const useLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLogoutMutationOptions(options));
+};
+
+export const getLogoutEverywhereUrl = () => {
+  return `/api/auth/logout-everywhere`;
+};
+
+/**
+ * @summary Sign the signed-in account out on every device, this one included
+ */
+export const logoutEverywhere = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getLogoutEverywhereUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLogoutEverywhereMutationKey = () =>
+  ["logoutEverywhere"] as const;
+
+export const getLogoutEverywhereMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logoutEverywhere>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logoutEverywhere>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getLogoutEverywhereMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logoutEverywhere>>,
+    void
+  > = () => {
+    return logoutEverywhere(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutEverywhereMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logoutEverywhere>>
+>;
+
+export type LogoutEverywhereMutationError = ErrorType<ErrorResponse>;
+
+/** @summary Sign the signed-in account out on every device, this one included */
+export const useLogoutEverywhere = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logoutEverywhere>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logoutEverywhere>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLogoutEverywhereMutationOptions(options));
+};
+
+export const getChangePasswordUrl = () => {
+  return `/api/auth/password`;
+};
+
+/**
+ * @summary Change your own password; signs your other devices out
+ */
+export const changePassword = async (
+  changePasswordBody: ChangePasswordBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getChangePasswordUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(changePasswordBody),
+  });
+};
+
+export const getChangePasswordMutationKey = () => ["changePassword"] as const;
+
+export const getChangePasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangePasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changePassword>>,
+    ChangePasswordMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changePassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangePasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changePassword>>
+>;
+export type ChangePasswordMutationBody = BodyType<ChangePasswordBody>;
+export type ChangePasswordMutationError = ErrorType<ErrorResponse>;
+export type ChangePasswordMutationVariables = {
+  data: BodyType<ChangePasswordBody>;
+};
+
+/** @summary Change your own password; signs your other devices out */
+export const useChangePassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangePasswordMutationOptions(options));
+};
+
+export const getListUsersUrl = () => {
+  return `/api/admin/auth/users`;
+};
+
+/**
+ * @summary Accounts that can sign in to the web UI
+ */
+export const listUsers = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthUser[]> => {
+  return customFetch<AuthUser[]>(getListUsersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListUsersQueryKey = () => {
+  return [`/api/admin/auth/users`] as const;
+};
+
+export const getListUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListUsersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({
+    signal,
+  }) => listUsers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listUsers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listUsers>>
+>;
+export type ListUsersQueryError = ErrorType<unknown>;
+
+/** @summary Accounts that can sign in to the web UI */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListUsersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateUserUrl = () => {
+  return `/api/admin/auth/users`;
+};
+
+/**
+ * @summary Add an account
+ */
+export const createUser = async (
+  createUserBody: CreateUserBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getCreateUserUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(createUserBody),
+  });
+};
+
+export const getCreateUserMutationKey = () => ["createUser"] as const;
+
+export const getCreateUserMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    CreateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  CreateUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createUser>>,
+    CreateUserMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createUser>>
+>;
+export type CreateUserMutationBody = BodyType<CreateUserBody>;
+export type CreateUserMutationError = ErrorType<ErrorResponse>;
+export type CreateUserMutationVariables = { data: BodyType<CreateUserBody> };
+
+/** @summary Add an account */
+export const useCreateUser = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    CreateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  CreateUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateUserMutationOptions(options));
+};
+
+export const getDeleteUserUrl = (id: number) => {
+  return `/api/admin/auth/users/${id}`;
+};
+
+/**
+ * @summary Remove an account, signing it out everywhere
+ */
+export const deleteUser = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteUserUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteUserMutationKey = () => ["deleteUser"] as const;
+
+export const getDeleteUserMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteUser>>,
+    TError,
+    DeleteUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteUser>>,
+  TError,
+  DeleteUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteUser>>,
+    DeleteUserMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteUser>>
+>;
+
+export type DeleteUserMutationError = ErrorType<ErrorResponse>;
+export type DeleteUserMutationVariables = { id: number };
+
+/** @summary Remove an account, signing it out everywhere */
+export const useDeleteUser = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteUser>>,
+    TError,
+    DeleteUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteUser>>,
+  TError,
+  DeleteUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteUserMutationOptions(options));
+};
+
+export const getResetUserPasswordUrl = (id: number) => {
+  return `/api/admin/auth/users/${id}/password`;
+};
+
+/**
+ * @summary Set an account's password, signing it out everywhere
+ */
+export const resetUserPassword = async (
+  id: number,
+  resetPasswordBody: ResetPasswordBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getResetUserPasswordUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(resetPasswordBody),
+  });
+};
+
+export const getResetUserPasswordMutationKey = () =>
+  ["resetUserPassword"] as const;
+
+export const getResetUserPasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    ResetUserPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  ResetUserPasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getResetUserPasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    ResetUserPasswordMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return resetUserPassword(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetUserPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetUserPassword>>
+>;
+export type ResetUserPasswordMutationBody = BodyType<ResetPasswordBody>;
+export type ResetUserPasswordMutationError = ErrorType<ErrorResponse>;
+export type ResetUserPasswordMutationVariables = {
+  id: number;
+  data: BodyType<ResetPasswordBody>;
+};
+
+/** @summary Set an account's password, signing it out everywhere */
+export const useResetUserPassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    ResetUserPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  ResetUserPasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getResetUserPasswordMutationOptions(options));
+};
+
+export const getSetSignInRequiredUrl = () => {
+  return `/api/admin/auth/sign-in`;
+};
+
+/**
+ * Turning it on needs at least one account, and the request has to come from a browser signed in as one, so nobody can lock themselves out. Turning it off keeps the accounts.
+ * @summary Turn web UI sign-in on or off
+ */
+export const setSignInRequired = async (
+  setSignInBody: SetSignInBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<SetSignInBody> => {
+  return customFetch<SetSignInBody>(getSetSignInRequiredUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(setSignInBody),
+  });
+};
+
+export const getSetSignInRequiredMutationKey = () =>
+  ["setSignInRequired"] as const;
+
+export const getSetSignInRequiredMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setSignInRequired>>,
+    TError,
+    SetSignInRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setSignInRequired>>,
+  TError,
+  SetSignInRequiredMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetSignInRequiredMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setSignInRequired>>,
+    SetSignInRequiredMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setSignInRequired(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetSignInRequiredMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setSignInRequired>>
+>;
+export type SetSignInRequiredMutationBody = BodyType<SetSignInBody>;
+export type SetSignInRequiredMutationError = ErrorType<ErrorResponse>;
+export type SetSignInRequiredMutationVariables = {
+  data: BodyType<SetSignInBody>;
+};
+
+/**
+ * Turning it on needs at least one account, and the request has to come from a browser signed in as one, so nobody can lock themselves out. Turning it off keeps the accounts.
+ * @summary Turn web UI sign-in on or off
+ */
+export const useSetSignInRequired = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setSignInRequired>>,
+    TError,
+    SetSignInRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setSignInRequired>>,
+  TError,
+  SetSignInRequiredMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetSignInRequiredMutationOptions(options));
 };
 
 export const getHealthCheckUrl = () => {
@@ -2529,7 +4058,7 @@ export const getCreateBrewSessionMutationKey = () =>
   ["createBrewSession"] as const;
 
 export const getCreateBrewSessionMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2570,14 +4099,14 @@ export type CreateBrewSessionMutationResult = NonNullable<
   Awaited<ReturnType<typeof createBrewSession>>
 >;
 export type CreateBrewSessionMutationBody = BodyType<CreateBrewSessionBody>;
-export type CreateBrewSessionMutationError = ErrorType<unknown>;
+export type CreateBrewSessionMutationError = ErrorType<ErrorResponse>;
 export type CreateBrewSessionMutationVariables = {
   data: BodyType<CreateBrewSessionBody>;
 };
 
 /** @summary Create a new brew session */
 export const useCreateBrewSession = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2780,6 +4309,7 @@ export const getDeleteBrewSessionUrl = (id: number) => {
 };
 
 /**
+ * A batch still on brew day gives back the stock ingredient enforcement took for it. Past brew day the ingredients were used, so stock stays as is.
  * @summary Delete a brew session
  */
 export const deleteBrewSession = async (
@@ -2840,7 +4370,10 @@ export type DeleteBrewSessionMutationResult = NonNullable<
 export type DeleteBrewSessionMutationError = ErrorType<unknown>;
 export type DeleteBrewSessionMutationVariables = { id: number };
 
-/** @summary Delete a brew session */
+/**
+ * A batch still on brew day gives back the stock ingredient enforcement took for it. Past brew day the ingredients were used, so stock stays as is.
+ * @summary Delete a brew session
+ */
 export const useDeleteBrewSession = <
   TError = ErrorType<unknown>,
   TContext = unknown,
@@ -8707,6 +10240,258 @@ export function useGetSystemHealthHistory<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetSystemHealthHistoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListErrorLogUrl = (params?: ListErrorLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/error-log?${stringifiedParams}`
+    : `/api/admin/error-log`;
+};
+
+/**
+ * Kept 30 days (at most 5,000). Passwords, tokens and keys are removed before anything is stored. Entries from the last few seconds, or from while the database was unreachable, have a null id.
+ * @summary Warnings and errors from the server log, newest first
+ */
+export const listErrorLog = async (
+  params?: ListErrorLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ErrorLogPage> => {
+  return customFetch<ErrorLogPage>(getListErrorLogUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListErrorLogQueryKey = (params?: ListErrorLogParams) => {
+  return [`/api/admin/error-log`, ...(params ? [params] : [])] as const;
+};
+
+export const getListErrorLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof listErrorLog>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListErrorLogParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listErrorLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListErrorLogQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listErrorLog>>> = ({
+    signal,
+  }) => listErrorLog(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listErrorLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListErrorLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listErrorLog>>
+>;
+export type ListErrorLogQueryError = ErrorType<unknown>;
+
+/**
+ * Kept 30 days (at most 5,000). Passwords, tokens and keys are removed before anything is stored. Entries from the last few seconds, or from while the database was unreachable, have a null id.
+ * @summary Warnings and errors from the server log, newest first
+ */
+export function useListErrorLog<
+  TData = Awaited<ReturnType<typeof listErrorLog>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListErrorLogParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listErrorLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListErrorLogQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getClearErrorLogUrl = () => {
+  return `/api/admin/error-log`;
+};
+
+/**
+ * @summary Delete every error log entry
+ */
+export const clearErrorLog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ClearErrorLogResult> => {
+  return customFetch<ClearErrorLogResult>(getClearErrorLogUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getClearErrorLogMutationKey = () => ["clearErrorLog"] as const;
+
+export const getClearErrorLogMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearErrorLog>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof clearErrorLog>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getClearErrorLogMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof clearErrorLog>>,
+    void
+  > = () => {
+    return clearErrorLog(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClearErrorLogMutationResult = NonNullable<
+  Awaited<ReturnType<typeof clearErrorLog>>
+>;
+
+export type ClearErrorLogMutationError = ErrorType<unknown>;
+
+/** @summary Delete every error log entry */
+export const useClearErrorLog = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearErrorLog>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof clearErrorLog>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getClearErrorLogMutationOptions(options));
+};
+
+export const getExportErrorLogUrl = () => {
+  return `/api/admin/error-log/export`;
+};
+
+/**
+ * Plain text: version, runtime, system and database details, which features are set up (counts and on/off only), and the last 30 days of warnings and errors. Passwords, tokens, keys and cookies are removed.
+ * @summary Download a troubleshooting file
+ */
+export const exportErrorLog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<string> => {
+  return customFetch<string>(getExportErrorLogUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportErrorLogQueryKey = () => {
+  return [`/api/admin/error-log/export`] as const;
+};
+
+export const getExportErrorLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportErrorLog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportErrorLog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportErrorLogQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportErrorLog>>> = ({
+    signal,
+  }) => exportErrorLog({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportErrorLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportErrorLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportErrorLog>>
+>;
+export type ExportErrorLogQueryError = ErrorType<unknown>;
+
+/**
+ * Plain text: version, runtime, system and database details, which features are set up (counts and on/off only), and the last 30 days of warnings and errors. Passwords, tokens, keys and cookies are removed.
+ * @summary Download a troubleshooting file
+ */
+export function useExportErrorLog<
+  TData = Awaited<ReturnType<typeof exportErrorLog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportErrorLog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportErrorLogQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

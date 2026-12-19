@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useRef } from "react";
-import { useRoute, useLocation } from "wouter";
-import { ArrowLeft, Plus, Trash2, Check, X, Thermometer, Droplets, History, Camera, ImageOff, NotebookPen, Star, ChevronDown, ChevronRight, Activity, Wifi, WifiOff, Flame } from "lucide-react";
+import { useRoute, useLocation, Link } from "wouter";
+import { ArrowLeft, Plus, Trash2, Check, X, Thermometer, Droplets, History, Camera, ImageOff, NotebookPen, Star, ChevronDown, ChevronRight, Activity, Wifi, WifiOff, Flame, GlassWater } from "lucide-react";
 import {
   useGetBrewSession,
   useUpdateBrewSession,
@@ -23,6 +23,8 @@ import {
   type BrewStatus,
   type PackagingMethod,
   type BrewLayoutSection,
+  useListTaps,
+  getListTapsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_BREW_LAYOUT } from "@/lib/brewLayout";
@@ -53,6 +55,7 @@ import { RecipeAsBrewedCard } from "@/components/RecipeAsBrewedCard";
 import { BrewSensorsCard } from "@/components/BrewSensorsCard";
 import { ReferenceSensorChart } from "@/components/ReferenceSensorChart";
 import { RelayUsageChart } from "@/components/RelayUsageChart";
+import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 
 function StatusProgress({ status, onStatusChange, isPending }: { status: BrewStatus; onStatusChange: (s: BrewStatus) => void; isPending?: boolean }) {
   const idx = BREW_STATUSES.indexOf(status);
@@ -141,6 +144,9 @@ export default function BrewSessionDetail() {
   // Polled so a page left open picks up the server moving the batch on to
   // Conditioning, rather than showing Fermenting until reloaded.
   const { data: session, isLoading } = useGetBrewSession(id, { query: { enabled: !!id, refetchInterval: 60_000, queryKey: getGetBrewSessionQueryKey(id) } });
+  // Only a packaged batch can be on tap, so only it asks which tap.
+  const taps = useListTaps({ query: { queryKey: getListTapsQueryKey(), enabled: session?.status === "packaged" } });
+  const onTap = session?.status === "packaged" ? taps.data?.find((t) => t.batch?.id === session.id) : undefined;
 
   const { data: telemetry } = useGetBrewSensorTelemetry(id, {
     query: { enabled: !!id, refetchInterval: 30_000, queryKey: getGetBrewSensorTelemetryQueryKey(id) },
@@ -196,6 +202,16 @@ export default function BrewSessionDetail() {
             description: `${(data as any).devicesUnassigned} sensor device${(data as any).devicesUnassigned > 1 ? "s have" : " has"} been unassigned now that this batch is packaged.`,
           });
         }
+      },
+      onError: (err: unknown) => {
+        // 409 + shortages[] when a brew-day batch size goes up past the stock
+        // ingredient enforcement can take for it.
+        const shortages = shortageLines(err);
+        if (shortages) {
+          toast({ title: "Insufficient inventory", description: shortages.join("\n"), variant: "destructive" });
+          return;
+        }
+        toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
       },
     },
   });
@@ -467,7 +483,12 @@ export default function BrewSessionDetail() {
               <Star className="w-3.5 h-3.5 mr-1.5" />Rate this Batch
             </Button>
             <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>
-            <Button variant="destructive" size="sm" onClick={() => { if (confirm("Delete this session?")) deleteMutation.mutate({ id }); }}>
+            <Button variant="destructive" size="sm" onClick={() => {
+              const message = session.status === "brew_day"
+                ? "Delete this session? Ingredients it took from inventory go back to stock."
+                : "Delete this session?";
+              if (confirm(message)) deleteMutation.mutate({ id });
+            }}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </>
@@ -486,6 +507,15 @@ export default function BrewSessionDetail() {
             <div className="flex items-center gap-2 mb-3">
               <BrewStatusBadge status={session.status} />
               <ScoreBadge value={session.overallScore} />
+              {onTap && (
+                <Link
+                  href="/taps"
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2 py-0.5 text-xs font-medium hover:bg-primary/20"
+                >
+                  <GlassWater className="w-3 h-3" />
+                  On tap {onTap.position}
+                </Link>
+              )}
             </div>
             <div className="mb-3 overflow-x-auto">
               <StatusProgress status={session.status} onStatusChange={handleStatusClick} isPending={quickStatusMutation.isPending} />

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useRoute, useLocation, Link } from "wouter";
-import { ArrowLeft, Plus, Pencil, Trash2, Check, X, GripVertical, Beer, Loader2, GitBranch } from "lucide-react";
+import { ArrowLeft, Plus, Pencil, Trash2, Check, X, GripVertical, Beer, Loader2, GitBranch, Scaling } from "lucide-react";
 import {
   useGetRecipe,
   useUpdateRecipe,
@@ -45,6 +45,7 @@ import { ScoreBadge } from "@/components/ui/score-picker";
 import { StyleSelect } from "@/components/StyleSelect";
 import { TempRangeFields } from "@/components/TempRangeFields";
 import { StartBrewDialog } from "@/components/StartBrewDialog";
+import { ScaleRecipeDialog } from "@/components/ScaleRecipeDialog";
 import { VariantChips, VariantSwitcher } from "@/components/VariantChips";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { ingredientsForVariant, isMultiVariant, VARIANT_LABELS, variantListLabel } from "@/lib/recipeVariants";
@@ -603,6 +604,7 @@ export default function RecipeDetail() {
   });
 
   const [forkName, setForkName] = useState<string | null>(null);
+  const [scaleOpen, setScaleOpen] = useState(false);
   const forkMutation = useForkRecipe({
     mutation: {
       onSuccess: (fork) => {
@@ -755,6 +757,9 @@ export default function RecipeDetail() {
             <Button variant="outline" size="sm" onClick={startEdit}><Pencil className="w-3.5 h-3.5 mr-1.5" />Edit</Button>
             <Button variant="outline" size="sm" onClick={() => setForkName(nextVersionName(recipe.name))} title="Fork: copy this recipe as a new version">
               <GitBranch className="w-3.5 h-3.5 mr-1.5" />Fork
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setScaleOpen(true)} title="Scale: copy this recipe at a new batch size">
+              <Scaling className="w-3.5 h-3.5 mr-1.5" />Scale
             </Button>
             <Button variant="destructive" size="sm" onClick={() => { if (confirm("Delete this recipe?")) deleteMutation.mutate({ id }); }}>
               <Trash2 className="w-3.5 h-3.5" />
@@ -1122,6 +1127,8 @@ export default function RecipeDetail() {
           </div>
         </div>
       )}
+
+      <ScaleRecipeDialog open={scaleOpen} onOpenChange={setScaleOpen} recipe={recipe} profile={profile} volumeUnit={volumeUnit} />
 
       <Dialog open={forkName != null} onOpenChange={(open) => { if (!open) setForkName(null); }}>
         <DialogContent>

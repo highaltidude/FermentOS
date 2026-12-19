@@ -16,6 +16,7 @@ import { validateFlowGraph, type CompiledFlow, type FlowProblem } from "../lib/f
 import { evaluateTemperatureTick, notifyDue, renderMessage, type BrewContext, type NodeState } from "../lib/flows/evaluate.js";
 import { inTimeWindow, type FlowNode, type TempSource } from "../lib/flows/nodes.js";
 import type { RelayTiming } from "../lib/flows/thermostat.js";
+import { isNewFailsafe, staleSensorFailsafe, type Failsafe } from "../lib/flows/failsafe.js";
 import { sleepUntilAborted, walkBranches, type StepResult } from "../lib/flows/scheduleRun.js";
 import { setShellyRelay } from "./shelly.js";
 import { getLiveState, isReachable, noteRelayState } from "./devicePoller.js";
@@ -79,6 +80,8 @@ const scheduleTasks = new Map<number, ScheduledTask>();
 const notifyActive = new Map<number, Map<string, number>>();
 /** Relay state as FermentOS last set it, shared by every flow. */
 const relayTiming = new Map<number, RelayTiming>();
+/** Per flow, the cause of the fail-safe last reported (see lib/flows/failsafe.ts); null when none. */
+const failsafeKeys = new Map<number, string | null>();
 /** Bumped on every reload so a schedule run sleeping in a delay can tell it was superseded. */
 let generation = 0;
 let startedAt = Date.now();
@@ -209,8 +212,13 @@ async function allOff(deviceIds: number[]): Promise<void> {
 
 // ── Temperature flows ───────────────────────────────────────────────────────
 
-/** sensorId: the sensor whose brew the flow follows, if there is one. */
-type SourceReading = { tempC: number | null; stale: string | null; brew: BrewContext | null; sensorId: number | null };
+/**
+ * sensorId: the sensor whose brew the flow follows, if there is one. `stale`
+ * is why the reading can't be used; its key stays fixed while the cause lasts.
+ */
+type SourceReading = { tempC: number | null; stale: Failsafe | null; brew: BrewContext | null; sensorId: number | null };
+
+const fs = (key: string, message: string): Failsafe => ({ key, message });
 
 /** The brew a sensor is assigned to: its recipe, stage (and since when) and ideal temperatures. */
 async function brewContextFor(sensorDeviceId: number | null): Promise<BrewContext | null> {
@@ -254,7 +262,7 @@ async function sensorName(id: number | null): Promise<string | null> {
 async function readSource(source: TempSource, wantsBrew: boolean): Promise<SourceReading> {
   if (source.kind === "shelly") {
     const [device] = await db.select().from(outputDevicesTable).where(eq(outputDevicesTable.id, source.outputDeviceId));
-    if (!device) return { tempC: null, stale: "The temperature source relay has been removed", brew: null, sensorId: null };
+    if (!device) return { tempC: null, stale: fs("source_removed", "The temperature source relay has been removed"), brew: null, sensorId: null };
     const live = getLiveState(device.id);
     // A flow on a particular probe follows that probe's brew; otherwise the control probe's.
     const probe = source.probeId != null ? live?.probes.find((p) => p.id === source.probeId) : undefined;
@@ -262,28 +270,31 @@ async function readSource(source: TempSource, wantsBrew: boolean): Promise<Sourc
       ? (probe?.sensorDeviceId ?? await sensorIdByKey(probeDeviceKey(device.id, source.probeId)))
       : device.probeSensorDeviceId;
     const brew = wantsBrew ? await brewContextFor(sensorId) : null;
-    if (!live || !isReachable(live)) return { tempC: null, stale: `Can't reach ${device.name} to read its probe`, brew, sensorId };
+    if (!live || !isReachable(live)) return { tempC: null, stale: fs(`probe_unreachable:${device.id}`, `Can't reach ${device.name} to read its probe`), brew, sensorId };
     const tempC = source.probeId != null ? (probe?.tempC ?? null) : live.tempC;
     if (tempC == null) {
       const which = source.probeId != null ? `${await sensorName(sensorId) ?? `${device.name}'s probe ${source.probeId}`} has` : `${device.name} has`;
-      return { tempC: null, stale: `${which} no temperature probe reading`, brew, sensorId };
+      return { tempC: null, stale: fs(`probe_missing:${device.id}:${source.probeId ?? ""}`, `${which} no temperature probe reading`), brew, sensorId };
     }
     if (!live.at || Date.now() - live.at.getTime() > SHELLY_TEMP_MAX_AGE_MS) {
-      return { tempC: null, stale: `${device.name}'s probe reading is out of date`, brew, sensorId };
+      return { tempC: null, stale: fs(`probe_old:${device.id}`, `${device.name}'s probe reading is out of date`), brew, sensorId };
     }
     return { tempC, stale: null, brew, sensorId };
   }
 
   const [sensor] = await db.select().from(sensorDevicesTable).where(eq(sensorDevicesTable.id, source.sensorDeviceId));
-  if (!sensor) return { tempC: null, stale: "The temperature sensor has been removed", brew: null, sensorId: null };
+  if (!sensor) return { tempC: null, stale: fs("source_removed", "The temperature sensor has been removed"), brew: null, sensorId: null };
   const brew = wantsBrew ? await brewContextFor(sensor.id) : null;
   const reading = await getLatestReading(sensor.id);
-  if (!reading || reading.temperature == null) return { tempC: null, stale: `${sensor.deviceName} hasn't reported a temperature`, brew, sensorId: sensor.id };
+  if (!reading || reading.temperature == null) {
+    return { tempC: null, stale: fs(`sensor_no_temp:${sensor.id}`, `${sensor.deviceName} hasn't reported a temperature`), brew, sensorId: sensor.id };
+  }
   const maxAge = reading.reportedInterval
     ? Math.max(SENSOR_STALE_MIN_MS, reading.reportedInterval * 1000 * SENSOR_STALE_INTERVALS)
     : SENSOR_STALE_DEFAULT_MS;
-  if (Date.now() - reading.receivedAt.getTime() > maxAge) {
-    return { tempC: null, stale: `${sensor.deviceName} hasn't reported for ${Math.round((Date.now() - reading.receivedAt.getTime()) / 60_000)} minutes`, brew, sensorId: sensor.id };
+  const ageMs = Date.now() - reading.receivedAt.getTime();
+  if (ageMs > maxAge) {
+    return { tempC: null, stale: staleSensorFailsafe(sensor.id, sensor.deviceName, ageMs), brew, sensorId: sensor.id };
   }
   const tempC = (reading.temperatureUnit ?? "C").toUpperCase() === "F" ? (reading.temperature - 32) * 5 / 9 : reading.temperature;
   return { tempC, stale: null, brew, sensorId: sensor.id };
@@ -319,6 +330,7 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
       nodes: Object.fromEntries([...compiled.nodes.keys()].map((id) => [id, { active: false }])),
       nextRunAt: null,
     });
+    failsafeKeys.set(flow.id, null);
     if (prev?.standby !== standby) await logRun(flow.id, "tick", "skipped", standby);
     return;
   }
@@ -329,9 +341,11 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
 
   let failsafe = reading.stale;
   const missing = compiled.relays.filter((id) => !devices.has(id));
-  if (!failsafe && missing.length > 0) failsafe = "A relay this flow switches has been removed";
+  if (!failsafe && missing.length > 0) failsafe = fs("relay_removed", "A relay this flow switches has been removed");
   const unreachable = [...devices.values()].filter((d) => !isReachable(getLiveState(d.id)));
-  if (!failsafe && unreachable.length > 0) failsafe = `Can't reach ${unreachable.map((d) => d.name).join(", ")}`;
+  if (!failsafe && unreachable.length > 0) {
+    failsafe = fs(`relay_unreachable:${unreachable.map((d) => d.id).join(",")}`, `Can't reach ${unreachable.map((d) => d.name).join(", ")}`);
+  }
 
   const waiting = !!failsafe && Date.now() - startedAt < STARTUP_GRACE_MS;
   const next: FlowLiveStatus = {
@@ -339,19 +353,23 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
     kind: "temperature",
     lastTickAt: now,
     tempC: reading.tempC,
-    failsafe: waiting ? null : failsafe,
+    failsafe: waiting ? null : (failsafe?.message ?? null),
     waiting,
     standby: null,
     nodes: Object.fromEntries([...compiled.nodes.keys()].map((id) => [id, { active: false }])),
     nextRunAt: null,
   };
 
-  const holdOff = async (reason: string, quiet: boolean) => {
+  const holdOff = async ({ key, message: reason }: Failsafe, quiet: boolean) => {
     await Promise.all([...devices.values()].map((d) => driveRelay(d, false)));
     if (superseded(entry)) return;
     notifyActive.set(flow.id, new Map());
     status.set(flow.id, next);
-    if (!quiet && prev?.failsafe !== reason) {
+    // Compare causes, not messages: a stale sensor's message counts the
+    // minutes, and would otherwise re-alert every tick.
+    const prevKey = failsafeKeys.get(flow.id);
+    failsafeKeys.set(flow.id, quiet ? null : key);
+    if (!quiet && isNewFailsafe(prevKey, key)) {
       if (compiled.relays.length === 0) {
         // An alert-only flow has nothing to switch off; say what it means for the user.
         await logRun(flow.id, "tick", "failsafe", `Paused: ${reason}`);
@@ -382,16 +400,17 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
   if (result.conflicts.length > 0) {
     const names = result.conflicts.map((c) => devices.get(c.relayId)?.name ?? "a relay").join(", ");
     next.failsafe = `More than one step wants ${names} at the same time`;
-    await holdOff(next.failsafe, false);
+    await holdOff(fs(`conflict:${result.conflicts.map((c) => c.relayId).join(",")}`, next.failsafe), false);
     return;
   }
   // A thermostat told to follow the brew's temperature has nothing to aim at.
   if (result.missingTargets.length > 0) {
     next.failsafe = result.missingTargets[0]!.message;
-    await holdOff(next.failsafe, false);
+    await holdOff(fs(`missing_target:${next.failsafe}`, next.failsafe), false);
     return;
   }
   status.set(flow.id, next);
+  failsafeKeys.set(flow.id, null);
 
   const temp = await formatTemp(reading.tempC);
   if (prev?.failsafe) await logRun(flow.id, "tick", "ok", `Recovered: temperature ${temp}`);
@@ -475,6 +494,7 @@ async function runTick(): Promise<void> {
         await notify(entry.flow, "relays switched off", `The flow hit an error (${message}) and its relays were switched off.`, "flow_failsafe").catch(() => {});
       }
       status.set(entry.flow.id, { ...(prev ?? emptyStatus(entry)), failsafe: "error", standby: null, lastTickAt: new Date() });
+      failsafeKeys.set(entry.flow.id, "error");
       await setLastError(entry.flow.id, message).catch(() => {});
     }
   }
@@ -628,6 +648,7 @@ async function loadFlows(): Promise<void> {
 
   for (const id of [...status.keys()]) if (!active.has(id)) status.delete(id);
   for (const id of [...notifyActive.keys()]) if (!active.has(id)) notifyActive.delete(id);
+  for (const id of [...failsafeKeys.keys()]) if (!active.has(id)) failsafeKeys.delete(id);
 
   const after = new Set([...active.values()].flatMap((a) => a.compiled.relays));
   const released = [...before].filter((id) => !after.has(id));

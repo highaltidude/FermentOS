@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { initBackupScheduler } from "./services/backup";
 import { initTimezone } from "./services/timezone";
 import { startRetentionCleanup } from "./services/readingRetention";
-import { migrateLegacyStatuses, migrateInventorySuppliers, scrubStoredSensorTokens } from "./lib/dataMigrations";
+import { migrateLegacyStatuses, migrateInventorySuppliers, scrubStoredSensorTokens, normaliseKelvinReadings } from "./lib/dataMigrations";
 import { startSystemHealthSampler } from "./services/systemHealthSampler";
 import { startAlertMonitor } from "./services/alertMonitor";
 import { resumeBoilAlerts } from "./services/boilScheduler";
@@ -71,6 +71,7 @@ function startJobs(): void {
   migrateLegacyStatuses().catch((e) => logger.error({ e }, "Legacy status migration failed"));
   migrateInventorySuppliers().catch((e) => logger.error({ e }, "Inventory suppliers migration failed"));
   scrubStoredSensorTokens().catch((e) => logger.error({ e }, "Removing stored iSpindel tokens failed"));
+  normaliseKelvinReadings().catch((e) => logger.error({ e }, "Converting Kelvin readings failed"));
   startSystemHealthSampler();
   startAlertMonitor();
   // Runs left open by the last shutdown are closed before anything can open new ones.

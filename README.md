@@ -760,7 +760,7 @@ Open the iSpindel's built-in web UI (connect it to your network in hotspot mode 
 | URL | `/api/integrations/ispindel` |
 | Protocol | HTTP |
 
-Leave all other fields at their defaults. The iSpindel's **Name** field becomes the `deviceKey` used to identify it in FermentOS.
+Leave all other fields at their defaults. The iSpindel's **Name** field becomes the `deviceKey` used to identify it in FermentOS. Its temperature unit can be Celsius, Fahrenheit or Kelvin (Kelvin is stored as Celsius); a reading in any other unit is kept without its temperature.
 
 #### 3. First reading
 

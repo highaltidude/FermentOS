@@ -2,6 +2,8 @@ import { db, sensorDevicesTable, sensorReadingsTable, fermentationReadingsTable,
 import { eq } from "drizzle-orm";
 import { estimateBatteryPercent } from "../lib/batteryUtil";
 import { withoutToken } from "../lib/sensorPayload";
+import { normaliseTemperature } from "../lib/tempUnits";
+import { logger } from "../lib/logger";
 import { getActiveAssignment } from "./sensorDevices";
 
 /**
@@ -50,6 +52,13 @@ export async function ingestReading(opts: {
     .set({ lastSeenAt: new Date(), updatedAt: new Date() })
     .where(eq(sensorDevicesTable.id, device!.id));
 
+  // Only °C and °F are stored: Kelvin becomes °C, an unknown unit loses its
+  // temperature but keeps the rest of the reading.
+  const temp = normaliseTemperature(opts.temperature, opts.temperatureUnit);
+  if (temp.unknownUnit !== undefined && opts.temperature != null) {
+    logger.warn({ device: opts.deviceName, unit: temp.unknownUnit }, "Sensor reported an unknown temperature unit; temperature ignored");
+  }
+
   // Resolve active brew assignment
   let brewSessionId = opts.brewSessionId ?? null;
   let role: SensorAssignmentRole = "fermenter";
@@ -67,8 +76,8 @@ export async function ingestReading(opts: {
       deviceId: device!.id,
       brewSessionId,
       gravity: opts.gravity ?? null,
-      temperature: opts.temperature ?? null,
-      temperatureUnit: opts.temperatureUnit ?? "C",
+      temperature: temp.temperature,
+      temperatureUnit: temp.unit,
       angle: opts.angle ?? null,
       battery: opts.battery ?? null,
       batteryPercentEstimate: batteryPct,
@@ -95,15 +104,11 @@ export async function ingestReading(opts: {
 
   // A reference sensor (ice bath, room) is charted from its own readings and
   // must not leak into the brew's fermentation data.
-  if (!sessionIsPackaged && brewSessionId && role === "fermenter" && (opts.gravity != null || opts.temperature != null)) {
+  if (!sessionIsPackaged && brewSessionId && role === "fermenter" && (opts.gravity != null || temp.temperature != null)) {
     // Convert temperature to °F for the fermentation_readings table (stored in °F)
     let tempF: number | null = null;
-    if (opts.temperature != null) {
-      if ((opts.temperatureUnit ?? "C").toUpperCase() === "F") {
-        tempF = opts.temperature;
-      } else {
-        tempF = opts.temperature * 9 / 5 + 32;
-      }
+    if (temp.temperature != null) {
+      tempF = temp.unit === "F" ? temp.temperature : temp.temperature * 9 / 5 + 32;
     }
     await db.insert(fermentationReadingsTable).values({
       brewSessionId,

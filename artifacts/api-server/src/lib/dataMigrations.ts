@@ -197,6 +197,27 @@ export async function scrubStoredSensorTokens(): Promise<void> {
   }
 }
 
+/**
+ * Before #279 an iSpindel set to Kelvin was stored as unit 'K' and charted as
+ * if it were °C (293 K showed as about 560 °F). Convert those readings to °C,
+ * and correct their chart copies: K·9/5+32 minus 491.67 is the right °F. No
+ * brew reads above 400 °F, so only a Kelvin copy matches. Runs at boot and
+ * after a restore; a clean install matches nothing.
+ */
+export async function normaliseKelvinReadings(): Promise<void> {
+  const readings = await db.execute(
+    sql`UPDATE sensor_readings SET temperature = temperature - 273.15, temperature_unit = 'C' WHERE upper(temperature_unit) = 'K'`,
+  );
+  const charted = await db.execute(
+    sql`UPDATE fermentation_readings SET temperature_fahrenheit = temperature_fahrenheit - 491.67 WHERE source = 'ispindel' AND temperature_fahrenheit > 400`,
+  );
+  const r = (readings as { rowCount?: number }).rowCount ?? 0;
+  const c = (charted as { rowCount?: number }).rowCount ?? 0;
+  if (r > 0 || c > 0) {
+    logger.info({ readings: r, chartRows: c }, "Converted Kelvin iSpindel readings to Celsius");
+  }
+}
+
 export async function migrateInventorySuppliers(): Promise<void> {
   // Self-healing, for the same git-pull-without-push reason as above.
   await db.execute(

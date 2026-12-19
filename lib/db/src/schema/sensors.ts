@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { pgTable, serial, text, real, integer, timestamp, jsonb, boolean, unique, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { brewSessionsTable } from "./brew_sessions";
 
@@ -72,7 +73,11 @@ export const sensorDeviceBrewAssignmentsTable = pgTable("sensor_device_brew_assi
    * its own and kept out of all of that.
    */
   role: text("role", { enum: sensorAssignmentRoleEnum }).notNull().default("fermenter"),
-});
+}, (t) => [
+  // At most one open assignment per device. lib/db/scripts/pre-push.mjs
+  // closes extra ones left by older versions before push adds this.
+  uniqueIndex("sensor_assignments_one_open_uq").on(t.deviceId).where(sql`unassigned_at is null`),
+]);
 
 export type SensorDeviceBrewAssignment = typeof sensorDeviceBrewAssignmentsTable.$inferSelect;
 

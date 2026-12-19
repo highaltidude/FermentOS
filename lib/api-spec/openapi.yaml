@@ -2031,6 +2031,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SensorDeviceWithStatus"
+        "404":
+          description: The sensor or the brew session doesn't exist; any current assignment is left as it is
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     patch:
       operationId: setSensorDeviceRole
       tags: [sensors]

@@ -2079,7 +2079,7 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 | GET | `/api/sensors/devices/:id` | Get a single device |
 | PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes`. While `enabled` is `false` its readings are ignored. `409` if the new `deviceKey` is already in use |
 | DELETE | `/api/sensors/devices/:id` | Delete a device and all its readings |
-| POST | `/api/sensors/devices/:id/assign` | Assign a device to a brew session — body `brewSessionId`, optional `role` (`fermenter`, the default, or `reference`) |
+| POST | `/api/sensors/devices/:id/assign` | Assign a device to a brew session — body `brewSessionId`, optional `role` (`fermenter`, the default, or `reference`). Takes the device off any brew it was on. `404` if the device or brew doesn't exist, leaving its current assignment as it is |
 | PATCH | `/api/sensors/devices/:id/assign` | Change the device's role on its current brew — body `{ "role": "fermenter" \| "reference" }`. Switching to `reference` removes its rows from that brew's fermentation readings (its own sensor readings stay). 409 if the device isn't on a brew |
 | DELETE | `/api/sensors/devices/:id/assign` | Unassign a device from its current brew session |
 | GET | `/api/sensors/devices/:id/readings` | List raw readings for a device — query param `limit` (default 100, max 500) |

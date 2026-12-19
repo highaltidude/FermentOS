@@ -8989,7 +8989,7 @@ export const getAssignSensorDeviceMutationKey = () =>
   ["assignSensorDevice"] as const;
 
 export const getAssignSensorDeviceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -9030,7 +9030,7 @@ export type AssignSensorDeviceMutationResult = NonNullable<
   Awaited<ReturnType<typeof assignSensorDevice>>
 >;
 export type AssignSensorDeviceMutationBody = BodyType<AssignDeviceBody>;
-export type AssignSensorDeviceMutationError = ErrorType<unknown>;
+export type AssignSensorDeviceMutationError = ErrorType<ErrorResponse>;
 export type AssignSensorDeviceMutationVariables = {
   id: number;
   data: BodyType<AssignDeviceBody>;
@@ -9038,7 +9038,7 @@ export type AssignSensorDeviceMutationVariables = {
 
 /** @summary Assign a sensor device to a brew session */
 export const useAssignSensorDevice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

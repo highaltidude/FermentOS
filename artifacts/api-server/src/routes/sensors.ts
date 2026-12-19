@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { db, sensorDevicesTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable } from "@workspace/db";
+import { db, sensorDevicesTable, sensorReadingsTable, brewSessionsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { computeBrewAlerts } from "../services/brewAlerts";
-import { buildDeviceSnapshot, closeActiveAssignment, setAssignmentRole } from "../services/sensorDevices";
+import { buildDeviceSnapshot, closeActiveAssignment, setAssignmentRole, assignDevice } from "../services/sensorDevices";
 import { AssignSensorDeviceBody, SetSensorDeviceRoleBody } from "@workspace/api-zod";
 import { isUniqueViolation } from "../lib/pgErrors";
 
@@ -102,15 +102,17 @@ router.post("/sensors/devices/:id/assign", async (req, res) => {
   const body = AssignSensorDeviceBody.safeParse(req.body);
   if (!body.success || !body.data.brewSessionId) return res.status(400).json({ error: "brewSessionId required" });
 
-  // Close any existing active assignment for this device
-  await closeActiveAssignment(id);
+  // Both are checked first, so a bad id can't take the sensor off the brew
+  // it's on before the new assignment fails.
+  const [device] = await db.select({ id: sensorDevicesTable.id }).from(sensorDevicesTable).where(eq(sensorDevicesTable.id, id));
+  if (!device) return res.status(404).json({ error: "Sensor not found" });
+  const [brew] = await db
+    .select({ id: brewSessionsTable.id })
+    .from(brewSessionsTable)
+    .where(eq(brewSessionsTable.id, body.data.brewSessionId));
+  if (!brew) return res.status(404).json({ error: "Brew session not found" });
 
-  // Create new assignment
-  await db.insert(sensorDeviceBrewAssignmentsTable).values({
-    deviceId: id,
-    brewSessionId: body.data.brewSessionId,
-    role: body.data.role ?? "fermenter",
-  });
+  await assignDevice(id, body.data.brewSessionId, body.data.role ?? "fermenter");
 
   const status = await buildDeviceStatus(id);
   if (!status) return res.status(404).json({ error: "Not found" });

@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.22.0](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.21.0...fermentos-v1.22.0) (2026-12-19)
+
+
+### Features
+
+* **admin:** error log under Settings → Updates, with a diagnostics export for troubleshooting ([83ad360](https://github.com/highaltidude/FermentOS/commit/83ad360a74850ceb679073a8efbc746dc918f562))
+* **auth:** optional sign-in for the web UI, with user accounts ([413e3ba](https://github.com/highaltidude/FermentOS/commit/413e3ba6fee825f5f571186d8e9cc1a20274e06e))
+* **recipes:** scale a recipe or brew to a new batch size ([e011a45](https://github.com/highaltidude/FermentOS/commit/e011a45ae9471dc6a128a444d77015f1d38490f2)), refs [#5](https://github.com/highaltidude/FermentOS/issues/5)
+* **sensors:** prune unassigned sensor readings after 30 days by default ([53f6172](https://github.com/highaltidude/FermentOS/commit/53f6172723732da6b61e00b6b46a550bc3039b4a))
+* **taps:** bubbling glasses and an English Pub theme for Kegerator Mode ([53faef8](https://github.com/highaltidude/FermentOS/commit/53faef89c303e5404d5a2bd4c4b5ffb1c6f554d4))
+* **taps:** Kegerator Mode, a tap-list kiosk for a tablet ([0ed6b90](https://github.com/highaltidude/FermentOS/commit/0ed6b90d6fcf2c70f635f2315cd83105862da5ae))
+* **taps:** Modern theme, and an optional Brewing now panel with each brew's graph in Kegerator Mode ([af4c20e](https://github.com/highaltidude/FermentOS/commit/af4c20e9f44540bb59ecf1b71240ea35022ea53f))
+* **taps:** option to turn the bubbles in Kegerator Mode's glasses on or off ([4841bc1](https://github.com/highaltidude/FermentOS/commit/4841bc16e35d66f5bfc5b3ab8fe5a3593b2dfd88))
+
+
+### Bug Fixes
+
+* **api:** log a dropped database connection instead of exiting ([0139f19](https://github.com/highaltidude/FermentOS/commit/0139f1932e10134edcb756c7da3dc0c6a6912878))
+* **deps:** raise cross-spawn to 7.1.2 for its security advisories ([919be0b](https://github.com/highaltidude/FermentOS/commit/919be0b2943206688c723d290921f2af2c87b631))
+* **flows:** ask before leaving the editor unsaved, stop a schedule run when a branch fails, correct Flow.kind wording ([be5d252](https://github.com/highaltidude/FermentOS/commit/be5d252b157c7277df06b0985eaf3081b7fe6dac)), refs [#224](https://github.com/highaltidude/FermentOS/issues/224)
+* **import:** read a MoreBeer batch size only from batch-size wording ([184f49e](https://github.com/highaltidude/FermentOS/commit/184f49e5b78d78ad7facc2682cda78abf91e072d)), refs [#227](https://github.com/highaltidude/FermentOS/issues/227)
+* **inventory:** give stock back or retake it when a batch's recipe, version or brew-day size changes, or it is deleted ([01bbe15](https://github.com/highaltidude/FermentOS/commit/01bbe15b1181c40a50228c4dc69ee65c44a37775)), refs [#227](https://github.com/highaltidude/FermentOS/issues/227)
+
 ## [1.21.0](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.20.0...fermentos-v1.21.0) (2026-12-03)
 
 

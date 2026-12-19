@@ -43,6 +43,7 @@ import { batteryClass, connectionDotClass, formatShortDateTime } from "./ispinde
 import { ISpindelDeviceDetail } from "./ISpindelDeviceDetail";
 import { formatSensorTemp } from "@/lib/sensorStatus";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
 
 export function ISpindelPanel() {
   const { toast } = useToast();
@@ -69,6 +70,11 @@ export function ISpindelPanel() {
     ["brew_day", "fermenting", "conditioning"].includes(s.status)
   );
 
+  // A rejected request (a key already in use, a sensor that's turned off)
+  // says why in a toast rather than failing silently.
+  const failed = (title: string) => (err: unknown) =>
+    toast({ title, description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+
   const updateSettings = useUpdateISpindelSettings({
     mutation: { onSuccess: () => qc.invalidateQueries({ queryKey: getGetISpindelSettingsQueryKey() }) },
   });
@@ -80,22 +86,23 @@ export function ISpindelPanel() {
         setAddDeviceForm({ deviceName: "", deviceKey: "" });
         toast({ title: "Device registered" });
       },
+      onError: failed("Couldn't register the device"),
     },
   });
   const updateDevice = useUpdateSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); setEditingDeviceId(null); toast({ title: "Device renamed" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); setEditingDeviceId(null); toast({ title: "Device renamed" }); }, onError: failed("Couldn't rename the device") },
   });
   const deleteDevice = useDeleteSensorDevice({
     mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device removed" }); } },
   });
   const assignDevice = useAssignSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device assigned" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device assigned" }); }, onError: failed("Couldn't assign the device") },
   });
   const unassignDevice = useUnassignSensorDevice({
     mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device unassigned" }); } },
   });
   const simulate = useSimulateISpindelReading({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Simulated reading sent" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Simulated reading sent" }); }, onError: failed("Reading not sent") },
   });
 
   const plainHttp = plainHttpHost();

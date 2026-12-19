@@ -313,7 +313,7 @@ export default function Settings() {
                   <Lock className="w-4 h-4 text-muted-foreground" />
                   <div>
                     <h2 className="text-sm font-semibold text-foreground">API Access</h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">Manage bearer tokens for external clients — scripts, Home Assistant, mobile apps. Browser sessions from this UI are allowed, or with sign-in on, signed-in ones. Sign-in also blocks external clients without a token.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Manage bearer tokens for external clients — scripts, Home Assistant, mobile apps. With sign-in on, anything other than a signed-in browser needs one.</p>
                   </div>
                 </div>
                 <div className="p-4">

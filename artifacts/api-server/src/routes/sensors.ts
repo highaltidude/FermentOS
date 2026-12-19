@@ -54,12 +54,16 @@ router.put("/sensors/devices/:id", async (req, res) => {
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: "Invalid id" });
   const { deviceName, deviceKey, enabled, notes } = req.body as Record<string, unknown>;
+  // Boolean("false") is true.
+  if (enabled !== undefined && typeof enabled !== "boolean") {
+    return res.status(400).json({ error: "enabled must be true or false" });
+  }
   const [updated] = await db
     .update(sensorDevicesTable)
     .set({
       ...(deviceName !== undefined && { deviceName: String(deviceName) }),
       ...(deviceKey !== undefined && { deviceKey: String(deviceKey) }),
-      ...(enabled !== undefined && { enabled: Boolean(enabled) }),
+      ...(enabled !== undefined && { enabled }),
       ...(notes !== undefined && { notes: notes === null ? null : String(notes) }),
       updatedAt: new Date(),
     })

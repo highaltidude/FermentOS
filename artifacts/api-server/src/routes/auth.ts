@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, sql } from "drizzle-orm";
 import { db, apiTokensTable, usersTable } from "@workspace/db";
 import { CreateUserBody, ResetUserPasswordBody, SetSignInRequiredBody } from "@workspace/api-zod";
 import {
@@ -36,7 +36,12 @@ router.get("/status", async (_req, res) => {
 
 // PUT /api/admin/auth/status   { required: boolean }
 router.put("/status", async (req, res): Promise<void> => {
-  const required = Boolean(req.body?.required);
+  // Boolean("false") is true, so a string would have done the opposite.
+  if (typeof req.body?.required !== "boolean") {
+    res.status(400).json({ error: "required must be true or false" });
+    return;
+  }
+  const required: boolean = req.body.required;
   if (required) {
     // Without sign-in the web UI has no credential, so lockdown could only
     // trust browser headers, which any program can fake.
@@ -96,6 +101,9 @@ router.delete("/tokens/:id", async (req, res): Promise<void> => {
 
 // ── Web UI accounts and sign-in ─────────────────────────────────────────────
 
+/** Any fixed number, so concurrent account removals queue behind each other. */
+const ACCOUNT_REMOVAL_LOCK = 276_001;
+
 const userColumns = {
   id: usersTable.id,
   username: usersTable.username,
@@ -133,15 +141,22 @@ router.post("/users", async (req, res): Promise<void> => {
 router.delete("/users/:id", async (req, res): Promise<void> => {
   const id = parseIdParam(req, res);
   if (id === undefined) return;
-  if (await isSignInRequired()) {
-    const users = await db.select({ id: usersTable.id }).from(usersTable).limit(2);
-    if (users.length === 1 && users[0]!.id === id) {
-      res.status(400).json({ error: "This is the only account. Turn sign-in off before removing it." });
-      return;
+  // One removal at a time: two at once (two tabs, a script) would each see
+  // the other account still there and could leave sign-in on with none.
+  const lastAccount = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${ACCOUNT_REMOVAL_LOCK})`);
+    if (await isSignInRequired()) {
+      const users = await tx.select({ id: usersTable.id }).from(usersTable).limit(2);
+      if (users.length === 1 && users[0]!.id === id) return true;
     }
+    // Its sessions go with it (cascade).
+    await tx.delete(usersTable).where(eq(usersTable.id, id));
+    return false;
+  });
+  if (lastAccount) {
+    res.status(400).json({ error: "This is the only account. Turn sign-in off before removing it." });
+    return;
   }
-  // Its sessions go with it (cascade).
-  await db.delete(usersTable).where(eq(usersTable.id, id));
   res.status(204).send();
 });
 

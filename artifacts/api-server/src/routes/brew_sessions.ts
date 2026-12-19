@@ -11,10 +11,11 @@ import {
   MarkDryHopAddedParams,
   SetBrewTempSensorBody,
 } from "@workspace/api-zod";
-import type { Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import { boilPhase } from "../lib/boilTimer";
 import { parseIdParam } from "../lib/http";
 import { SESSION_UPLOADS_DIR } from "../lib/paths";
+import { photoExtension, PHOTO_TYPE_MESSAGE } from "../lib/uploads";
 import { scheduleBoilAlerts, clearBoilAlerts } from "../services/boilScheduler";
 import { createBrewSession, recipeVariantsOf } from "../services/brewSessionCreate";
 import { captureRecipeSnapshot, withoutSnapshot } from "../services/recipeSnapshot";
@@ -43,12 +44,36 @@ fs.mkdirSync(SESSION_UPLOADS_DIR, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, SESSION_UPLOADS_DIR),
+  // The extension comes from the checked type, never the uploaded name.
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname) || ".jpg";
-    cb(null, `session-${Date.now()}${ext}`);
+    cb(null, `session-${Date.now()}${photoExtension(file.mimetype)}`);
   },
 });
-const upload = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 } });
+const upload = multer({
+  storage,
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (photoExtension(file.mimetype)) return cb(null, true);
+    cb(Object.assign(new Error(PHOTO_TYPE_MESSAGE), { status: 400, expose: true }));
+  },
+});
+
+/** upload.single, answering a refused or oversized file with a JSON 4xx rather than a 500. */
+function uploadPhoto(req: Request, res: Response, next: NextFunction): void {
+  upload.single("photo")(req, res, (err: unknown) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+      res.status(status).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Photos can be at most 20 MB" : err.message });
+      return;
+    }
+    if ((err as { expose?: boolean }).expose) {
+      res.status(400).json({ error: (err as Error).message });
+      return;
+    }
+    next(err);
+  });
+}
 
 /** Best-effort removal of a stored photo; a failure is logged, never thrown. */
 function unlinkSessionPhoto(req: Request, photoPath: string, failureMessage: string): void {
@@ -425,7 +450,7 @@ router.delete("/status-log/:id", async (req, res) => {
   return res.status(204).send();
 });
 
-router.post("/brew-sessions/:id/photo", upload.single("photo"), async (req, res) => {
+router.post("/brew-sessions/:id/photo", uploadPhoto, async (req, res) => {
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: "Invalid id" });
   if (!req.file) return res.status(400).json({ error: "No file uploaded" });

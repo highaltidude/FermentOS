@@ -1775,7 +1775,7 @@ Must contain every step ID belonging to the recipe, or the request is rejected.
 | POST | `/api/brew-sessions/:id/readings` | Add a fermentation reading |
 | DELETE | `/api/readings/:id` | Delete a fermentation reading |
 | DELETE | `/api/status-log/:id` | Delete a status log entry |
-| POST | `/api/brew-sessions/:id/photo` | Upload a session photo (multipart/form-data, field: `photo`) |
+| POST | `/api/brew-sessions/:id/photo` | Upload a session photo (multipart/form-data, field: `photo`). JPEG, PNG, WebP, GIF or HEIC up to 20 MB; anything else gets `400`, a larger file `413`. The stored name's extension comes from the checked type, not the uploaded file's name |
 | DELETE | `/api/brew-sessions/:id/photo` | Remove the session photo |
 | PUT | `/api/brew-sessions/:id/rating` | Save the tasting scorecard |
 | DELETE | `/api/brew-sessions/:id/rating` | Clear the tasting scorecard |
@@ -2305,6 +2305,8 @@ Uploaded session photos are served at:
 ```
 GET /api/uploads/sessions/<filename>
 ```
+
+Photos are served with `X-Content-Type-Options: nosniff`. A stored file that isn't an image (only possible from before uploads were type-checked) is sent as a download, never shown as a page.
 
 ---
 

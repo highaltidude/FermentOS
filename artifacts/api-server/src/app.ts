@@ -5,6 +5,7 @@ import fs from "fs";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { isStaticAssetPath } from "./lib/staticPaths";
+import { setUploadHeaders } from "./lib/uploads";
 import { SESSION_UPLOADS_DIR } from "./lib/paths";
 import errorHandler from "./middlewares/errorHandler";
 import { crossSiteGuard } from "./middlewares/crossSiteGuard";
@@ -46,7 +47,11 @@ app.use("/api", router);
 
 // Serve uploaded brew session photos
 fs.mkdirSync(SESSION_UPLOADS_DIR, { recursive: true });
-app.use("/api/uploads/sessions", express.static(SESSION_UPLOADS_DIR));
+// setUploadHeaders: nosniff, and anything that isn't an image is a download (#277).
+app.use(
+  "/api/uploads/sessions",
+  express.static(SESSION_UPLOADS_DIR, { setHeaders: (res, filePath) => setUploadHeaders(res, filePath) }),
+);
 
 // Anything under /api that no route matched. Without this, Express's built-in
 // handler answers with an HTML 404 while every other API response is JSON, so a

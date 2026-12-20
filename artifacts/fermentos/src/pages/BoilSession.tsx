@@ -196,8 +196,17 @@ export default function BoilSession() {
     send("checklist", { doneAdditionIds: next });
   };
 
-  if (isLoading || !session) {
+  if (isLoading) {
     return <div className="p-6 max-w-xl mx-auto space-y-3"><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /></div>;
+  }
+  // A bookmarked or shared link to a session that is gone (or never was).
+  if (!session) {
+    return (
+      <div className="p-6 max-w-xl mx-auto space-y-3">
+        <p className="text-muted-foreground">Brew session not found.</p>
+        <Link href="/boil"><Button variant="outline" size="sm"><ArrowLeft className="w-4 h-4 mr-1" />Back to Boil</Button></Link>
+      </div>
+    );
   }
 
   const nextGroup = phase === "idle"

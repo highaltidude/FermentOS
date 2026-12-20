@@ -93,13 +93,13 @@ export function ISpindelPanel() {
     mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); setEditingDeviceId(null); toast({ title: "Device renamed" }); }, onError: failed("Couldn't rename the device") },
   });
   const deleteDevice = useDeleteSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device removed" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device removed" }); }, onError: failed("Couldn't remove the device") },
   });
   const assignDevice = useAssignSensorDevice({
     mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device assigned" }); }, onError: failed("Couldn't assign the device") },
   });
   const unassignDevice = useUnassignSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device unassigned" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device unassigned" }); }, onError: failed("Couldn't unassign the device") },
   });
   const simulate = useSimulateISpindelReading({
     mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Simulated reading sent" }); }, onError: failed("Reading not sent") },
@@ -283,7 +283,9 @@ export function ISpindelPanel() {
                         ) : (
                           <select
                             className="text-xs bg-background border border-border rounded px-2 py-1 text-foreground max-w-[220px]"
-                            defaultValue=""
+                            // Always shows the prompt: once assigned the row shows the brew
+                            // instead, and a failed assign leaves nothing selected.
+                            value=""
                             onChange={(e) => {
                               if (e.target.value) assignDevice.mutate({ id: d.device.id, data: { brewSessionId: Number(e.target.value) } });
                             }}

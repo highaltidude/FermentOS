@@ -60,8 +60,8 @@ export default function Settings() {
   const tab: SettingsTab = searchParams.get("tab") === "system" ? "system" : "brewing";
   const sectionParam = searchParams.get("section") as SystemSection | null;
   const systemSection: SystemSection = sectionParam && SYSTEM_SECTIONS.includes(sectionParam) ? sectionParam : "health";
-  const setTab = (next: SettingsTab) =>
-    navigate(next === "system" ? `/settings?tab=system&section=${systemSection}` : "/settings?tab=brewing", { replace: true });
+  // The System section rides along on Brewing too, so switching back returns to it.
+  const setTab = (next: SettingsTab) => navigate(`/settings?tab=${next}&section=${systemSection}`, { replace: true });
   const setSystemSection = (next: SystemSection) => navigate(`/settings?tab=system&section=${next}`, { replace: true });
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [

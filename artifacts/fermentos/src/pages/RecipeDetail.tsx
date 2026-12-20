@@ -538,7 +538,18 @@ function IngredientRow({ recipeId, ing, recipeVariants, onDelete }: {
   );
 }
 
+/**
+ * Links between recipes (forked from, forks, a new fork) change only the id,
+ * so the route keeps the same component. Keying the page on the id starts it
+ * fresh: no version picked for another recipe, no half-filled add form that
+ * would save into the wrong one.
+ */
 export default function RecipeDetail() {
+  const [, params] = useRoute("/recipes/:id");
+  return <RecipeDetailPage key={params?.id} />;
+}
+
+function RecipeDetailPage() {
   const [, params] = useRoute("/recipes/:id");
   const [, navigate] = useLocation();
   const id = Number(params?.id);

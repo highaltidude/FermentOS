@@ -51,7 +51,7 @@ import { VariantChips, VariantSwitcher } from "@/components/VariantChips";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { ingredientsForVariant, isMultiVariant, VARIANT_LABELS, variantListLabel } from "@/lib/recipeVariants";
 import { RecipeFlowsCard } from "@/components/flows/RecipeFlowsCard";
-import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
+import { invalidateBrewSessionLists, invalidateRecipeLists } from "@/lib/queryInvalidation";
 import { RecipeChangeList } from "@/components/RecipeChangeList";
 import { RecipeWaterCard } from "@/components/RecipeWaterCard";
 import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
@@ -559,7 +559,7 @@ export default function RecipeDetail() {
 
   const updateMutation = useUpdateRecipe({
     mutation: {
-      onSuccess: () => { qc.invalidateQueries({ queryKey: getGetRecipeQueryKey(id) }); setEditing(false); toast({ title: "Recipe updated" }); },
+      onSuccess: () => { qc.invalidateQueries({ queryKey: getGetRecipeQueryKey(id) }); invalidateRecipeLists(qc); setEditing(false); toast({ title: "Recipe updated" }); },
       onError: (err: unknown) => { toast({ title: "Failed to update recipe", description: getErrorMessage(err), variant: "destructive" }); },
     },
   });
@@ -600,7 +600,8 @@ export default function RecipeDetail() {
 
   const deleteMutation = useDeleteRecipe({
     mutation: {
-      onSuccess: () => { navigate("/recipes"); toast({ title: "Recipe deleted" }); },
+      // Deleting a recipe disables the flows that used it.
+      onSuccess: () => { invalidateRecipeLists(qc, { flows: true }); navigate("/recipes"); toast({ title: "Recipe deleted" }); },
       onError: (err: unknown) => { toast({ title: "Failed to delete recipe", description: getErrorMessage(err), variant: "destructive" }); },
     },
   });

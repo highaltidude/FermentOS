@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, X } from "lucide-react";
 import { useCreateRecipe, useAddRecipeIngredient, useAddRecipeStep, useDeleteRecipe, useListInventory, useListEquipmentProfiles, getListEquipmentProfilesQueryKey, type IngredientType, type IngredientUse, type StepPhase } from "@workspace/api-client-react";
 import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { invalidateRecipeLists } from "@/lib/queryInvalidation";
 import { IngredientNameCombobox } from "@/components/IngredientNameCombobox";
 import { StyleSelect } from "@/components/StyleSelect";
 import { TempRangeFields } from "@/components/TempRangeFields";
@@ -37,6 +39,7 @@ const emptyStep = (): PendingStep => ({ body: "", phase: "", durationMinutes: ""
 export default function NewRecipe() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const qc = useQueryClient();
 
   const [form, setForm] = useState({
     name: "", style: "", batchSizeGallons: "5.5", originalGravity: "", finalGravity: "", abv: "", ibu: "",
@@ -166,6 +169,7 @@ export default function NewRecipe() {
       return;
     }
 
+    invalidateRecipeLists(qc);
     toast({ title: "Recipe created!" });
     navigate(`/recipes/${recipe.id}`);
   };

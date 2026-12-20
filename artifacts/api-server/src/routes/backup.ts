@@ -7,6 +7,7 @@ import multer from "multer";
 import SftpClient from "ssh2-sftp-client";
 import { computeBackupAudit } from "../services/backupAudit";
 import { commandErrorReason } from "../lib/commandError";
+import { MASKED_PASSWORD, mergeSftpConfig } from "../lib/sftpSettings";
 import { migrateInventorySuppliers, scrubStoredSensorTokens, normaliseKelvinReadings } from "../lib/dataMigrations";
 import {
   type BackupConfig,
@@ -203,23 +204,14 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
 router.get("/backup/config", async (req, res) => {
   const cfg = await getConfig();
   const status = await getStatus();
-  const masked = { ...cfg, sftp: { ...cfg.sftp, password: cfg.sftp.password ? "••••••••" : "" } };
+  const masked = { ...cfg, sftp: { ...cfg.sftp, password: cfg.sftp.password ? MASKED_PASSWORD : "" } };
   return res.json({ config: masked, status });
 });
 
 router.put("/backup/config", async (req, res) => {
   const body = req.body as Partial<BackupConfig & { sftp: Partial<SftpConfig> & { password?: string } }>;
   const current = await getConfig();
-  const newSftp: Partial<SftpConfig> = {
-    host: body.sftp?.host ?? current.sftp.host ?? "",
-    port: body.sftp?.port ?? current.sftp.port ?? 22,
-    username: body.sftp?.username ?? current.sftp.username ?? "",
-    remotePath: body.sftp?.remotePath ?? current.sftp.remotePath ?? "",
-    prefix: body.sftp?.prefix ?? current.sftp.prefix ?? "fermentos",
-    password: body.sftp?.password && body.sftp.password !== "••••••••"
-      ? body.sftp.password
-      : current.sftp.password ?? "",
-  };
+  const newSftp: Partial<SftpConfig> = mergeSftpConfig(current.sftp, body.sftp);
   // Clamp retentionDays into 0..60 (0 = keep forever).
   let retention = body.retentionDays ?? current.retentionDays ?? 0;
   if (typeof retention !== "number" || !Number.isFinite(retention)) retention = 0;
@@ -237,17 +229,20 @@ router.put("/backup/config", async (req, res) => {
   return res.json({ ok: true });
 });
 
+// Tests the details in the request body's `sftp`, if any, over the saved ones,
+// so the form can be checked before it is saved.
 router.post("/backup/test", async (req, res) => {
   const cfg = await getConfig();
+  const sftp = mergeSftpConfig(cfg.sftp, (req.body as { sftp?: Partial<SftpConfig> } | undefined)?.sftp);
   const client = new SftpClient();
   try {
     await client.connect({
-      host: cfg.sftp.host ?? "",
-      port: cfg.sftp.port ?? 22,
-      username: cfg.sftp.username ?? "",
-      password: cfg.sftp.password ?? "",
+      host: sftp.host,
+      port: sftp.port,
+      username: sftp.username,
+      password: sftp.password,
     });
-    const list = await client.list(cfg.sftp.remotePath || "/");
+    const list = await client.list(sftp.remotePath || "/");
     await client.end();
     return res.json({ ok: true, message: `Connected — ${list.length} item(s) at remote path` });
   } catch (err) {

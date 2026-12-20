@@ -190,7 +190,12 @@ export function DatabaseBackupPanel() {
   const handleTest = async () => {
     setTesting(true); setTestResult(null);
     try {
-      const res = await fetch(`${BASE}api/backup/test`, { method: "POST" });
+      // The details as typed, saved or not; a masked password uses the saved one.
+      const res = await fetch(`${BASE}api/backup/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sftp: { ...sftp, port: Number(sftp.port) || 22 } }),
+      });
       const data = await res.json() as { ok: boolean; message: string };
       setTestResult(data);
     } catch (e) {

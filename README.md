@@ -2204,7 +2204,7 @@ Backs the Settings → System → Health panel, which auto-refreshes every 5 sec
 |--------|----------|-------------|
 | GET | `/api/backup/config` | Get backup configuration (SFTP credentials are masked) and last-run status, as `{ "config": {...}, "status": {...} }` |
 | PUT | `/api/backup/config` | Update backup configuration |
-| POST | `/api/backup/test` | Test the configured SFTP connection |
+| POST | `/api/backup/test` | Test an SFTP connection. Send `{ "sftp": { "host", "port", "username", "password", "remotePath" } }` to try details before saving them: a field left out, and a blank or masked password, uses the saved value. With no body it tests the saved config |
 | POST | `/api/backup/run` | Run a backup now — body `{ "target": "sftp" \| "local" }` (default `sftp`) |
 | POST | `/api/backup/restore` | Restore from an uploaded `pg_dump` file (multipart/form-data, field `backup`) — **destructive**, wipes and replays the public schema |
 | GET | `/api/backup/download` | Download a fresh backup |

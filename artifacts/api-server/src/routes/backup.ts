@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from "express";
-import { execSync } from "child_process";
 import fs from "fs";
 import { pipeline } from "stream";
 import path from "path";
@@ -8,6 +7,7 @@ import multer from "multer";
 import SftpClient from "ssh2-sftp-client";
 import { computeBackupAudit } from "../services/backupAudit";
 import { commandErrorReason } from "../lib/commandError";
+import { runCommand } from "../lib/runCommand";
 import { MASKED_PASSWORD, mergeSftpConfig } from "../lib/sftpSettings";
 import { migrateInventorySuppliers, scrubStoredSensorTokens, normaliseKelvinReadings } from "../lib/dataMigrations";
 import {
@@ -149,7 +149,31 @@ function readTail(filePath: string, bytes = 4096): string {
   }
 }
 
+class RestoreBusyError extends Error {
+  constructor() {
+    super("A restore is already running. Wait for it to finish.");
+  }
+}
+
+// psql and push no longer block the event loop, so a second restore request
+// can now arrive while one is replaying.
+let restoreRunning = false;
+
+const WIPE_SQL = "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO PUBLIC;";
+const PSQL_TIMEOUT_MS = 30 * 60_000;
+const PUSH_TIMEOUT_MS = 5 * 60_000;
+
 async function runRestoreFromFile(filePath: string): Promise<{ message: string }> {
+  if (restoreRunning) throw new RestoreBusyError();
+  restoreRunning = true;
+  try {
+    return await applyRestore(filePath);
+  } finally {
+    restoreRunning = false;
+  }
+}
+
+async function applyRestore(filePath: string): Promise<{ message: string }> {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) throw new Error("DATABASE_URL not set on server");
 
@@ -187,11 +211,10 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
   // fails part-way rolls back and leaves the current database untouched — the
   // same guarantee restore.sh gives.
   try {
-    execSync(
-      `psql "${dbUrl}" -v ON_ERROR_STOP=1 -1 ` +
-        `-c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO PUBLIC;" ` +
-        `-f "${filePath}"`,
-      { timeout: 120000, stdio: "pipe" },
+    await runCommand(
+      "psql",
+      ["-d", dbUrl, "-v", "ON_ERROR_STOP=1", "-1", "-c", WIPE_SQL, "-f", filePath],
+      { timeoutMs: PSQL_TIMEOUT_MS },
     );
   } catch (err) {
     throw new Error(`The backup could not be applied, so nothing was changed. ${commandErrorReason(err)}`);
@@ -203,11 +226,7 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
   // it is rather than trimmed. The data is already restored at this point, so
   // a failure here is reported, not thrown — the next start runs push again.
   try {
-    execSync(`pnpm --filter @workspace/db run push`, {
-      timeout: 60000,
-      env: { ...process.env },
-      stdio: "pipe",
-    });
+    await runCommand("pnpm", ["--filter", "@workspace/db", "run", "push"], { timeoutMs: PUSH_TIMEOUT_MS });
   } catch {
     return {
       message:
@@ -310,6 +329,7 @@ router.post("/backup/restore", restoreUpload.single("backup"), async (req, res) 
     req.log.info({ size: req.file.size }, "Database restored from uploaded dump");
     return res.json({ ok: true, message: result.message });
   } catch (err) {
+    if (err instanceof RestoreBusyError) return res.status(409).json({ error: err.message });
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err }, "Restore failed");
     return res.status(500).json({ error: `Restore failed: ${msg}` });
@@ -416,6 +436,7 @@ router.post("/backup/local-files/:filename/restore", async (req, res) => {
     req.log.info({ filename }, "Database restored from local backup file");
     return res.json({ ok: true, message: result.message });
   } catch (err) {
+    if (err instanceof RestoreBusyError) return res.status(409).json({ error: err.message });
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err, filename }, "Local file restore failed");
     return res.status(500).json({ error: `Restore failed: ${msg}` });

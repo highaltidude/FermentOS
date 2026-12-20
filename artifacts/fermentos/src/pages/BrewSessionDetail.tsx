@@ -37,6 +37,7 @@ import { ScoreBadge, ScoreReadout, OFF_FLAVOR_LABELS, BREW_AGAIN_LABELS } from "
 import { useToast } from "@/hooks/use-toast";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { cn, getErrorMessage } from "@/lib/utils";
+import { numberOrNull, textOrNull } from "@/lib/formValues";
 import { boilPhase } from "@/lib/boil";
 import { BREW_STATUSES, STATUS_LABELS, PACKAGING_METHODS, PACKAGING_LABELS } from "@/lib/brewStatus";
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/format";
@@ -419,16 +420,16 @@ export default function BrewSessionDetail() {
         status: editForm.status,
         brewDate: editForm.brewDate,
         batchSizeGallons: Number(editForm.batchSizeGallons),
-        originalGravityActual: editForm.originalGravityActual ? Number(editForm.originalGravityActual) : undefined,
-        finalGravityActual: editForm.finalGravityActual ? Number(editForm.finalGravityActual) : undefined,
-        abvActual: editForm.abvActual ? Number(editForm.abvActual) : undefined,
-        notes: editForm.notes || undefined,
-        fermentTempMin: editForm.fermentTempMin ? Number(editForm.fermentTempMin) : null,
-        fermentTempMax: editForm.fermentTempMax ? Number(editForm.fermentTempMax) : null,
-        fermentTempIdeal: editForm.fermentTempIdeal ? Number(editForm.fermentTempIdeal) : null,
-        conditionTempMin: editForm.conditionTempMin ? Number(editForm.conditionTempMin) : null,
-        conditionTempMax: editForm.conditionTempMax ? Number(editForm.conditionTempMax) : null,
-        conditionTempIdeal: editForm.conditionTempIdeal ? Number(editForm.conditionTempIdeal) : null,
+        originalGravityActual: numberOrNull(editForm.originalGravityActual),
+        finalGravityActual: numberOrNull(editForm.finalGravityActual),
+        abvActual: numberOrNull(editForm.abvActual),
+        notes: textOrNull(editForm.notes),
+        fermentTempMin: numberOrNull(editForm.fermentTempMin),
+        fermentTempMax: numberOrNull(editForm.fermentTempMax),
+        fermentTempIdeal: numberOrNull(editForm.fermentTempIdeal),
+        conditionTempMin: numberOrNull(editForm.conditionTempMin),
+        conditionTempMax: numberOrNull(editForm.conditionTempMax),
+        conditionTempIdeal: numberOrNull(editForm.conditionTempIdeal),
         autoAdvanceToConditioning: editForm.autoAdvanceToConditioning,
         packagingMethod: editForm.packagingMethod,
       },

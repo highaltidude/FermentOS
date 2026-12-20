@@ -56,17 +56,40 @@ if ! git symbolic-ref -q HEAD >/dev/null; then
   fi
 fi
 PREVIOUS_HASH=$(git rev-parse --short HEAD)
+echo "  Current version: $PREVIOUS_HASH"
 git pull --ff-only
 
+# A failure after the pull but before the build would otherwise leave the new
+# commit checked out with the old build still in dist, so the app would report
+# the update as installed when it never ran. Nothing has been restarted yet, so
+# putting the code back is enough: the running service is still the old build.
+undo_pull() {
+  echo ""
+  echo "  Putting the code back to $PREVIOUS_HASH..."
+  git reset --hard "$PREVIOUS_HASH"
+  pnpm install --no-frozen-lockfile || echo "  (reinstalling the previous dependencies failed too — run 'pnpm install' before the next restart)"
+  echo "  The previous version is still running; nothing was restarted."
+}
+
 echo "[2/5] Installing dependencies..."
-pnpm install --no-frozen-lockfile
+if ! pnpm install --no-frozen-lockfile; then
+  echo ""
+  echo "ERROR: Installing dependencies failed."
+  undo_pull
+  exit 1
+fi
 
 echo "[3/5] Running database migrations..."
 set -a
 # shellcheck disable=SC1091
 source "${INSTALL_DIR}/.env"
 set +a
-pnpm --filter @workspace/db run push
+if ! pnpm --filter @workspace/db run push; then
+  echo ""
+  echo "ERROR: The database migration failed."
+  undo_pull
+  exit 1
+fi
 
 build_and_rollback_on_failure() {
   if ! { pnpm --filter @workspace/api-server run build && \

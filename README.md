@@ -1124,6 +1124,11 @@ scheduled run has started by then. Local backups can be deleted
 automatically after 5 to 60 days. Restores work from an uploaded file or from
 any backup still in local history.
 
+The schedule, the retention period and the pre-update backup choice are saved
+as soon as you pick them. The SFTP server details and the local backup
+directory, under **Configure Backup Destinations**, are saved with **Save
+Config**.
+
 Backups hold the database only. Brew photos are files in `data/uploads`; copy
 that folder yourself if you want them backed up.
 

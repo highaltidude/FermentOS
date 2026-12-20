@@ -4,7 +4,8 @@ import { isBackupOverdue, lastScheduledSlot } from "./src/lib/backupCatchUp.js";
 // Local-time dates, like node-cron's schedule, so these hold in any timezone.
 // 2026-10-18 and 2026-10-25 are Sundays, and clear of DST changes.
 const at = (day: number, hour: number, minute = 0, second = 0) => new Date(2026, 9, day, hour, minute, second);
-const ran = (d: Date) => ({ lastRun: d.toISOString() });
+// A successful run, as statuses recorded it before lastSuccess existed.
+const ran = (d: Date) => ({ lastRun: d.toISOString(), lastResult: "success" as const });
 
 describe("lastScheduledSlot", () => {
   it("daily: today's 2 AM once it has passed, else yesterday's", () => {
@@ -39,7 +40,32 @@ describe("isBackupOverdue", () => {
   });
 
   it("an unreadable lastRun counts as overdue", () => {
-    expect(isBackupOverdue("daily", { lastRun: "garbage" }, at(25, 9))).toBe(true);
+    expect(isBackupOverdue("daily", { lastRun: "garbage", lastResult: "success" }, at(25, 9))).toBe(true);
+  });
+
+  it("a failed run after the slot doesn't cover it, so the catch-up retries", () => {
+    const failedToday = { lastRun: at(21, 2, 0, 40).toISOString(), lastResult: "error" as const };
+    expect(isBackupOverdue("daily", { ...failedToday, lastSuccess: at(20, 2, 0, 40).toISOString() }, at(21, 9))).toBe(true);
+    // An old status with no lastSuccess: the failed run is all there is.
+    expect(isBackupOverdue("daily", failedToday, at(21, 9))).toBe(true);
+  });
+
+  it("a successful run after a failed one covers the slot", () => {
+    const status = {
+      lastRun: at(21, 8).toISOString(),
+      lastResult: "success" as const,
+      lastSuccess: at(21, 8).toISOString(),
+    };
+    expect(isBackupOverdue("daily", status, at(21, 9))).toBe(false);
+  });
+
+  it("a failed on-demand backup after a good scheduled run leaves it covered", () => {
+    const status = {
+      lastRun: at(21, 8).toISOString(),
+      lastResult: "error" as const,
+      lastSuccess: at(21, 2, 0, 40).toISOString(),
+    };
+    expect(isBackupOverdue("daily", status, at(21, 9))).toBe(false);
   });
 
   it("weekly: off at Sunday 2 AM and booted that morning catches up (#225)", () => {

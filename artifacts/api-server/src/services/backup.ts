@@ -36,6 +36,8 @@ export type BackupStatus = {
   lastRun: string | null;
   lastResult: "success" | "error" | null;
   lastMessage: string | null;
+  /** When the last successful backup finished; absent in statuses saved before it was recorded. */
+  lastSuccess?: string | null;
 };
 
 const CONFIG_KEY = "backup_config";
@@ -80,8 +82,16 @@ export async function getStatus(): Promise<BackupStatus> {
   try { return JSON.parse(value) as BackupStatus; } catch { return EMPTY_STATUS; }
 }
 
-async function saveStatus(s: BackupStatus) {
-  await setConfigValue(STATUS_KEY, JSON.stringify(s));
+/**
+ * Records a run. `lastSuccess` is carried over from the previous status unless
+ * this run succeeded, so the missed-backup catch-up can tell a slot that was
+ * covered from one whose run failed.
+ */
+async function saveStatus(s: Omit<BackupStatus, "lastSuccess">) {
+  const prev = await getStatus();
+  const prevSuccess = prev.lastSuccess ?? (prev.lastResult === "success" ? prev.lastRun : null);
+  const lastSuccess = s.lastResult === "success" ? s.lastRun : prevSuccess;
+  await setConfigValue(STATUS_KEY, JSON.stringify({ ...s, lastSuccess }));
 }
 
 // Months of sensor readings on a Pi SD card can take minutes to dump.

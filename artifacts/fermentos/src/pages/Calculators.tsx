@@ -37,7 +37,8 @@ export default function Calculators() {
   const fgVal = parseFloat(fg);
   const valid =
     !isNaN(ogVal) && !isNaN(fgVal) &&
-    ogVal > 1.0 && fgVal > 1.0 &&
+    // Dry beers, ciders and meads finish below 1.000 (0.996 is common).
+    ogVal > 1.0 && fgVal >= 0.98 &&
     ogVal > fgVal && ogVal < 1.2 && fgVal < 1.2;
 
   const results = valid ? calcAbv(ogVal, fgVal) : null;
@@ -81,7 +82,7 @@ export default function Calculators() {
               onChange={e => setFg(e.target.value)}
               placeholder="1.010"
               step="0.001"
-              min="1.000"
+              min="0.980"
               max="1.200"
               className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />

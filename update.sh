@@ -14,7 +14,10 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 # The api-server route writes update.lock before spawning us; we clear it on
 # exit so the UI can surface "in progress" while we run and "done" the moment
 # we exit. Trap covers all exit paths — success, errors, signals.
-trap 'rm -f "$LOCK_FILE"' EXIT
+# SUDO_ERR is a private temp file rather than a fixed /tmp path another local
+# user could plant a symlink at.
+SUDO_ERR="$(mktemp)"
+trap 'rm -f "$LOCK_FILE" "$SUDO_ERR"' EXIT
 
 echo ""
 echo "=== Update started at $(date) ==="
@@ -56,17 +59,40 @@ if ! git symbolic-ref -q HEAD >/dev/null; then
   fi
 fi
 PREVIOUS_HASH=$(git rev-parse --short HEAD)
+echo "  Current version: $PREVIOUS_HASH"
 git pull --ff-only
 
+# A failure after the pull but before the build would otherwise leave the new
+# commit checked out with the old build still in dist, so the app would report
+# the update as installed when it never ran. Nothing has been restarted yet, so
+# putting the code back is enough: the running service is still the old build.
+undo_pull() {
+  echo ""
+  echo "  Putting the code back to $PREVIOUS_HASH..."
+  git reset --hard "$PREVIOUS_HASH"
+  pnpm install --no-frozen-lockfile || echo "  (reinstalling the previous dependencies failed too — run 'pnpm install' before the next restart)"
+  echo "  The previous version is still running; nothing was restarted."
+}
+
 echo "[2/5] Installing dependencies..."
-pnpm install --no-frozen-lockfile
+if ! pnpm install --no-frozen-lockfile; then
+  echo ""
+  echo "ERROR: Installing dependencies failed."
+  undo_pull
+  exit 1
+fi
 
 echo "[3/5] Running database migrations..."
 set -a
 # shellcheck disable=SC1091
 source "${INSTALL_DIR}/.env"
 set +a
-pnpm --filter @workspace/db run push
+if ! pnpm --filter @workspace/db run push; then
+  echo ""
+  echo "ERROR: The database migration failed."
+  undo_pull
+  exit 1
+fi
 
 build_and_rollback_on_failure() {
   if ! { pnpm --filter @workspace/api-server run build && \
@@ -87,10 +113,10 @@ echo "[5/5] Restarting services..."
 # block waiting for a password we can't provide (no TTY when this script is
 # invoked by the api-server), which is what historically made the in-app
 # Update bar freeze at 95%. Bail out early with an actionable message instead.
-if ! sudo -n systemctl restart fermentos 2>/tmp/fermentos-sudo-err; then
+if ! sudo -n systemctl restart fermentos 2>"$SUDO_ERR"; then
   echo ""
   echo "ERROR: Could not restart the fermentos service via sudo."
-  echo "  sudo said: $(cat /tmp/fermentos-sudo-err 2>/dev/null | head -3)"
+  echo "  sudo said: $(cat "$SUDO_ERR" 2>/dev/null | head -3)"
   echo ""
   echo "  The most likely cause is a missing NOPASSWD sudoers entry. Re-run"
   echo "  the installer once from a shell to install it:"
@@ -98,9 +124,7 @@ if ! sudo -n systemctl restart fermentos 2>/tmp/fermentos-sudo-err; then
   echo "    cd \"${INSTALL_DIR}\" && bash install.sh"
   echo ""
   echo "  After that, the in-app Update / Restart / Reboot buttons will work."
-  rm -f /tmp/fermentos-sudo-err
   exit 1
 fi
-rm -f /tmp/fermentos-sudo-err
 
 echo "=== Update complete at $(date) ==="

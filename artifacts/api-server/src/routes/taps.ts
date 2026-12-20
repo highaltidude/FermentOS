@@ -2,6 +2,7 @@ import { Router } from "express";
 import path from "path";
 import { AddTapBody, UpdateTapBody, UpdateTapSettingsBody, UpdateTapParams, DeleteTapParams, GetTapBoardPhotoParams } from "@workspace/api-zod";
 import { SESSION_UPLOADS_DIR } from "../lib/paths";
+import { setUploadHeaders } from "../lib/uploads";
 import { addTap, deleteTap, getTapBoard, getTapSettings, listTaps, photoOnTap, updateTap, updateTapSettings } from "../services/taps";
 
 const router = Router();
@@ -60,6 +61,7 @@ router.get("/tap-board/photo/:position", async (req, res) => {
   // The stored filename, never anything from the request; basename in case
   // an old row holds more than a name.
   res.set("Cache-Control", "no-cache");
+  setUploadHeaders(res, photo);
   return res.sendFile(path.basename(photo), { root: SESSION_UPLOADS_DIR }, (err) => {
     if (err && !res.headersSent) res.status(404).json({ error: "No photo" });
   });

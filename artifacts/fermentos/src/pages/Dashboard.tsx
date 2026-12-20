@@ -13,7 +13,7 @@ import {
 import { boilPhase, boilRemainingMs, formatCountdown } from "@/lib/boil";
 import { STATUS_LABELS } from "@/lib/brewStatus";
 import { formatDate } from "@/lib/format";
-import { estimateAbv } from "@/lib/brewMath";
+import { estimateAbv, formatFahrenheit } from "@/lib/brewMath";
 import { useNow } from "@/hooks/useNow";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { formatSensorTemp } from "@/lib/sensorStatus";
@@ -196,7 +196,7 @@ export default function Dashboard() {
                       {brew.latestTemperature != null && (
                         <span className="flex items-center gap-1">
                           <Thermometer className="w-3 h-3" />
-                          {brew.latestTemperature}°F
+                          {formatFahrenheit(brew.latestTemperature, tempUnit)}
                         </span>
                       )}
                       {brew.latestGravity != null && (

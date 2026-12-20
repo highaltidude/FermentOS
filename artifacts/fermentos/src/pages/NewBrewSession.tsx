@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useCreateBrewSession, useListRecipes, type BrewStatus, type PackagingMethod, type RecipeVariant } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -12,17 +13,20 @@ import { TempRangeFields } from "@/components/TempRangeFields";
 import { BREW_STATUSES, STATUS_LABELS, PACKAGING_METHODS, PACKAGING_LABELS } from "@/lib/brewStatus";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { isMultiVariant, VARIANT_LABELS } from "@/lib/recipeVariants";
+import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
+import { todayLocalDate } from "@/lib/format";
 
 export default function NewBrewSession() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const qc = useQueryClient();
   const { data: recipes } = useListRecipes({});
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>("none");
   const [recipeVariant, setRecipeVariant] = useState<RecipeVariant | "">("");
   const selectedRecipe = recipes?.find((r) => String(r.id) === selectedRecipeId);
   const recipeVariants = isMultiVariant(selectedRecipe?.variants) ? selectedRecipe.variants : null;
   const [form, setForm] = useState({
-    recipeName: "", status: "brew_day" as BrewStatus, brewDate: new Date().toISOString().split("T")[0],
+    recipeName: "", status: "brew_day" as BrewStatus, brewDate: todayLocalDate(),
     batchSizeGallons: "5.5", originalGravityActual: "", finalGravityActual: "", notes: "",
     fermentTempMin: "", fermentTempMax: "", fermentTempIdeal: "",
     conditionTempMin: "", conditionTempMax: "", conditionTempIdeal: "",
@@ -33,6 +37,7 @@ export default function NewBrewSession() {
   const createMutation = useCreateBrewSession({
     mutation: {
       onSuccess: (session) => {
+        invalidateBrewSessionLists(qc);
         toast({ title: "Brew session logged!" });
         navigate(`/brew-sessions/${session.id}`);
       },
@@ -55,16 +60,18 @@ export default function NewBrewSession() {
     if (recipeId && recipeId !== "none") {
       const recipe = recipes?.find((r) => String(r.id) === recipeId);
       if (recipe) {
+        // Only this recipe's ranges: falling back to what the form held would
+        // carry the previously picked recipe's ranges into this batch.
         setForm((f) => ({
           ...f,
           recipeName: recipe.name,
           batchSizeGallons: String(recipe.batchSizeGallons),
-          fermentTempMin: recipe.fermentTempMin != null ? String(recipe.fermentTempMin) : f.fermentTempMin,
-          fermentTempMax: recipe.fermentTempMax != null ? String(recipe.fermentTempMax) : f.fermentTempMax,
-          fermentTempIdeal: recipe.fermentTempIdeal != null ? String(recipe.fermentTempIdeal) : f.fermentTempIdeal,
-          conditionTempMin: recipe.conditionTempMin != null ? String(recipe.conditionTempMin) : f.conditionTempMin,
-          conditionTempMax: recipe.conditionTempMax != null ? String(recipe.conditionTempMax) : f.conditionTempMax,
-          conditionTempIdeal: recipe.conditionTempIdeal != null ? String(recipe.conditionTempIdeal) : f.conditionTempIdeal,
+          fermentTempMin: recipe.fermentTempMin != null ? String(recipe.fermentTempMin) : "",
+          fermentTempMax: recipe.fermentTempMax != null ? String(recipe.fermentTempMax) : "",
+          fermentTempIdeal: recipe.fermentTempIdeal != null ? String(recipe.fermentTempIdeal) : "",
+          conditionTempMin: recipe.conditionTempMin != null ? String(recipe.conditionTempMin) : "",
+          conditionTempMax: recipe.conditionTempMax != null ? String(recipe.conditionTempMax) : "",
+          conditionTempIdeal: recipe.conditionTempIdeal != null ? String(recipe.conditionTempIdeal) : "",
         }));
       }
     }

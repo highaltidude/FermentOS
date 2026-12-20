@@ -32,20 +32,40 @@ export function lastScheduledSlot(schedule: BackupSchedule, now: Date): Date | n
 }
 
 /**
- * True when no backup has finished since the most recent scheduled slot.
- * `lastRun` is written when a run finishes, so the slot's own run always lands
- * after it. It is the last backup of any kind, so an on-demand backup taken
- * after the slot also counts. With no run on record (a fresh install) there is
- * nothing to catch up on; the first backup comes at the scheduled time.
+ * When the last backup that worked finished. `lastSuccess` is recorded from
+ * now on; a status saved before it existed only has `lastRun`, which counts
+ * when that run succeeded.
+ */
+function lastGoodBackup(status: BackupStatusTimes): string | null {
+  if (status.lastSuccess) return status.lastSuccess;
+  return status.lastResult === "success" ? status.lastRun : null;
+}
+
+export type BackupStatusTimes = {
+  lastRun: string | null;
+  lastResult?: "success" | "error" | null;
+  lastSuccess?: string | null;
+};
+
+/**
+ * True when no backup has succeeded since the most recent scheduled slot.
+ * Times are written when a run finishes, so the slot's own run always lands
+ * after it. Any successful backup counts, so an on-demand one taken after the
+ * slot does too; a failed one does not, so a failed 2 AM run is retried. With
+ * no run on record (a fresh install) there is nothing to catch up on; the
+ * first backup comes at the scheduled time. Runs that have only ever failed
+ * are overdue.
  */
 export function isBackupOverdue(
   schedule: BackupSchedule,
-  status: { lastRun: string | null },
+  status: BackupStatusTimes,
   now: Date,
 ): boolean {
   const slot = lastScheduledSlot(schedule, now);
   if (!slot || !status.lastRun) return false;
-  const last = Date.parse(status.lastRun);
+  const good = lastGoodBackup(status);
+  if (!good) return true;
+  const last = Date.parse(good);
   if (Number.isNaN(last)) return true;
   return last < slot.getTime();
 }

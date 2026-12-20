@@ -6243,6 +6243,44 @@ export const SetBreweryNameResponse = zod.object({
 });
 
 /**
+ * @summary Get the timezone flows, schedules and backups use
+ */
+export const GetTimezoneResponse = zod.object({
+  timezone: zod
+    .string()
+    .nullable()
+    .describe("The timezone chosen in Settings; null means the server's own"),
+  effective: zod.string().describe("The timezone in use now"),
+  serverDefault: zod
+    .string()
+    .describe("The server's own timezone, used when none is chosen"),
+  serverTime: zod
+    .string()
+    .describe("The server's clock in the effective timezone, as HH:MM"),
+});
+
+/**
+ * @summary Set the timezone (an IANA name such as America/Denver), or null for the server's own
+ */
+export const SetTimezoneBody = zod.object({
+  timezone: zod.string().nullable(),
+});
+
+export const SetTimezoneResponse = zod.object({
+  timezone: zod
+    .string()
+    .nullable()
+    .describe("The timezone chosen in Settings; null means the server's own"),
+  effective: zod.string().describe("The timezone in use now"),
+  serverDefault: zod
+    .string()
+    .describe("The server's own timezone, used when none is chosen"),
+  serverTime: zod
+    .string()
+    .describe("The server's clock in the effective timezone, as HH:MM"),
+});
+
+/**
  * @summary Get the default fermentation readings shown count
  */
 export const GetDefaultReadingsShownResponse = zod.object({
@@ -7000,14 +7038,16 @@ export const ListEquipmentResponse = zod.array(ListEquipmentResponseItem);
  */
 export const CreateEquipmentBody = zod.object({
   name: zod.string(),
-  brand: zod.string().optional(),
-  model: zod.string().optional(),
+  brand: zod.string().nullish(),
+  model: zod.string().nullish(),
   category: zod.string(),
-  purchasedDate: zod.iso.date().optional(),
-  purchasePrice: zod.string().optional(),
-  condition: zod.enum(["new", "good", "fair", "poor"]).optional(),
-  serialNumber: zod.string().optional(),
-  notes: zod.string().optional(),
+  purchasedDate: zod.iso.date().nullish(),
+  purchasePrice: zod.string().nullish(),
+  condition: zod
+    .union([zod.enum(["new", "good", "fair", "poor"]), zod.null()])
+    .optional(),
+  serialNumber: zod.string().nullish(),
+  notes: zod.string().nullish(),
 });
 
 export const CreateEquipmentResponse = zod.object({
@@ -7036,14 +7076,16 @@ export const UpdateEquipmentParams = zod.object({
 
 export const UpdateEquipmentBody = zod.object({
   name: zod.string().optional(),
-  brand: zod.string().optional(),
-  model: zod.string().optional(),
+  brand: zod.string().nullish(),
+  model: zod.string().nullish(),
   category: zod.string().optional(),
-  purchasedDate: zod.iso.date().optional(),
-  purchasePrice: zod.string().optional(),
-  condition: zod.enum(["new", "good", "fair", "poor"]).optional(),
-  serialNumber: zod.string().optional(),
-  notes: zod.string().optional(),
+  purchasedDate: zod.iso.date().nullish(),
+  purchasePrice: zod.string().nullish(),
+  condition: zod
+    .union([zod.enum(["new", "good", "fair", "poor"]), zod.null()])
+    .optional(),
+  serialNumber: zod.string().nullish(),
+  notes: zod.string().nullish(),
 });
 
 export const UpdateEquipmentResponse = zod.object({

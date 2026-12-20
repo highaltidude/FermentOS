@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { Beer, Loader2 } from "lucide-react";
 import { useCreateBrewSession, type Recipe, type RecipeVariant } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,8 @@ import { VariantSwitcher } from "@/components/VariantChips";
 import { useToast } from "@/hooks/use-toast";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { VARIANT_LABELS } from "@/lib/recipeVariants";
+import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
+import { todayLocalDate } from "@/lib/format";
 
 /**
  * Starting a brew from a recipe with several versions: asks which one, since
@@ -24,6 +27,7 @@ export function StartBrewDialog({ recipe, variants, initialVariant, open, onOpen
 }) {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const qc = useQueryClient();
   const [variant, setVariant] = useState<RecipeVariant>(initialVariant ?? variants[0]!);
   const [problem, setProblem] = useState<{ title: string; lines: string[] } | null>(null);
 
@@ -39,6 +43,7 @@ export function StartBrewDialog({ recipe, variants, initialVariant, open, onOpen
   const createMutation = useCreateBrewSession({
     mutation: {
       onSuccess: (session) => {
+        invalidateBrewSessionLists(qc);
         onOpenChange(false);
         navigate(`/brew-sessions/${session.id}`);
         toast({ title: "Brew session started!" });
@@ -65,7 +70,7 @@ export function StartBrewDialog({ recipe, variants, initialVariant, open, onOpen
         recipeName: recipe.name,
         recipeVariant: variant,
         status: "brew_day",
-        brewDate: new Date().toLocaleDateString("en-CA"),
+        brewDate: todayLocalDate(),
         batchSizeGallons: recipe.batchSizeGallons,
         originalGravityActual: recipe.originalGravity ?? undefined,
       },

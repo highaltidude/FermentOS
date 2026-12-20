@@ -85,7 +85,7 @@ install to a tracked first batch.
 - **iSpindel integration** — Live gravity, temperature, battery, and tilt from iSpindel Wi-Fi hydrometers. Devices register themselves on their first reading and appear on the brew session page once assigned
 - **Shelly relays and The Pill** — Switch a heat wrap, fridge or pump with a Shelly relay over your local network (Shelly 1 SHSW-1, or any Gen2+ device: Plus, Pro, Gen3, Gen4), by hand or for a set number of minutes that the relay itself counts down. A DS18B20 temperature probe is read too, from a Shelly add-on or from **The Pill by Shelly** in OneWire mode, and can be logged to a brew like an iSpindel or drive a Brew Flow. With several probes on one device (say, wort and room), each is its own sensor with its own history and brew, and you choose which one controls. Put a second probe on a brew as a **reference** (an ice bath, the room) and it gets its own chart, kept out of the brew's fermentation data and alerts. A Pill in SSR mode works as a two-channel relay. Each brew shows how long its heating and cooling relays ran, by hour or by day. Each device shows its live state, temperature, signal and last-seen time. See [Connect a Shelly relay](#connect-a-shelly-relay)
 - **Brew temperature control** *(Experimental)* — On a brew's page, pick a probe (such as The Pill) and a heater and/or cooler relay, and FermentOS holds the brew at its ideal fermentation, then conditioning, temperature. See [Control a brew's temperature](#6-control-a-brews-temperature)
-- **Brew Flows** *(Experimental)* — Automations that switch your Shelly relays: hold a fermenter at temperature from an iSpindel or a Shelly probe, or run a relay on a schedule, and cold crash automatically a set number of days into conditioning. A flow can also just alert you when a temperature goes too high or low, say an ice bath warming up, with a re-arm margin and optional reminders. Flows can follow each brew's own temperatures and be linked to recipes, so they only run while a batch of that recipe is on their sensor. Start from a template or build your own from triggers, conditions and actions on a drag-and-drop canvas that shows each step's live state. Relays fail off if a reading goes stale, a relay drops off the network or FermentOS itself stops, and you are notified when that happens. See [Automate with Brew Flows](#automate-with-brew-flows)
+- **Brew Flows** *(Experimental)* — Automations that switch your Shelly relays: hold a fermenter at temperature from an iSpindel or a Shelly probe, or run a relay on a schedule, and cold crash automatically a set number of days into conditioning. A flow can also just alert you when a temperature goes too high or low, say an ice bath warming up, with a re-arm margin and optional reminders. Flows can follow each brew's own temperatures and be linked to recipes, so they only run while a batch of that recipe is on their sensor. Start from a template or build your own from triggers, conditions and actions on a drag-and-drop canvas that shows each step's live state. Relays fail off if a reading goes stale, a relay drops off the network or FermentOS itself stops, and you are notified when that happens. Times of day follow the **Timezone** you set under Settings → Brewing. See [Automate with Brew Flows](#automate-with-brew-flows)
 - **Home Assistant integration** — A REST endpoint plus a settings panel that writes the `configuration.yaml` block and Lovelace card for you
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
@@ -194,8 +194,9 @@ a detour later. (You can also type a style by hand on the recipe.)
 
 While you are in **Settings → Brewing**, **Brewery Name** sets the heading on
 the Dashboard, and **Fermentation Temperature → Temperature Unit** switches the
-temperature ranges and alerts between °F and °C. Readings you type in by hand
-are still entered in °F.
+temperatures FermentOS shows (ranges, alerts, readings, the fermentation
+chart) between °F and °C. Readings you type in by hand are entered in that unit
+too.
 
 **2. Create a recipe**
 
@@ -495,6 +496,12 @@ POST, which works directly with Discord and Slack incoming webhooks, or with
 n8n, Make, Node-RED, and anything else that accepts one. The payload shape is in
 [Webhooks & alert payloads](#webhooks--alert-payloads).
 
+The webhook URL and ntfy server must start with `http://` or `https://`, and
+FermentOS won't send to a link-local address such as `169.254.x.x` (where
+cloud servers keep their private metadata). `localhost` and addresses on your
+own network are fine, so Home Assistant or ntfy on the same machine still
+work. Redirects aren't followed: use the address the service gives you.
+
 #### Two things worth knowing
 
 **Save before you test.** The test button sends using your *saved* settings, not
@@ -754,11 +761,11 @@ Open the iSpindel's built-in web UI (connect it to your network in hotspot mode 
 | URL | `/api/integrations/ispindel` |
 | Protocol | HTTP |
 
-Leave all other fields at their defaults. The iSpindel's **Name** field becomes the `deviceKey` used to identify it in FermentOS.
+Leave all other fields at their defaults. The iSpindel's **Name** field becomes the `deviceKey` used to identify it in FermentOS. Its temperature unit can be Celsius, Fahrenheit or Kelvin (Kelvin is stored as Celsius); a reading in any other unit is kept without its temperature.
 
 #### 3. First reading
 
-On the next wake cycle the iSpindel will POST to FermentOS. If no device with that `deviceKey` exists yet, one is **auto-created** — you will see it appear in the Integrations panel immediately after the first reading. You can also add one ahead of time with **Register**, and rename or remove a device from the same panel. Opening a device shows its own history: gravity, temperature and battery charts, filterable by time span or by brew.
+On the next wake cycle the iSpindel will POST to FermentOS. If no device with that `deviceKey` exists yet, one is **auto-created** — you will see it appear in the Integrations panel immediately after the first reading. You can also add one ahead of time with **Register**, and rename or remove a device from the same panel. Opening a device shows its own history: gravity, temperature and battery charts, filterable by time span or by brew. Each `deviceKey` belongs to one device. If an older version registered the same iSpindel twice, updating keeps the one seen most recently and gives the other a key ending in *(duplicate N)*; its history is kept, and you can delete it once you no longer need it.
 
 #### 4. Assign to a brew session
 
@@ -766,7 +773,7 @@ In the Integrations panel, select an active brew from the **Assign to brew…** 
 
 #### 5. Optional: secure with a token
 
-Set a **Security Token** in the Integrations panel. Then open the iSpindel web UI and enter the same value in its **Token** field. FermentOS will reject readings that don't include the matching token.
+Set a **Security Token** in the Integrations panel. Then open the iSpindel web UI and enter the same value in its **Token** field. FermentOS will reject readings that don't include the matching token. The token is checked and then dropped: it is never stored with the reading, so it doesn't show up in a reading's raw payload or on the status endpoint.
 
 > **Note:** The ingest endpoint (`POST /api/integrations/ispindel`) and the status endpoint (`GET /api/integrations/ispindel/status`) are always exempt from API key lockdown so the iSpindel device can reach them without a bearer token.
 
@@ -869,7 +876,7 @@ Choose **Fermentation temperature**, then:
 - **Temperature from**: an iSpindel, or a Shelly's own probe. A probe updates every few seconds, while an iSpindel reports every 15 minutes or so, so a probe gives much tighter control.
 - **Mode, Target and Swing**:
   - In **Heat** mode, the relay turns on once the temperature drops *Swing* below the target, and turns off again when it reaches the target.
-  - **Cool** mirrors that above the target. It also keeps the relay off for at least 5 minutes between runs, to protect a fridge compressor.
+  - **Cool** mirrors that above the target. It also keeps the relay off for at least 5 minutes between runs, to protect a fridge compressor. That pause also counts when the relay switched itself off (its Wi-Fi dropped, or it lost power), so it isn't turned straight back on when it reconnects.
 - **Only while the sensor's brew is fermenting or conditioning**: lets the flow stand down by itself once you mark the batch Packaged.
 
 Leave **Turn on now** ticked and click **Create flow**. The flow checks the temperature every 30 seconds. The card on the Flows page shows the current reading and whether the relay is on. Expand it to see each step and a log of every switch.
@@ -896,6 +903,8 @@ To tie a flow to a recipe, open the recipe and use the **Brew Flows** card: **Ne
 
 Choose **Timed relay**, pick a relay, choose a time of day (and optionally which days) or every few hours, and set how many minutes it should run. **Run now** on the flow's card tests it straight away.
 
+A schedule flow runs one at a time: if its next time comes round (or you press **Run now**) while a run is still waiting in a delay, that one is skipped and noted in its activity. Editing or turning off a flow stops its own run in progress, noted as stopped; changing any other flow or recipe doesn't touch it.
+
 #### Get alerted when a temperature goes too high or low
 
 A flow doesn't have to switch anything. To be told when an ice bath warms up or a fridge stops cooling, choose **Temperature alert**. It needs only a sensor, not a relay. Then set:
@@ -912,7 +921,7 @@ The alert goes to the channel you set up in [Get alerts on your phone](#get-aler
 Click **Open** on a flow's card to see it as a diagram, or choose **Blank flow** under **New flow** to start from nothing. Steps run top to bottom:
 
 - **Start with** a trigger. **Temperature** re-checks a sensor every 30 seconds; **Schedule** runs at set times. A flow has exactly one.
-- **Only if** steps let the flow continue only while something is true: the temperature is above, below or between values (with an optional re-arm margin so a reading on the line doesn't flap), the time is inside a window (which may cross midnight), the sensor's brew is at a given stage, or it has been at a stage for a number of days.
+- **Only if** steps let the flow continue only while something is true: the temperature is above, below or between values (with an optional re-arm margin so a reading on the line doesn't flap), the time is inside a window (which may cross midnight, and goes by the **Timezone** under Settings → Brewing), the sensor's brew is at a given stage, or it has been at a stage for a number of days.
 - **Control** holds a temperature with a thermostat. It must be the last step on its branch.
 - **Then** steps act: switch a relay, send a notification (in temperature flows, optionally repeated as a reminder), or (in schedule flows) wait.
 
@@ -1049,7 +1058,7 @@ building against its API.*
 
 This section is for bare-metal (systemd) installs. Docker installs update with `bash docker-install.sh` — see [Docker Installation](#docker-installation).
 
-The easiest way to update is from the app itself: **Settings → System → Updates**. **Check for updates** looks for a newer commit; when there is one, **Update now** pulls it, runs migrations, rebuilds, and restarts the services automatically, with a live progress bar. Release notes are shown in-app, and every deploy is recorded in a history log with a one-click rollback if something goes wrong. If a build fails, the update rolls itself back.
+The easiest way to update is from the app itself: **Settings → System → Updates**. **Check for updates** looks for a newer commit; when there is one, **Update now** pulls it, runs migrations, rebuilds, and restarts the services automatically, with a live progress bar. Release notes are shown in-app, and every deploy is recorded in a history log with a one-click rollback if something goes wrong. If installing dependencies, the database migration or the build fails, the update puts the previous version back.
 
 An update is refused while the [backup coverage audit](#backups--restore) is below 100%, and when the system's Node.js is older than 22: `install.sh` upgrades an older Node.js, but only on a fresh install, so an install that started on Node.js 20 stays there until you upgrade it (`curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -`, then `sudo apt-get install -y nodejs`). The update panel shows why it stopped, and nothing is changed. On an unsupported Node.js, kit-sheet PDF import reports that the server, not the file, is at fault. If an update is interrupted and leaves the page stuck, the same panel offers **Force-clear lock** and **Repair install**.
 
@@ -1110,11 +1119,16 @@ FermentOS takes a `pg_dump` of the whole database. You can run one on demand,
 download it, or schedule a run every day at 2 AM or every Sunday at 2 AM. A
 scheduled run pushes to your SFTP server if one is configured, and writes to the
 local disk if it is not, or if the SFTP push fails. If FermentOS was off or
-asleep when a scheduled run was due (no backup since the most recent scheduled
-2 AM), it takes the missed backup two minutes after it next starts, unless the
+asleep when a scheduled run was due, or that run failed (no successful backup
+since the most recent scheduled 2 AM), it takes the missed backup two minutes after it next starts, unless the
 scheduled run has started by then. Local backups can be deleted
 automatically after 5 to 60 days. Restores work from an uploaded file or from
 any backup still in local history.
+
+The schedule, the retention period and the pre-update backup choice are saved
+as soon as you pick them. The SFTP server details and the local backup
+directory, under **Configure Backup Destinations**, are saved with **Save
+Config**.
 
 Backups hold the database only. Brew photos are files in `data/uploads`; copy
 that folder yourself if you want them backed up.
@@ -1143,8 +1157,10 @@ Two things worth setting up before you need them:
 
 Restoring is destructive — it wipes and replays the public schema. On a
 bare-metal install you can also restore from the command line with
-`./restore.sh backup.sql`; it reads `DATABASE_URL` from `.env` and restarts the
-service, so it does not work for Docker. The endpoint reference is under
+`./restore.sh backup.sql`; it reads `DATABASE_URL` from `.env`, brings a backup
+from an older version up to the current tables and columns, and starts the
+service again afterwards, even when the restore fails. It does not work for
+Docker. The endpoint reference is under
 [Backups](#backups) in the API section.
 
 ---
@@ -1237,7 +1253,11 @@ changes an interval you already set.
 
 Sends a test notification on the configured channel. Returns `200` with
 `ok: false` when delivery fails — a misconfigured endpoint is an expected
-outcome to display, not a request error.
+outcome to display, not a request error. The `error` text doesn't repeat what
+the far end answered (its status or connection error goes to the server log),
+so the test can't be used to probe which hosts and ports answer. `PUT`
+returns `400` when the chosen channel's address isn't `http(s)` or is
+link-local.
 
 Webhook payload shape:
 
@@ -1348,8 +1368,11 @@ With sign-in on:
   unencrypted. [Serve FermentOS over HTTPS](#serve-fermentos-over-https-optional)
   takes one switch, and the sign-in cookie is then kept to HTTPS.
 
-Five wrong passwords in a row for one username lock further tries out for 30
-seconds, doubling with each further miss up to 15 minutes.
+Five wrong passwords in a row for one username, from one device, lock further
+tries from that device out for 30 seconds, doubling with each further miss up
+to 15 minutes. Other devices can still sign in. Behind the bundled HTTPS proxy
+the app still sees each device's own address, so someone guessing on one phone
+doesn't lock you out on another.
 
 **Locked out?** Run the recovery command on the machine FermentOS runs on. It
 talks to the database directly, so it works whether or not the app is running.
@@ -1371,11 +1394,13 @@ hit the wrong-password lockout: that lives in the running app, so wait it out
 
 ### API tokens
 
-You can optionally enable **API token lockdown** under **Settings → System → Integrations → API Access** with the **Require API token for external clients** switch, which becomes available once at least one token exists. When enabled, all external clients (scripts, Home Assistant, integrations) must supply a token. Browser requests from the FermentOS UI itself continue to work without a token (same-origin requests are allowed, or with [sign-in](#sign-in-and-accounts) on, signed-in ones).
+To make external clients (scripts, Home Assistant, integrations) supply a token, turn on [sign-in](#sign-in-and-accounts). With sign-in on, every request needs either a signed-in browser or a valid token, apart from the always-exempt endpoints below. **Settings → System → Integrations → API Access** then shows **Require API token for external clients** as on.
+
+Earlier versions had a separate lockdown switch that worked without sign-in. Without sign-in the web UI has no credential, so lockdown could only recognise it by the headers a browser sends, and any program on your network can send the same headers. That switch now needs sign-in. If yours was already on without sign-in, it keeps working as before (browser requests from this site's own pages are let through, now only when the browser marks them same-origin), and the panel shows a warning until you turn sign-in on or switch it off.
 
 **Generating a token:** Settings → System → Integrations → API Access → enter a name → choose a scope → **Generate**. Copy the token immediately — it is only shown once.
 
-- **Scope**: tokens are `read` or `write` (default `write`). A `read`-scoped token gets `403` on any `POST`/`PUT`/`PATCH`/`DELETE` request.
+- **Scope**: tokens are `read` or `write` (default `write`). A `read`-scoped token gets `403` on any `POST`/`PUT`/`PATCH`/`DELETE` request, and on the few reads that hand over the whole database or a stored secret: `GET /api/backup/download`, `GET /api/backup/local-files/:filename/download`, `GET /api/integrations/ispindel/settings` (the ingest token), `GET /api/settings/notifications` (the webhook URL and ntfy topic) and `GET /api/admin/auth/status` / `users`. Give Home Assistant and dashboards a `read` token; those need `write`.
 
 **Using a token:**
 ```
@@ -1390,6 +1415,8 @@ Authorization: Bearer <token>
 - `GET /api/tap-board`, `GET /api/tap-board/photo/:position` — Kegerator Mode's read-only tap list, so a wall tablet needs no account or token
 
 Note: `/api/admin/auth/*` (the token-management endpoints themselves) are **not** exempt, even under lockdown — otherwise an external caller could mint itself a token or disable the lock entirely.
+
+**Other websites can't use your FermentOS through your browser.** The API sends no CORS headers, so a page on another site (or another app on another port of the same machine) can't read its responses, and it refuses any `POST`/`PUT`/`PATCH`/`DELETE` that the browser marks as coming from another site. This holds whether or not sign-in or lockdown is on. Scripts, Home Assistant and the iSpindel aren't browsers and are unaffected. A browser dashboard of your own on another address can't call the API directly; have it go through a server, or poll `/api/ha/status` from Home Assistant.
 
 **Home Assistant example:**
 ```yaml
@@ -1768,7 +1795,7 @@ Must contain every step ID belonging to the recipe, or the request is rejected.
 | POST | `/api/brew-sessions/:id/readings` | Add a fermentation reading |
 | DELETE | `/api/readings/:id` | Delete a fermentation reading |
 | DELETE | `/api/status-log/:id` | Delete a status log entry |
-| POST | `/api/brew-sessions/:id/photo` | Upload a session photo (multipart/form-data, field: `photo`) |
+| POST | `/api/brew-sessions/:id/photo` | Upload a session photo (multipart/form-data, field: `photo`). JPEG, PNG, WebP, GIF or HEIC up to 20 MB; anything else gets `400`, a larger file `413`. The stored name's extension comes from the checked type, not the uploaded file's name |
 | DELETE | `/api/brew-sessions/:id/photo` | Remove the session photo |
 | PUT | `/api/brew-sessions/:id/rating` | Save the tasting scorecard |
 | DELETE | `/api/brew-sessions/:id/rating` | Clear the tasting scorecard |
@@ -1939,7 +1966,7 @@ session as `dryHopAddedIds`.
 |--------|----------|-------------|
 | GET | `/api/equipment` | List all equipment — optional query params `category`, `search` |
 | POST | `/api/equipment` | Add a piece of equipment |
-| PUT | `/api/equipment/:id` | Update equipment |
+| PUT | `/api/equipment/:id` | Update equipment. Send `null` for `brand`, `model`, `purchasedDate`, `purchasePrice`, `condition`, `serialNumber` or `notes` to clear it |
 | DELETE | `/api/equipment/:id` | Delete equipment |
 
 **POST /api/equipment** body:
@@ -2038,6 +2065,7 @@ Each of these follows the same `GET`/`PUT` pattern, returning and accepting the 
 | `/api/settings/inventory-enforcement` | `{ "enabled": boolean }` | Blocks starting a brew day if required ingredients aren't in stock |
 | `/api/settings/reading-retention` | `{ "days": 0 \| 90 \| 180 \| 365 \| 730 \| null }` | Nightly retention. `days`: readings older than N days from packaged sessions (default off). `unassignedDays` (`0`, `7`, `14`, `30`, `90` or `null`): sensor readings tied to no session (default 30). An omitted field is left unchanged; `0`/`null` keeps forever. Each sensor's newest reading is always kept. GET returns both |
 | `/api/settings/brewery-name` | `{ "name": string \| null }` | Shown in the UI header |
+| `/api/settings/timezone` | `{ "timezone": string \| null }` (an IANA name such as `America/Denver`; `null` = the server's own) | Flow time windows, schedules, backup times and log timestamps follow it. `GET` also returns `effective`, `serverDefault` and `serverTime` (HH:MM); `PUT` answers `400` for a name the server doesn't know |
 | `/api/settings/default-readings-shown` | `{ "count": 5 \| 10 \| 25 \| 50 \| 100 }` | Default number of readings shown on a fresh fermentation chart |
 | `/api/settings/brew-layout` | `{ "order": ["water", "dryHops", "tasting", …], "hidden": ["heatingCooling"] }` | The brew page's cards top to bottom, and the ones hidden. Sections: `water`, `dryHops`, `tasting`, `recipeAsBrewed`, `stageHistory`, `tempControl`, `heatingCooling`, `telemetry`, `sensors`, `sensorReadings`, `fermentationChart`, `referenceCharts`, `readings`. An unknown section is a `400`; one left out of `order` keeps its default place, so `GET` always lists all of them |
 | `/api/settings/ferment-temp-unit` | `{ "unit": "F" \| "C" }` | Unit used for fermentation temperature thresholds/readings |
@@ -2055,11 +2083,11 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/sensors/devices` | List all registered sensor devices with latest reading, assignment, and connection status |
-| POST | `/api/sensors/devices` | Manually register a device |
+| POST | `/api/sensors/devices` | Manually register a device. `deviceKey` is unique: `409` if another sensor already uses it |
 | GET | `/api/sensors/devices/:id` | Get a single device |
-| PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes` |
+| PUT | `/api/sensors/devices/:id` | Update a device — any of `deviceName`, `deviceKey`, `enabled`, `notes`. While `enabled` is `false` its readings are ignored. `409` if the new `deviceKey` is already in use |
 | DELETE | `/api/sensors/devices/:id` | Delete a device and all its readings |
-| POST | `/api/sensors/devices/:id/assign` | Assign a device to a brew session — body `brewSessionId`, optional `role` (`fermenter`, the default, or `reference`) |
+| POST | `/api/sensors/devices/:id/assign` | Assign a device to a brew session — body `brewSessionId`, optional `role` (`fermenter`, the default, or `reference`). Takes the device off any brew it was on. `404` if the device or brew doesn't exist, leaving its current assignment as it is |
 | PATCH | `/api/sensors/devices/:id/assign` | Change the device's role on its current brew — body `{ "role": "fermenter" \| "reference" }`. Switching to `reference` removes its rows from that brew's fermentation readings (its own sensor readings stay). 409 if the device isn't on a brew |
 | DELETE | `/api/sensors/devices/:id/assign` | Unassign a device from its current brew session |
 | GET | `/api/sensors/devices/:id/readings` | List raw readings for a device — query param `limit` (default 100, max 500) |
@@ -2083,11 +2111,11 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/integrations/ispindel` | iSpindel ingest — receives the device's JSON payload; no auth token required. Returns `403` when the integration is disabled or the security token does not match |
+| POST | `/api/integrations/ispindel` | iSpindel ingest — receives the device's JSON payload; no auth token required. Returns `403` when the integration is disabled or the security token does not match. A reading from a sensor turned off with `enabled: false` is accepted but not stored |
 | GET | `/api/integrations/ispindel/settings` | Get integration settings (enabled flag, token) |
-| PUT | `/api/integrations/ispindel/settings` | Update integration settings — body `{ "enabled": boolean, "token": string \| null }` |
-| POST | `/api/integrations/ispindel/simulate` | Send a synthetic reading for development/testing — body needs `gravity` and `temperature`; optional `deviceId`, `brewSessionId`, `deviceName`, `temperatureUnit`, `battery`, `angle`, `rssi` |
-| GET | `/api/integrations/ispindel/status` | Status endpoint — `{ "devices": [...] }` with the latest reading from each enabled device |
+| PUT | `/api/integrations/ispindel/settings` | Update integration settings — body `{ "enabled": boolean, "token": string \| null }`. Leave `token` out to keep the current one; `null` or `""` removes it |
+| POST | `/api/integrations/ispindel/simulate` | Send a synthetic reading for development/testing — body needs `gravity` and `temperature`; optional `deviceId`, `brewSessionId`, `deviceName`, `temperatureUnit`, `battery`, `angle`, `rssi`. `409` when the sensor is turned off |
+| GET | `/api/integrations/ispindel/status` | Status endpoint — `{ "devices": [...] }` with the latest reading from each enabled device (its `rawPayload` is always `null` here) |
 | GET | `/api/integrations/ispindel/devices/:deviceId/readings` | Paginated raw readings for a device — query params `limit`, `offset`, `sort` (`asc`/`desc`), `start`, `end`, `brewId` |
 
 ---
@@ -2120,9 +2148,9 @@ Passwords are never returned; responses carry `hasPassword` instead. Once a prob
 | GET | `/api/flows/:id` | Get one flow |
 | PUT | `/api/flows/:id` | Update any of `name`, `description`, `graph`, `recipeIds` (replaces the links). A flow that is on only accepts changes that leave it with no problems (`400` with `problems`). Only temperature flows can be linked to recipes |
 | DELETE | `/api/flows/:id` | Delete a flow; relays it controlled are switched off |
-| POST | `/api/flows/:id/enable` | Turn a flow on. `400` with `problems` if the graph is invalid or a relay it switches belongs to another flow that's on |
+| POST | `/api/flows/:id/enable` | Turn a flow on. `400` with `problems` if the graph is invalid or a relay it switches belongs to another flow that's on. `409` if another flow turned on at the same moment took one of its relays first; the flow stays off, with the reason as its `lastError` |
 | POST | `/api/flows/:id/disable` | Turn a flow off; relays it controlled are switched off |
-| POST | `/api/flows/:id/run` | Run a schedule flow now (`202`); the outcome lands in its runs |
+| POST | `/api/flows/:id/run` | Run a schedule flow now (`202`); the outcome lands in its runs. `409` while a run of it is still going |
 | GET | `/api/flows/:id/runs` | What the flow has done, newest first — query param `limit` (default 50, max 200). Kept for 14 days |
 | GET | `/api/flows/:id/status` | Live state: `running`, `tempC`, `failsafe` (why relays are being held off, or `null`), `waiting`, `standby` (why a recipe-linked flow is idle, or `null`), `nextRunAt`, and per-node `{ active, relayOn?, reason?, targetC? }` |
 
@@ -2179,7 +2207,7 @@ Backs the Settings → System → Health panel, which auto-refreshes every 5 sec
 |--------|----------|-------------|
 | GET | `/api/backup/config` | Get backup configuration (SFTP credentials are masked) and last-run status, as `{ "config": {...}, "status": {...} }` |
 | PUT | `/api/backup/config` | Update backup configuration |
-| POST | `/api/backup/test` | Test the configured SFTP connection |
+| POST | `/api/backup/test` | Test an SFTP connection. Send `{ "sftp": { "host", "port", "username", "password", "remotePath" } }` to try details before saving them: a field left out, and a blank or masked password, uses the saved value. With no body it tests the saved config |
 | POST | `/api/backup/run` | Run a backup now — body `{ "target": "sftp" \| "local" }` (default `sftp`) |
 | POST | `/api/backup/restore` | Restore from an uploaded `pg_dump` file (multipart/form-data, field `backup`) — **destructive**, wipes and replays the public schema |
 | GET | `/api/backup/download` | Download a fresh backup |
@@ -2248,8 +2276,8 @@ and `rollback` and `reboot` return `409`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/admin/auth/status` | Whether token lockdown is enabled, plus the list of existing tokens (no secret values) |
-| PUT | `/api/admin/auth/status` | Enable/disable lockdown — body `{ "required": boolean }` (requires at least one token to enable) |
+| GET | `/api/admin/auth/status` | Whether token lockdown is enabled, whether sign-in is on (`signInRequired`), plus the list of existing tokens (no secret values) |
+| PUT | `/api/admin/auth/status` | Enable/disable lockdown — body `{ "required": boolean }`. Enabling needs sign-in on and at least one token; disabling always works |
 | POST | `/api/admin/auth/tokens` | Create a token — body `{ "name": string, "scope"?: "read" \| "write" }`. The plaintext token is only returned once, in this response |
 | DELETE | `/api/admin/auth/tokens/:id` | Delete a token (auto-disables lockdown if it was the last one) |
 
@@ -2298,6 +2326,8 @@ Uploaded session photos are served at:
 ```
 GET /api/uploads/sessions/<filename>
 ```
+
+Photos are served with `X-Content-Type-Options: nosniff`. A stored file that isn't an image (only possible from before uploads were type-checked) is sent as a download, never shown as a page.
 
 ---
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { textOrNull } from "@/lib/formValues";
 import { Plus, Search, Wrench, Pencil, Trash2, Check, X } from "lucide-react";
 import {
   useListEquipment,
@@ -179,14 +180,14 @@ export default function Equipment() {
       id,
       data: {
         name: form.name,
-        brand: form.brand || undefined,
-        model: form.model || undefined,
+        brand: textOrNull(form.brand),
+        model: textOrNull(form.model),
         category: form.category,
-        purchasedDate: form.purchasedDate || undefined,
-        purchasePrice: form.purchasePrice || undefined,
-        condition: (form.condition && form.condition !== "none" ? form.condition as any : undefined),
-        serialNumber: form.serialNumber || undefined,
-        notes: form.notes || undefined,
+        purchasedDate: textOrNull(form.purchasedDate),
+        purchasePrice: textOrNull(form.purchasePrice),
+        condition: (form.condition && form.condition !== "none" ? form.condition as any : null),
+        serialNumber: textOrNull(form.serialNumber),
+        notes: textOrNull(form.notes),
       },
     });
   };

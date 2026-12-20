@@ -1471,6 +1471,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/BreweryNameResponse"
 
+  /settings/timezone:
+    get:
+      operationId: getTimezone
+      tags: [settings]
+      summary: Get the timezone flows, schedules and backups use
+      responses:
+        "200":
+          description: The chosen timezone, the one in effect, and the server's clock
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimezoneResponse"
+    put:
+      operationId: setTimezone
+      tags: [settings]
+      summary: Set the timezone (an IANA name such as America/Denver), or null for the server's own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimezoneBody"
+      responses:
+        "200":
+          description: Updated timezone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimezoneResponse"
+        "400":
+          description: Not a timezone name this server knows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /settings/default-readings-shown:
     get:
       operationId: getDefaultReadingsShown
@@ -1915,6 +1951,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SensorDevice"
+        "409":
+          description: Another sensor already uses that deviceKey
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /sensors/devices/{id}:
     get:
@@ -1953,6 +1995,12 @@ paths:
                 $ref: "#/components/schemas/SensorDevice"
         "404":
           description: Not found
+        "409":
+          description: Another sensor already uses that deviceKey
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteSensorDevice
       tags: [sensors]
@@ -1983,6 +2031,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SensorDeviceWithStatus"
+        "404":
+          description: The sensor or the brew session doesn't exist; any current assignment is left as it is
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     patch:
       operationId: setSensorDeviceRole
       tags: [sensors]
@@ -2211,6 +2265,12 @@ paths:
                   readingId:
                     type: integer
                 required: [ok, readingId]
+        "409":
+          description: The sensor is turned off, so the reading was not stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /integrations/ispindel/status:
     get:
@@ -5667,6 +5727,32 @@ components:
           type: string
           nullable: true
 
+    TimezoneResponse:
+      type: object
+      properties:
+        timezone:
+          type: string
+          nullable: true
+          description: The timezone chosen in Settings; null means the server's own
+        effective:
+          type: string
+          description: The timezone in use now
+        serverDefault:
+          type: string
+          description: The server's own timezone, used when none is chosen
+        serverTime:
+          type: string
+          description: The server's clock in the effective timezone, as HH:MM
+      required: [timezone, effective, serverDefault, serverTime]
+
+    TimezoneBody:
+      type: object
+      properties:
+        timezone:
+          type: string
+          nullable: true
+      required: [timezone]
+
     MaltType:
       type: string
       enum: [lme, dme, all_grain]
@@ -5926,21 +6012,28 @@ components:
           type: string
         brand:
           type: string
+          nullable: true
         model:
           type: string
+          nullable: true
         category:
           type: string
         purchasedDate:
           type: string
           format: date
+          nullable: true
         purchasePrice:
           type: string
+          nullable: true
         condition:
           $ref: "#/components/schemas/EquipmentCondition"
+          nullable: true
         serialNumber:
           type: string
+          nullable: true
         notes:
           type: string
+          nullable: true
       required: [name, category]
 
     UpdateEquipmentBody:
@@ -5950,21 +6043,28 @@ components:
           type: string
         brand:
           type: string
+          nullable: true
         model:
           type: string
+          nullable: true
         category:
           type: string
         purchasedDate:
           type: string
           format: date
+          nullable: true
         purchasePrice:
           type: string
+          nullable: true
         condition:
           $ref: "#/components/schemas/EquipmentCondition"
+          nullable: true
         serialNumber:
           type: string
+          nullable: true
         notes:
           type: string
+          nullable: true
 
     EquipmentProfile:
       type: object

@@ -166,10 +166,36 @@ export function DatabaseBackupPanel() {
     } finally { setSaving(false); }
   };
 
+  // Schedule, retention and the pre-update backup save as soon as they're
+  // picked: they sit outside the collapsed destinations section, away from
+  // Save Config. The server merges a partial body with what's stored.
+  const [savingPartial, setSavingPartial] = useState(false);
+  const savePartial = async (patch: { schedule?: "none" | "daily" | "weekly"; retentionDays?: number; backupBeforeUpdate?: BackupBeforeUpdate }, label: string, revert: () => void) => {
+    setSavingPartial(true);
+    try {
+      const res = await fetch(`${BASE}api/backup/config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast({ title: label });
+    } catch (e) {
+      toast({ title: "Failed to save", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      // Put back what is still stored, leaving any unsaved SFTP edits alone.
+      revert();
+    } finally { setSavingPartial(false); }
+  };
+
   const handleTest = async () => {
     setTesting(true); setTestResult(null);
     try {
-      const res = await fetch(`${BASE}api/backup/test`, { method: "POST" });
+      // The details as typed, saved or not; a masked password uses the saved one.
+      const res = await fetch(`${BASE}api/backup/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sftp: { ...sftp, port: Number(sftp.port) || 22 } }),
+      });
       const data = await res.json() as { ok: boolean; message: string };
       setTestResult(data);
     } catch (e) {
@@ -280,7 +306,8 @@ export function DatabaseBackupPanel() {
             {(["none", "daily", "weekly"] as const).map((opt) => (
               <button
                 key={opt}
-                onClick={() => setSchedule(opt)}
+                disabled={savingPartial}
+                onClick={() => { if (opt === schedule) return; const was = schedule; setSchedule(opt); void savePartial({ schedule: opt }, "Backup schedule saved", () => setSchedule(was)); }}
                 className={`px-2.5 py-1.5 rounded-md text-xs border transition-colors text-left ${schedule === opt ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
               >
                 {opt === "none" ? "Disabled" : opt === "daily" ? "Daily (2 AM)" : "Weekly (Sun 2 AM)"}
@@ -293,7 +320,8 @@ export function DatabaseBackupPanel() {
           <div className="text-xs font-medium text-muted-foreground">Retention</div>
           <select
             value={retentionDays}
-            onChange={(e) => setRetentionDays(Number(e.target.value))}
+            disabled={savingPartial}
+            onChange={(e) => { const days = Number(e.target.value); const was = retentionDays; setRetentionDays(days); void savePartial({ retentionDays: days }, "Retention saved", () => setRetentionDays(was)); }}
             className="w-full text-sm rounded-md border border-input bg-background px-2 py-1.5"
           >
             <option value={0}>Keep forever</option>
@@ -366,7 +394,8 @@ export function DatabaseBackupPanel() {
                 {(["none", "local", "sftp"] as const).map((opt) => (
                   <button
                     key={opt}
-                    onClick={() => setBackupBeforeUpdate(opt)}
+                    disabled={savingPartial}
+                    onClick={() => { if (opt === backupBeforeUpdate) return; const was = backupBeforeUpdate; setBackupBeforeUpdate(opt); void savePartial({ backupBeforeUpdate: opt }, "Pre-update backup saved", () => setBackupBeforeUpdate(was)); }}
                     className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${backupBeforeUpdate === opt ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
                   >
                     {opt === "none" ? "Off" : opt === "local" ? "Save Local" : "Push to SFTP"}

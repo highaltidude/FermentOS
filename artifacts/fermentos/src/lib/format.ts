@@ -19,3 +19,11 @@ export function formatDateTimeShort(d: string | Date): string {
 export function formatDateTime(d: string | Date): string {
   return new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
+
+/**
+ * Today as YYYY-MM-DD in local time, for a date input's default. Not
+ * toISOString(), which gives the UTC date: a day ahead in a US evening.
+ */
+export function todayLocalDate(): string {
+  return new Date().toLocaleDateString("en-CA");
+}

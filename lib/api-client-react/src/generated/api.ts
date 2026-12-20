@@ -125,6 +125,8 @@ import type {
   TapSettings,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
+  TimezoneBody,
+  TimezoneResponse,
   UnitSystemBody,
   UnitSystemResponse,
   UpcomingBrew,
@@ -6295,6 +6297,168 @@ export const useSetBreweryName = <
   return useMutation(getSetBreweryNameMutationOptions(options));
 };
 
+export const getGetTimezoneUrl = () => {
+  return `/api/settings/timezone`;
+};
+
+/**
+ * @summary Get the timezone flows, schedules and backups use
+ */
+export const getTimezone = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TimezoneResponse> => {
+  return customFetch<TimezoneResponse>(getGetTimezoneUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTimezoneQueryKey = () => {
+  return [`/api/settings/timezone`] as const;
+};
+
+export const getGetTimezoneQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTimezone>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTimezone>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTimezoneQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTimezone>>> = ({
+    signal,
+  }) => getTimezone({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTimezone>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTimezoneQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTimezone>>
+>;
+export type GetTimezoneQueryError = ErrorType<unknown>;
+
+/** @summary Get the timezone flows, schedules and backups use */
+export function useGetTimezone<
+  TData = Awaited<ReturnType<typeof getTimezone>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTimezone>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTimezoneQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetTimezoneUrl = () => {
+  return `/api/settings/timezone`;
+};
+
+/**
+ * @summary Set the timezone (an IANA name such as America/Denver), or null for the server's own
+ */
+export const setTimezone = async (
+  timezoneBody: TimezoneBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TimezoneResponse> => {
+  return customFetch<TimezoneResponse>(getSetTimezoneUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(timezoneBody),
+  });
+};
+
+export const getSetTimezoneMutationKey = () => ["setTimezone"] as const;
+
+export const getSetTimezoneMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setTimezone>>,
+    TError,
+    SetTimezoneMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setTimezone>>,
+  TError,
+  SetTimezoneMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetTimezoneMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setTimezone>>,
+    SetTimezoneMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setTimezone(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetTimezoneMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setTimezone>>
+>;
+export type SetTimezoneMutationBody = BodyType<TimezoneBody>;
+export type SetTimezoneMutationError = ErrorType<ErrorResponse>;
+export type SetTimezoneMutationVariables = { data: BodyType<TimezoneBody> };
+
+/** @summary Set the timezone (an IANA name such as America/Denver), or null for the server's own */
+export const useSetTimezone = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setTimezone>>,
+    TError,
+    SetTimezoneMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setTimezone>>,
+  TError,
+  SetTimezoneMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetTimezoneMutationOptions(options));
+};
+
 export const getGetDefaultReadingsShownUrl = () => {
   return `/api/settings/default-readings-shown`;
 };
@@ -8466,7 +8630,7 @@ export const getCreateSensorDeviceMutationKey = () =>
   ["createSensorDevice"] as const;
 
 export const getCreateSensorDeviceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8507,14 +8671,14 @@ export type CreateSensorDeviceMutationResult = NonNullable<
   Awaited<ReturnType<typeof createSensorDevice>>
 >;
 export type CreateSensorDeviceMutationBody = BodyType<CreateSensorDeviceBody>;
-export type CreateSensorDeviceMutationError = ErrorType<unknown>;
+export type CreateSensorDeviceMutationError = ErrorType<ErrorResponse>;
 export type CreateSensorDeviceMutationVariables = {
   data: BodyType<CreateSensorDeviceBody>;
 };
 
 /** @summary Register a new sensor device */
 export const useCreateSensorDevice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8644,7 +8808,7 @@ export const getUpdateSensorDeviceMutationKey = () =>
   ["updateSensorDevice"] as const;
 
 export const getUpdateSensorDeviceMutationOptions = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8685,7 +8849,7 @@ export type UpdateSensorDeviceMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateSensorDevice>>
 >;
 export type UpdateSensorDeviceMutationBody = BodyType<UpdateSensorDeviceBody>;
-export type UpdateSensorDeviceMutationError = ErrorType<void>;
+export type UpdateSensorDeviceMutationError = ErrorType<void | ErrorResponse>;
 export type UpdateSensorDeviceMutationVariables = {
   id: number;
   data: BodyType<UpdateSensorDeviceBody>;
@@ -8693,7 +8857,7 @@ export type UpdateSensorDeviceMutationVariables = {
 
 /** @summary Update a sensor device (rename, notes, enabled) */
 export const useUpdateSensorDevice = <
-  TError = ErrorType<void>,
+  TError = ErrorType<void | ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8825,7 +8989,7 @@ export const getAssignSensorDeviceMutationKey = () =>
   ["assignSensorDevice"] as const;
 
 export const getAssignSensorDeviceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -8866,7 +9030,7 @@ export type AssignSensorDeviceMutationResult = NonNullable<
   Awaited<ReturnType<typeof assignSensorDevice>>
 >;
 export type AssignSensorDeviceMutationBody = BodyType<AssignDeviceBody>;
-export type AssignSensorDeviceMutationError = ErrorType<unknown>;
+export type AssignSensorDeviceMutationError = ErrorType<ErrorResponse>;
 export type AssignSensorDeviceMutationVariables = {
   id: number;
   data: BodyType<AssignDeviceBody>;
@@ -8874,7 +9038,7 @@ export type AssignSensorDeviceMutationVariables = {
 
 /** @summary Assign a sensor device to a brew session */
 export const useAssignSensorDevice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -9747,7 +9911,7 @@ export const getSimulateISpindelReadingMutationKey = () =>
   ["simulateISpindelReading"] as const;
 
 export const getSimulateISpindelReadingMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -9788,14 +9952,14 @@ export type SimulateISpindelReadingMutationResult = NonNullable<
   Awaited<ReturnType<typeof simulateISpindelReading>>
 >;
 export type SimulateISpindelReadingMutationBody = BodyType<SimulateReadingBody>;
-export type SimulateISpindelReadingMutationError = ErrorType<unknown>;
+export type SimulateISpindelReadingMutationError = ErrorType<ErrorResponse>;
 export type SimulateISpindelReadingMutationVariables = {
   data: BodyType<SimulateReadingBody>;
 };
 
 /** @summary Simulate an iSpindel reading for developer testing */
 export const useSimulateISpindelReading = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

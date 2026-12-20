@@ -69,12 +69,23 @@ async function hostRefusal(host: string): Promise<string | null> {
   if (problem || ALLOW_ANY_HOST) return problem;
   const name = host.replace(/:\d+$/, "");
   try {
-    const addresses = await lookup(name, { all: true });
+    // A .local name can take 10-20 s to fail inside Docker; don't let one
+    // device's DNS hold up the flow tick (#278).
+    const addresses = await withTimeout(lookup(name, { all: true }), TIMEOUT_MS);
     if (addresses.some((a) => isBlockedAddress(a.address))) return BLOCKED_HOST_MESSAGE;
   } catch {
     // Unresolvable: the request itself fails with "Could not reach device".
   }
   return null;
+}
+
+/** The promise's value, or a rejection once ms have passed. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("DNS lookup timed out")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 async function send(url: string, headers: Record<string, string>): Promise<Response | string> {

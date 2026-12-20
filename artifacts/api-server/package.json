@@ -14,7 +14,6 @@
     "@types/multer": "^2.3.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
-    "cors": "^2",
     "drizzle-orm": "catalog:",
     "express": "^5",
     "fast-xml-parser": "^5.12.1",
@@ -26,7 +25,6 @@
     "unpdf": "^2.2.2"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",
     "@types/node-cron": "^3.0.11",

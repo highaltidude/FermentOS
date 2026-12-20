@@ -43,6 +43,7 @@ import { batteryClass, connectionDotClass, formatShortDateTime } from "./ispinde
 import { ISpindelDeviceDetail } from "./ISpindelDeviceDetail";
 import { formatSensorTemp } from "@/lib/sensorStatus";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
 
 export function ISpindelPanel() {
   const { toast } = useToast();
@@ -50,13 +51,15 @@ export function ISpindelPanel() {
   const qc = useQueryClient();
   const { copiedKey, copy } = useCopyToClipboard();
   const [showToken, setShowToken] = useState(false);
-  const [newToken, setNewToken] = useState("");
+  // null until the token field is edited, so Save can't send an untouched
+  // field (and an emptied one really is empty rather than showing the old token).
+  const [newToken, setNewToken] = useState<string | null>(null);
   const [showAddDevice, setShowAddDevice] = useState(false);
   const [addDeviceForm, setAddDeviceForm] = useState({ deviceName: "", deviceKey: "" });
   const [editingDeviceId, setEditingDeviceId] = useState<number | null>(null);
   const [editDeviceName, setEditDeviceName] = useState("");
   const [showSimulator, setShowSimulator] = useState(false);
-  const [simForm, setSimForm] = useState({ deviceId: "", brewSessionId: "", gravity: "1.060", temperature: "20", battery: "85", angle: "35", rssi: "-70" });
+  const [simForm, setSimForm] = useState({ deviceId: "", brewSessionId: "", gravity: "1.060", temperature: "20", battery: "4.0", angle: "35", rssi: "-70" });
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | null>(null);
 
   const { data: settings } = useGetISpindelSettings();
@@ -69,6 +72,11 @@ export function ISpindelPanel() {
     ["brew_day", "fermenting", "conditioning"].includes(s.status)
   );
 
+  // A rejected request (a key already in use, a sensor that's turned off)
+  // says why in a toast rather than failing silently.
+  const failed = (title: string) => (err: unknown) =>
+    toast({ title, description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+
   const updateSettings = useUpdateISpindelSettings({
     mutation: { onSuccess: () => qc.invalidateQueries({ queryKey: getGetISpindelSettingsQueryKey() }) },
   });
@@ -80,22 +88,23 @@ export function ISpindelPanel() {
         setAddDeviceForm({ deviceName: "", deviceKey: "" });
         toast({ title: "Device registered" });
       },
+      onError: failed("Couldn't register the device"),
     },
   });
   const updateDevice = useUpdateSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); setEditingDeviceId(null); toast({ title: "Device renamed" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); setEditingDeviceId(null); toast({ title: "Device renamed" }); }, onError: failed("Couldn't rename the device") },
   });
   const deleteDevice = useDeleteSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device removed" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device removed" }); }, onError: failed("Couldn't remove the device") },
   });
   const assignDevice = useAssignSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device assigned" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device assigned" }); }, onError: failed("Couldn't assign the device") },
   });
   const unassignDevice = useUnassignSensorDevice({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device unassigned" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Device unassigned" }); }, onError: failed("Couldn't unassign the device") },
   });
   const simulate = useSimulateISpindelReading({
-    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Simulated reading sent" }); } },
+    mutation: { onSuccess: () => { qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() }); toast({ title: "Simulated reading sent" }); }, onError: failed("Reading not sent") },
   });
 
   const plainHttp = plainHttpHost();
@@ -114,7 +123,7 @@ export function ISpindelPanel() {
         </div>
         <button
           type="button"
-          onClick={() => updateSettings.mutate({ data: { enabled: !enabled, token: settings?.token ?? null } })}
+          onClick={() => updateSettings.mutate({ data: { enabled: !enabled } }, { onError: failed("Couldn't change the iSpindel setting") })}
           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none ${enabled ? "bg-primary" : "bg-muted border border-border"}`}
           role="switch"
           aria-checked={enabled}
@@ -157,7 +166,7 @@ export function ISpindelPanel() {
             <div className="relative flex-1">
               <Input
                 type={showToken ? "text" : "password"}
-                value={newToken !== "" ? newToken : (settings?.token ?? "")}
+                value={newToken ?? settings?.token ?? ""}
                 onChange={(e) => setNewToken(e.target.value)}
                 placeholder="Leave blank to accept all requests"
                 className="text-xs font-mono pr-8"
@@ -166,16 +175,20 @@ export function ISpindelPanel() {
                 {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
             </div>
-            <Button size="sm" variant="outline" onClick={() => {
-              updateSettings.mutate({ data: { enabled, token: newToken || null } });
-              toast({ title: "Token saved" });
-              setNewToken("");
+            <Button size="sm" variant="outline" disabled={newToken === null || updateSettings.isPending} onClick={() => {
+              if (newToken === null) return;
+              const token = newToken.trim() || null;
+              updateSettings.mutate({ data: { enabled, token } }, {
+                onSuccess: () => { toast({ title: token ? "Token saved" : "Token cleared" }); setNewToken(null); },
+                onError: failed("Couldn't save the token"),
+              });
             }}>Save</Button>
             {settings?.token && (
-              <Button size="sm" variant="ghost" onClick={() => {
-                updateSettings.mutate({ data: { enabled, token: null } });
-                toast({ title: "Token cleared" });
-                setNewToken("");
+              <Button size="sm" variant="ghost" disabled={updateSettings.isPending} onClick={() => {
+                updateSettings.mutate({ data: { enabled, token: null } }, {
+                  onSuccess: () => { toast({ title: "Token cleared" }); setNewToken(null); },
+                  onError: failed("Couldn't clear the token"),
+                });
               }}>Clear</Button>
             )}
           </div>
@@ -276,7 +289,9 @@ export function ISpindelPanel() {
                         ) : (
                           <select
                             className="text-xs bg-background border border-border rounded px-2 py-1 text-foreground max-w-[220px]"
-                            defaultValue=""
+                            // Always shows the prompt: once assigned the row shows the brew
+                            // instead, and a failed assign leaves nothing selected.
+                            value=""
                             onChange={(e) => {
                               if (e.target.value) assignDevice.mutate({ id: d.device.id, data: { brewSessionId: Number(e.target.value) } });
                             }}
@@ -362,8 +377,8 @@ export function ISpindelPanel() {
                   <Input type="number" step="0.1" value={simForm.temperature} onChange={(e) => setSimForm((f) => ({ ...f, temperature: e.target.value }))} className="text-xs" />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Battery (%)</label>
-                  <Input type="number" step="1" value={simForm.battery} onChange={(e) => setSimForm((f) => ({ ...f, battery: e.target.value }))} className="text-xs" />
+                  <label className="text-xs text-muted-foreground mb-1 block">Battery (V)</label>
+                  <Input type="number" step="0.01" value={simForm.battery} onChange={(e) => setSimForm((f) => ({ ...f, battery: e.target.value }))} className="text-xs" />
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground mb-1 block">Angle (°)</label>

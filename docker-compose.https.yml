@@ -6,6 +6,13 @@
 #   FERMENTOS_NAMES=fermentos.local   (optional)
 # then `docker compose up -d`. See "Serve FermentOS over HTTPS" in README.md.
 services:
+  app:
+    environment:
+      # Lets the app read the browser's address from X-Forwarded-For when (and
+      # only when) the request came through this Caddy, so the sign-in throttle
+      # tells clients apart instead of seeing everyone as Caddy.
+      FERMENTOS_TRUSTED_PROXY: caddy
+
   caddy:
     image: caddy:2-alpine
     depends_on:

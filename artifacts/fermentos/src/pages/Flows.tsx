@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Plus, Trash2, Play, ChevronDown, ChevronRight, Thermometer, Clock, AlertTriangle, Loader2, Workflow, Pencil, BookOpen, Bell,
@@ -32,7 +32,7 @@ import { Switch } from "@/components/ui/switch";
 import { FlowStatusLine } from "@/components/flows/FlowStatusLine";
 import { ExperimentalBadge } from "@/components/flows/ExperimentalBadge";
 import { useToast } from "@/hooks/use-toast";
-import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
+import { useFermentTempUnit, useFermentTempUnitState } from "@/hooks/useFermentTempUnit";
 import { getErrorMessage, cn } from "@/lib/utils";
 import { formatShortDateTime } from "./settings/system/integrations/ispindelFormat";
 import {
@@ -268,7 +268,7 @@ type Template = "fermentation" | "timer" | "alert";
 export function NewFlowDialog({ open, onClose, recipe }: { open: boolean; onClose: () => void; recipe?: { id: number; name: string } }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const unit = useFermentTempUnit();
+  const { unit, ready: unitReady } = useFermentTempUnitState();
   const { data: devices = [] } = useListOutputDevices({ query: { queryKey: getListOutputDevicesQueryKey() } });
   const { data: sensors = [] } = useListSensorDevices();
   const [, navigate] = useLocation();
@@ -280,12 +280,12 @@ export function NewFlowDialog({ open, onClose, recipe }: { open: boolean; onClos
   const [source, setSource] = useState("");
   const [relayId, setRelayId] = useState("");
   const [mode, setMode] = useState<"heat" | "cool">("heat");
-  const [setpoint, setSetpoint] = useState(unit === "F" ? "68" : "20");
-  const [hysteresis, setHysteresis] = useState(unit === "F" ? "1" : "0.5");
+  const [setpoint, setSetpoint] = useState("");
+  const [hysteresis, setHysteresis] = useState("");
   const [onlyFermenting, setOnlyFermenting] = useState(false);
   const [crash, setCrash] = useState(false);
   const [crashDays, setCrashDays] = useState("3");
-  const [crashTemp, setCrashTemp] = useState(unit === "F" ? "34" : "1");
+  const [crashTemp, setCrashTemp] = useState("");
   const [crashNotify, setCrashNotify] = useState(true);
   // Timer
   const [scheduleKind, setScheduleKind] = useState<"daily" | "everyHours">("daily");
@@ -295,11 +295,28 @@ export function NewFlowDialog({ open, onClose, recipe }: { open: boolean; onClos
   const [minutes, setMinutes] = useState("15");
   // Temperature alert
   const [alertOp, setAlertOp] = useState<"gt" | "lt">("gt");
-  const [threshold, setThreshold] = useState(unit === "F" ? "40" : "4");
-  const [rearm, setRearm] = useState(unit === "F" ? "2" : "1");
+  const [threshold, setThreshold] = useState("");
+  const [rearm, setRearm] = useState("");
   const [remind, setRemind] = useState("30");
   const { data: notifySettings } = useGetNotificationSettings();
   const noChannel = notifySettings?.channel === "none";
+
+  // The temperature defaults depend on the unit, which may still be loading
+  // when the dialog mounts (it always is on /flows). Seed them once it has,
+  // each time the dialog opens: seeding at mount once locked a °C user into
+  // °F numbers, so accepting the defaults saved a 68 °C setpoint.
+  const seededFor = useRef<"C" | "F" | null>(null);
+  useEffect(() => {
+    if (!open) { seededFor.current = null; return; }
+    if (!unitReady || seededFor.current === unit) return;
+    seededFor.current = unit;
+    const f = unit === "F";
+    setSetpoint(f ? "68" : "20");
+    setHysteresis(f ? "1" : "0.5");
+    setCrashTemp(f ? "34" : "1");
+    setThreshold(f ? "40" : "4");
+    setRearm(f ? "2" : "1");
+  }, [open, unitReady, unit]);
 
   const reset = () => {
     setTemplate(recipe ? "fermentation" : null); setName(""); setSource(""); setRelayId(""); setOnlyFermenting(false); setCrash(false); setFollowBrew(!!recipe);
@@ -621,7 +638,7 @@ export function NewFlowDialog({ open, onClose, recipe }: { open: boolean; onClos
 
             <DialogFooter>
               {!recipe && <Button type="button" variant="ghost" size="sm" onClick={() => setTemplate(null)}>Back</Button>}
-              <Button type="submit" size="sm" disabled={create.isPending}>
+              <Button type="submit" size="sm" disabled={create.isPending || !unitReady}>
                 {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Create flow
               </Button>
             </DialogFooter>

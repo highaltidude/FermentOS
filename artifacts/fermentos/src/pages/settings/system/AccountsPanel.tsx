@@ -122,19 +122,33 @@ export function AccountsPanel() {
 
   const addAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    const username = newUsername;
+    const password = newPassword;
+    const firstAccount = !signedIn && accounts.length === 0;
+    let created;
     try {
-      const created = await createUser.mutateAsync({ data: { username: newUsername, password: newPassword } });
-      // The first account is almost always your own: sign this browser in as
-      // it, ready for sign-in to be turned on.
-      if (!signedIn && accounts.length === 0) {
-        await login.mutateAsync({ data: { username: newUsername, password: newPassword } });
-      }
-      setNewUsername("");
-      setNewPassword("");
-      refresh();
-      toast({ title: `Added ${created.username}` });
+      created = await createUser.mutateAsync({ data: { username, password } });
     } catch (err) {
       toast({ title: "Couldn't add the account", description: errorText(err, "Please try again"), variant: "destructive" });
+      return;
+    }
+    // The account exists from here on, whatever happens with signing in.
+    setNewUsername("");
+    setNewPassword("");
+    refresh();
+    toast({ title: `Added ${created.username}` });
+    // The first account is almost always your own: sign this browser in as
+    // it, ready for sign-in to be turned on.
+    if (!firstAccount) return;
+    try {
+      await login.mutateAsync({ data: { username, password } });
+      refresh();
+    } catch (err) {
+      toast({
+        title: `Added ${created.username}, but couldn't sign this browser in`,
+        description: `${errorText(err, "Please try again").replace(/\.$/, "")}. Sign in when you turn on Require sign-in.`,
+        variant: "destructive",
+      });
     }
   };
 

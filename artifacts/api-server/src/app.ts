@@ -1,15 +1,20 @@
 import express, { type Express } from "express";
-import cors from "cors";
 import pinoHttp from "pino-http";
 import path from "path";
 import fs from "fs";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { isStaticAssetPath } from "./lib/staticPaths";
+import { setUploadHeaders } from "./lib/uploads";
 import { SESSION_UPLOADS_DIR } from "./lib/paths";
 import errorHandler from "./middlewares/errorHandler";
+import { crossSiteGuard } from "./middlewares/crossSiteGuard";
+import { trustedProxy } from "./lib/trustedProxy";
 
 const app: Express = express();
+
+// req.ip is the browser's address when the bundled Caddy forwards for it.
+app.set("trust proxy", trustedProxy);
 
 app.use(
   pinoHttp({
@@ -30,7 +35,11 @@ app.use(
     },
   }),
 );
-app.use(cors());
+// No CORS: the web UI is served from this origin (Vite proxies /api in dev),
+// and Home Assistant and devices call from servers, where CORS never applies.
+// Without it, other websites can't read responses; the guard below stops them
+// writing through a form or a no-cors fetch as well.
+app.use("/api", crossSiteGuard);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -38,7 +47,11 @@ app.use("/api", router);
 
 // Serve uploaded brew session photos
 fs.mkdirSync(SESSION_UPLOADS_DIR, { recursive: true });
-app.use("/api/uploads/sessions", express.static(SESSION_UPLOADS_DIR));
+// setUploadHeaders: nosniff, and anything that isn't an image is a download (#277).
+app.use(
+  "/api/uploads/sessions",
+  express.static(SESSION_UPLOADS_DIR, { setHeaders: (res, filePath) => setUploadHeaders(res, filePath) }),
+);
 
 // Anything under /api that no route matched. Without this, Express's built-in
 // handler answers with an HTML 404 while every other API response is JSON, so a

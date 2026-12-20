@@ -217,22 +217,36 @@ export const BLOCKED_HOST_MESSAGE = "That's the FermentOS machine itself or a re
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
-/**
- * True for an address a Shelly can never be at: loopback (the FermentOS
- * machine itself), link-local (including cloud metadata at 169.254.169.254)
- * or unspecified. Takes resolved addresses, so IPv6 is handled too.
- */
-export function isBlockedAddress(ip: string): boolean {
+/** A resolved address, lowercased and unbracketed, with its first two IPv4 octets when it is (or maps) IPv4. */
+function parseAddress(ip: string): { addr: string; v4: [number, number] | null } {
   const addr = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  const v4 = IPV4.exec(addr.replace(/^::ffff:/, ""));
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return a === 127 || a === 0 || (a === 169 && b === 254);
-  }
+  const m = IPV4.exec(addr.replace(/^::ffff:/, ""));
+  return { addr, v4: m ? [Number(m[1]), Number(m[2])] : null };
+}
+
+/**
+ * True for a link-local address (including cloud metadata at
+ * 169.254.169.254) or the unspecified address: never a service on the user's
+ * network. Takes resolved addresses, so IPv6 is handled too.
+ */
+export function isLinkLocalAddress(ip: string): boolean {
+  const { addr, v4 } = parseAddress(ip);
+  if (v4) return v4[0] === 0 || (v4[0] === 169 && v4[1] === 254);
   if (!addr.includes(":")) return false;
-  if (addr === "::1" || addr === "::" || /^0*:(0*:)*0*1?$/.test(addr)) return true;
+  if (/^0*:(0*:)*0*$/.test(addr)) return true;
   // fe80::/10 covers fe80 to febf.
   return /^fe[89ab][0-9a-f]:/.test(addr);
+}
+
+/**
+ * True for an address a Shelly can never be at: loopback (the FermentOS
+ * machine itself), or link-local or unspecified (see isLinkLocalAddress).
+ */
+export function isBlockedAddress(ip: string): boolean {
+  if (isLinkLocalAddress(ip)) return true;
+  const { addr, v4 } = parseAddress(ip);
+  if (v4) return v4[0] === 127;
+  return /^0*:(0*:)*0*1$/.test(addr);
 }
 
 /**

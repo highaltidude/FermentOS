@@ -115,7 +115,7 @@ export default function BoilSession() {
     query: { enabled: !!id, refetchInterval: 15_000, queryKey: getGetBrewSessionQueryKey(id) },
   });
   const recipeId = session?.recipeId ?? 0;
-  const { data: recipe } = useGetRecipe(recipeId, {
+  const { data: recipe, isFetched: recipeFetched } = useGetRecipe(recipeId, {
     query: { enabled: !!recipeId, queryKey: getGetRecipeQueryKey(recipeId) },
   });
   const { data: notify } = useGetNotificationSettings();
@@ -133,10 +133,17 @@ export default function BoilSession() {
     [recipe?.ingredients, variant, factor],
   );
   const suggested = recipe ? suggestedBoilMinutes(recipe.steps, ingredients) : 60;
+  // Filled in once, when there is something to suggest from: the recipe, or
+  // 60 for a session without one. Refilling whenever the field was empty put
+  // the suggestion back mid-edit, so typing 90 over 60 gave 6090.
   const [minutesInput, setMinutesInput] = useState<string>("");
+  const seededMinutes = useRef(false);
   useEffect(() => {
-    if (!minutesInput && recipe) setMinutesInput(String(suggested));
-  }, [recipe, suggested, minutesInput]);
+    if (seededMinutes.current || !session) return;
+    if (recipeId && !recipeFetched) return;
+    seededMinutes.current = true;
+    setMinutesInput(String(suggested));
+  }, [session, recipeId, recipeFetched, suggested]);
 
   const boilMinutes = session?.boilMinutes ?? (Number(minutesInput) || suggested);
   const groups = useMemo(() => boilAlertGroups(boilMinutes, ingredients), [boilMinutes, ingredients]);
@@ -189,8 +196,17 @@ export default function BoilSession() {
     send("checklist", { doneAdditionIds: next });
   };
 
-  if (isLoading || !session) {
+  if (isLoading) {
     return <div className="p-6 max-w-xl mx-auto space-y-3"><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /></div>;
+  }
+  // A bookmarked or shared link to a session that is gone (or never was).
+  if (!session) {
+    return (
+      <div className="p-6 max-w-xl mx-auto space-y-3">
+        <p className="text-muted-foreground">Brew session not found.</p>
+        <Link href="/boil"><Button variant="outline" size="sm"><ArrowLeft className="w-4 h-4 mr-1" />Back to Boil</Button></Link>
+      </div>
+    );
   }
 
   const nextGroup = phase === "idle"
@@ -255,7 +271,7 @@ export default function BoilSession() {
             <Button
               size="lg" className="flex-1 max-w-48"
               disabled={control.isPending || !(Number(minutesInput) >= 1)}
-              onClick={() => { unlockBoilAudio(); send("start", { boilMinutes: Math.round(Number(minutesInput)) }); }}
+              onClick={() => { unlockBoilAudio(); send("start", { boilMinutes: Math.min(600, Math.round(Number(minutesInput))) }); }}
             >
               <Play className="w-4 h-4 mr-1.5" />Start boil
             </Button>

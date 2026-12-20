@@ -10,13 +10,17 @@ import {
   type Flow,
   type OutputDevice,
 } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger.js";
+import { effectiveTimezone } from "../lib/timezone.js";
 import { validateFlowGraph, type CompiledFlow, type FlowProblem } from "../lib/flows/graph.js";
 import { evaluateTemperatureTick, notifyDue, renderMessage, type BrewContext, type NodeState } from "../lib/flows/evaluate.js";
 import { inTimeWindow, type FlowNode, type TempSource } from "../lib/flows/nodes.js";
-import type { RelayTiming } from "../lib/flows/thermostat.js";
+import { reconcileTiming, type RelayTiming } from "../lib/flows/thermostat.js";
+import { isNewFailsafe, staleSensorFailsafe, type Failsafe } from "../lib/flows/failsafe.js";
 import { sleepUntilAborted, walkBranches, type StepResult } from "../lib/flows/scheduleRun.js";
+import { flowSignature } from "../lib/flows/signature.js";
+import { assignRelays } from "../lib/flows/relayClaims.js";
 import { setShellyRelay } from "./shelly.js";
 import { getLiveState, isReachable, noteRelayState } from "./devicePoller.js";
 import { probeDeviceKey } from "../lib/shellyProbes.js";
@@ -70,7 +74,7 @@ export type FlowLiveStatus = {
 };
 
 /** `recipes` empty = the flow runs for whatever brew is on its sensor. */
-type ActiveFlow = { flow: Flow; compiled: CompiledFlow; recipes: { id: number; name: string }[] };
+type ActiveFlow = { flow: Flow; compiled: CompiledFlow; recipes: { id: number; name: string }[]; signature: string };
 
 const active = new Map<number, ActiveFlow>();
 const status = new Map<number, FlowLiveStatus>();
@@ -79,8 +83,10 @@ const scheduleTasks = new Map<number, ScheduledTask>();
 const notifyActive = new Map<number, Map<string, number>>();
 /** Relay state as FermentOS last set it, shared by every flow. */
 const relayTiming = new Map<number, RelayTiming>();
-/** Bumped on every reload so a schedule run sleeping in a delay can tell it was superseded. */
-let generation = 0;
+/** Per flow, the cause of the fail-safe last reported (see lib/flows/failsafe.ts); null when none. */
+const failsafeKeys = new Map<number, string | null>();
+/** Schedule runs in progress, by flow id: one at a time per flow. */
+const running = new Map<number, Promise<{ ok: boolean; message: string }>>();
 let startedAt = Date.now();
 let ticking = false;
 
@@ -161,6 +167,15 @@ async function notify(flow: Flow, title: string, body: string, event: "flow_acti
   }
 }
 
+/**
+ * Send without holding up the tick. A slow webhook (up to 10 s a send) inside
+ * the 30 s tick could otherwise delay other flows' heartbeats past the 90 s
+ * the relays wait before switching themselves off (#278). Never throws.
+ */
+function notifyInBackground(flow: Flow, title: string, body: string, event: "flow_action" | "flow_failsafe"): void {
+  notify(flow, title, body, event).catch((err) => logger.warn({ err, flowId: flow.id }, "Flow notification failed"));
+}
+
 async function formatTemp(tempC: number | null): Promise<string | null> {
   if (tempC == null) return null;
   const unit = (await getConfigValue("ferment_temp_unit")) === "C" ? "C" : "F";
@@ -193,6 +208,10 @@ async function driveRelay(
   const result = await setShellyRelay(device, on, on ? timerSec : undefined);
   if (!result.ok) {
     logger.warn({ deviceId: device.id, on, reason: result.reason }, "Flow could not switch relay");
+    // An "off" that didn't land: the device's own timer has it off within a
+    // heartbeat, so count the minimum off time from then, not from whenever
+    // it was last switched on.
+    if (!on && prev?.on) relayTiming.set(device.id, { on: false, since: Date.now() + RELAY_HEARTBEAT_SEC * 1000 });
     return { changed: false, ok: false };
   }
   noteRelayState(device.id, on);
@@ -209,8 +228,13 @@ async function allOff(deviceIds: number[]): Promise<void> {
 
 // ── Temperature flows ───────────────────────────────────────────────────────
 
-/** sensorId: the sensor whose brew the flow follows, if there is one. */
-type SourceReading = { tempC: number | null; stale: string | null; brew: BrewContext | null; sensorId: number | null };
+/**
+ * sensorId: the sensor whose brew the flow follows, if there is one. `stale`
+ * is why the reading can't be used; its key stays fixed while the cause lasts.
+ */
+type SourceReading = { tempC: number | null; stale: Failsafe | null; brew: BrewContext | null; sensorId: number | null };
+
+const fs = (key: string, message: string): Failsafe => ({ key, message });
 
 /** The brew a sensor is assigned to: its recipe, stage (and since when) and ideal temperatures. */
 async function brewContextFor(sensorDeviceId: number | null): Promise<BrewContext | null> {
@@ -254,7 +278,7 @@ async function sensorName(id: number | null): Promise<string | null> {
 async function readSource(source: TempSource, wantsBrew: boolean): Promise<SourceReading> {
   if (source.kind === "shelly") {
     const [device] = await db.select().from(outputDevicesTable).where(eq(outputDevicesTable.id, source.outputDeviceId));
-    if (!device) return { tempC: null, stale: "The temperature source relay has been removed", brew: null, sensorId: null };
+    if (!device) return { tempC: null, stale: fs("source_removed", "The temperature source relay has been removed"), brew: null, sensorId: null };
     const live = getLiveState(device.id);
     // A flow on a particular probe follows that probe's brew; otherwise the control probe's.
     const probe = source.probeId != null ? live?.probes.find((p) => p.id === source.probeId) : undefined;
@@ -262,28 +286,31 @@ async function readSource(source: TempSource, wantsBrew: boolean): Promise<Sourc
       ? (probe?.sensorDeviceId ?? await sensorIdByKey(probeDeviceKey(device.id, source.probeId)))
       : device.probeSensorDeviceId;
     const brew = wantsBrew ? await brewContextFor(sensorId) : null;
-    if (!live || !isReachable(live)) return { tempC: null, stale: `Can't reach ${device.name} to read its probe`, brew, sensorId };
+    if (!live || !isReachable(live)) return { tempC: null, stale: fs(`probe_unreachable:${device.id}`, `Can't reach ${device.name} to read its probe`), brew, sensorId };
     const tempC = source.probeId != null ? (probe?.tempC ?? null) : live.tempC;
     if (tempC == null) {
       const which = source.probeId != null ? `${await sensorName(sensorId) ?? `${device.name}'s probe ${source.probeId}`} has` : `${device.name} has`;
-      return { tempC: null, stale: `${which} no temperature probe reading`, brew, sensorId };
+      return { tempC: null, stale: fs(`probe_missing:${device.id}:${source.probeId ?? ""}`, `${which} no temperature probe reading`), brew, sensorId };
     }
     if (!live.at || Date.now() - live.at.getTime() > SHELLY_TEMP_MAX_AGE_MS) {
-      return { tempC: null, stale: `${device.name}'s probe reading is out of date`, brew, sensorId };
+      return { tempC: null, stale: fs(`probe_old:${device.id}`, `${device.name}'s probe reading is out of date`), brew, sensorId };
     }
     return { tempC, stale: null, brew, sensorId };
   }
 
   const [sensor] = await db.select().from(sensorDevicesTable).where(eq(sensorDevicesTable.id, source.sensorDeviceId));
-  if (!sensor) return { tempC: null, stale: "The temperature sensor has been removed", brew: null, sensorId: null };
+  if (!sensor) return { tempC: null, stale: fs("source_removed", "The temperature sensor has been removed"), brew: null, sensorId: null };
   const brew = wantsBrew ? await brewContextFor(sensor.id) : null;
   const reading = await getLatestReading(sensor.id);
-  if (!reading || reading.temperature == null) return { tempC: null, stale: `${sensor.deviceName} hasn't reported a temperature`, brew, sensorId: sensor.id };
+  if (!reading || reading.temperature == null) {
+    return { tempC: null, stale: fs(`sensor_no_temp:${sensor.id}`, `${sensor.deviceName} hasn't reported a temperature`), brew, sensorId: sensor.id };
+  }
   const maxAge = reading.reportedInterval
     ? Math.max(SENSOR_STALE_MIN_MS, reading.reportedInterval * 1000 * SENSOR_STALE_INTERVALS)
     : SENSOR_STALE_DEFAULT_MS;
-  if (Date.now() - reading.receivedAt.getTime() > maxAge) {
-    return { tempC: null, stale: `${sensor.deviceName} hasn't reported for ${Math.round((Date.now() - reading.receivedAt.getTime()) / 60_000)} minutes`, brew, sensorId: sensor.id };
+  const ageMs = Date.now() - reading.receivedAt.getTime();
+  if (ageMs > maxAge) {
+    return { tempC: null, stale: staleSensorFailsafe(sensor.id, sensor.deviceName, ageMs), brew, sensorId: sensor.id };
   }
   const tempC = (reading.temperatureUnit ?? "C").toUpperCase() === "F" ? (reading.temperature - 32) * 5 / 9 : reading.temperature;
   return { tempC, stale: null, brew, sensorId: sensor.id };
@@ -319,6 +346,7 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
       nodes: Object.fromEntries([...compiled.nodes.keys()].map((id) => [id, { active: false }])),
       nextRunAt: null,
     });
+    failsafeKeys.set(flow.id, null);
     if (prev?.standby !== standby) await logRun(flow.id, "tick", "skipped", standby);
     return;
   }
@@ -329,9 +357,11 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
 
   let failsafe = reading.stale;
   const missing = compiled.relays.filter((id) => !devices.has(id));
-  if (!failsafe && missing.length > 0) failsafe = "A relay this flow switches has been removed";
+  if (!failsafe && missing.length > 0) failsafe = fs("relay_removed", "A relay this flow switches has been removed");
   const unreachable = [...devices.values()].filter((d) => !isReachable(getLiveState(d.id)));
-  if (!failsafe && unreachable.length > 0) failsafe = `Can't reach ${unreachable.map((d) => d.name).join(", ")}`;
+  if (!failsafe && unreachable.length > 0) {
+    failsafe = fs(`relay_unreachable:${unreachable.map((d) => d.id).join(",")}`, `Can't reach ${unreachable.map((d) => d.name).join(", ")}`);
+  }
 
   const waiting = !!failsafe && Date.now() - startedAt < STARTUP_GRACE_MS;
   const next: FlowLiveStatus = {
@@ -339,26 +369,30 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
     kind: "temperature",
     lastTickAt: now,
     tempC: reading.tempC,
-    failsafe: waiting ? null : failsafe,
+    failsafe: waiting ? null : (failsafe?.message ?? null),
     waiting,
     standby: null,
     nodes: Object.fromEntries([...compiled.nodes.keys()].map((id) => [id, { active: false }])),
     nextRunAt: null,
   };
 
-  const holdOff = async (reason: string, quiet: boolean) => {
+  const holdOff = async ({ key, message: reason }: Failsafe, quiet: boolean) => {
     await Promise.all([...devices.values()].map((d) => driveRelay(d, false)));
     if (superseded(entry)) return;
     notifyActive.set(flow.id, new Map());
     status.set(flow.id, next);
-    if (!quiet && prev?.failsafe !== reason) {
+    // Compare causes, not messages: a stale sensor's message counts the
+    // minutes, and would otherwise re-alert every tick.
+    const prevKey = failsafeKeys.get(flow.id);
+    failsafeKeys.set(flow.id, quiet ? null : key);
+    if (!quiet && isNewFailsafe(prevKey, key)) {
       if (compiled.relays.length === 0) {
         // An alert-only flow has nothing to switch off; say what it means for the user.
         await logRun(flow.id, "tick", "failsafe", `Paused: ${reason}`);
-        await notify(flow, "can't read temperature", `${reason}. Alerts from this flow are paused until it reports again.`, "flow_failsafe");
+        notifyInBackground(flow, "can't read temperature", `${reason}. Alerts from this flow are paused until it reports again.`, "flow_failsafe");
       } else {
         await logRun(flow.id, "tick", "failsafe", `Relays off: ${reason}`);
-        await notify(flow, "relays switched off", `${reason}. Its relays have been switched off until this is fixed.`, "flow_failsafe");
+        notifyInBackground(flow, "relays switched off", `${reason}. Its relays have been switched off until this is fixed.`, "flow_failsafe");
       }
     }
   };
@@ -366,6 +400,16 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
   if (failsafe) {
     await holdOff(failsafe, waiting);
     return;
+  }
+
+  // A relay that dropped on its own is off, whatever we last told it.
+  for (const device of devices.values()) {
+    const live = getLiveState(device.id);
+    const fixed = reconcileTiming(relayTiming.get(device.id), live && { ison: live.ison, at: live.at, reachable: isReachable(live) }, now.getTime());
+    if (fixed) {
+      logger.info({ deviceId: device.id }, "Relay found off though FermentOS had it on; treating it as off from now");
+      relayTiming.set(device.id, fixed);
+    }
   }
 
   const result = evaluateTemperatureTick(compiled, {
@@ -382,16 +426,17 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
   if (result.conflicts.length > 0) {
     const names = result.conflicts.map((c) => devices.get(c.relayId)?.name ?? "a relay").join(", ");
     next.failsafe = `More than one step wants ${names} at the same time`;
-    await holdOff(next.failsafe, false);
+    await holdOff(fs(`conflict:${result.conflicts.map((c) => c.relayId).join(",")}`, next.failsafe), false);
     return;
   }
   // A thermostat told to follow the brew's temperature has nothing to aim at.
   if (result.missingTargets.length > 0) {
     next.failsafe = result.missingTargets[0]!.message;
-    await holdOff(next.failsafe, false);
+    await holdOff(fs(`missing_target:${next.failsafe}`, next.failsafe), false);
     return;
   }
   status.set(flow.id, next);
+  failsafeKeys.set(flow.id, null);
 
   const temp = await formatTemp(reading.tempC);
   if (prev?.failsafe) await logRun(flow.id, "tick", "ok", `Recovered: temperature ${temp}`);
@@ -440,7 +485,7 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
       continue;
     }
     const message = renderMessage(node.config.message, { flow: flow.name, temp });
-    await notify(flow, due === "first" ? "notification" : "reminder", message, "flow_action");
+    notifyInBackground(flow, due === "first" ? "notification" : "reminder", message, "flow_action");
     await logRun(flow.id, "tick", "ok", `${due === "first" ? "Sent notification" : "Sent reminder"}: ${message}`, { nodeId: node.id });
     sent.set(node.id, now.getTime());
   }
@@ -449,7 +494,7 @@ async function tickTemperatureFlow(entry: ActiveFlow): Promise<void> {
   const refusal = refused.length > 0 ? `${refused.join(", ")} didn't accept the command to switch` : null;
   if (refusal && flow.lastError !== refusal) {
     await logRun(flow.id, "tick", "error", refusal);
-    await notify(flow, "relay not switching", `${refusal}. Check the device is set up as a relay and reachable.`, "flow_failsafe");
+    notifyInBackground(flow, "relay not switching", `${refusal}. Check the device is set up as a relay and reachable.`, "flow_failsafe");
   }
   await setLastError(flow.id, refusal);
 }
@@ -459,24 +504,32 @@ function superseded(entry: ActiveFlow): boolean {
   return active.get(entry.flow.id) !== entry;
 }
 
+/**
+ * Tick every temperature flow side by side. They never share a relay (see
+ * loadFlows), so one flow waiting on a slow device or database call can't
+ * hold up another's heartbeat.
+ */
 async function runTick(): Promise<void> {
-  for (const entry of active.values()) {
-    if (entry.compiled.kind !== "temperature") continue;
-    try {
-      await tickTemperatureFlow(entry);
-    } catch (err) {
-      logger.error({ err, flowId: entry.flow.id }, "Flow tick failed");
-      const message = err instanceof Error ? err.message : String(err);
-      await allOff(entry.compiled.relays).catch(() => {});
-      if (superseded(entry)) continue;
-      const prev = status.get(entry.flow.id);
-      if (prev?.failsafe !== "error") {
-        await logRun(entry.flow.id, "tick", "error", `Relays off after an error: ${message}`);
-        await notify(entry.flow, "relays switched off", `The flow hit an error (${message}) and its relays were switched off.`, "flow_failsafe").catch(() => {});
-      }
-      status.set(entry.flow.id, { ...(prev ?? emptyStatus(entry)), failsafe: "error", standby: null, lastTickAt: new Date() });
-      await setLastError(entry.flow.id, message).catch(() => {});
+  const flows = [...active.values()].filter((entry) => entry.compiled.kind === "temperature");
+  await Promise.allSettled(flows.map(tickSafely));
+}
+
+async function tickSafely(entry: ActiveFlow): Promise<void> {
+  try {
+    await tickTemperatureFlow(entry);
+  } catch (err) {
+    logger.error({ err, flowId: entry.flow.id }, "Flow tick failed");
+    const message = err instanceof Error ? err.message : String(err);
+    await allOff(entry.compiled.relays).catch(() => {});
+    if (superseded(entry)) return;
+    const prev = status.get(entry.flow.id);
+    if (prev?.failsafe !== "error") {
+      await logRun(entry.flow.id, "tick", "error", `Relays off after an error: ${message}`);
+      notifyInBackground(entry.flow, "relays switched off", `The flow hit an error (${message}) and its relays were switched off.`, "flow_failsafe");
     }
+    status.set(entry.flow.id, { ...(prev ?? emptyStatus(entry)), failsafe: "error", standby: null, lastTickAt: new Date() });
+    failsafeKeys.set(entry.flow.id, "error");
+    await setLastError(entry.flow.id, message).catch(() => {});
   }
 }
 
@@ -500,16 +553,46 @@ function emptyStatus({ flow, compiled }: ActiveFlow): FlowLiveStatus {
  * Run a schedule flow once, top to bottom. Branches run side by side; if a
  * step fails, every branch stops there, and the run is logged once they have.
  */
+export function isScheduleRunning(flowId: number): boolean {
+  return running.has(flowId);
+}
+
+/**
+ * Run a schedule flow once, unless a run of it is still going (a long delay,
+ * or Run now pressed during a scheduled run): two runs would fight over the
+ * same relays, so the later one is skipped and logged.
+ */
 export async function runScheduleFlow(flowId: number, trigger: "schedule" | "manual"): Promise<{ ok: boolean; message: string }> {
+  if (running.has(flowId)) {
+    const message = "Skipped: the previous run is still going";
+    if (active.has(flowId)) await logRun(flowId, trigger, "skipped", message);
+    return { ok: false, message };
+  }
+  const run = runScheduleFlowOnce(flowId, trigger);
+  running.set(flowId, run);
+  try {
+    return await run;
+  } finally {
+    running.delete(flowId);
+  }
+}
+
+async function runScheduleFlowOnce(flowId: number, trigger: "schedule" | "manual"): Promise<{ ok: boolean; message: string }> {
   const entry = active.get(flowId);
   if (!entry || entry.compiled.kind !== "schedule") return { ok: false, message: "Flow is not an enabled schedule flow" };
   const { flow, compiled } = entry;
-  const gen = generation;
   let devices = new Map<number, OutputDevice>();
   const done: string[] = [];
+  // Only a change to this flow stops the run: a reload that leaves it as it
+  // was keeps the same entry (see loadFlows).
+  let cancelled = false;
+  const stopped = () => {
+    if (superseded(entry)) cancelled = true;
+    return cancelled;
+  };
 
   const step = async (node: FlowNode, signal: AbortSignal): Promise<StepResult> => {
-    if (gen !== generation) return "stop"; // flow was edited or disabled mid-run
+    if (stopped()) return "stop"; // flow was edited or disabled mid-run
     switch (node.type) {
       case "condition.timeWindow":
         if (!inTimeWindow(node.config, new Date())) {
@@ -519,7 +602,7 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
         break;
       case "action.delay":
         await sleepUntilAborted(node.config.minutes * 60_000, signal);
-        if (signal.aborted || gen !== generation) return "stop";
+        if (signal.aborted || stopped()) return "stop";
         break;
       case "action.relay": {
         const device = devices.get(node.config.outputDeviceId);
@@ -528,7 +611,7 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
         const { ok } = await driveRelay(device, on, on ? node.config.minutes! * 60 : undefined);
         // Edited or disabled while the command was in flight: the reload's
         // "off" may have landed first, so don't leave the relay on behind it.
-        if (on && gen !== generation && !relayOwners().has(device.id)) {
+        if (on && stopped() && !relayOwners().has(device.id)) {
           await driveRelay(device, false);
           return "stop";
         }
@@ -549,6 +632,11 @@ export async function runScheduleFlow(flowId: number, trigger: "schedule" | "man
   try {
     devices = await loadDevices(compiled.relays);
     const { error } = await walkBranches(compiled.trigger, (id) => compiled.children.get(id) ?? [], step);
+    if (cancelled && !error) {
+      const message = `Stopped: the flow was changed or turned off during the run${done.length > 0 ? ` (done first: ${done.join("; ")})` : ""}`;
+      await logRun(flow.id, trigger, "skipped", message, { completed: done });
+      return { ok: false, message };
+    }
     if (error) {
       const message = done.length > 0 ? `${error.message}; before stopping: ${done.join("; ")}` : error.message;
       logger.error({ err: error, flowId }, "Schedule flow run failed");
@@ -593,17 +681,34 @@ let loaded = false;
 async function loadFlows(): Promise<void> {
   // Read everything first: if the database is unavailable the flows already
   // running keep running rather than all being dropped.
-  const flows = await db.select().from(flowsTable).where(eq(flowsTable.enabled, true));
-  const links = await flowRecipeLinks(flows.map((f) => f.id));
+  const enabled = await db.select().from(flowsTable).where(eq(flowsTable.enabled, true)).orderBy(asc(flowsTable.updatedAt), asc(flowsTable.id));
+  const links = await flowRecipeLinks(enabled.map((f) => f.id));
+  // Flows already running keep their relays; among the rest, the earlier enabled wins.
+  const flows = [...enabled.filter((f) => active.has(f.id)), ...enabled.filter((f) => !active.has(f.id))];
+  const { kept: relayHolders, refused } = assignRelays(flows.map((f) => ({
+    id: f.id,
+    name: f.name,
+    relays: validateFlow(f.graph, links.get(f.id)?.length ?? 0).compiled?.relays ?? [],
+  })));
 
-  generation++;
   const before = new Set([...active.values()].flatMap((a) => a.compiled.relays));
+  const previous = new Map(active);
 
   for (const task of scheduleTasks.values()) void task.destroy();
   scheduleTasks.clear();
   active.clear();
 
   for (const flow of flows) {
+    const refusal = refused.get(flow.id);
+    if (refusal) {
+      // Two enables raced past the API's check; turn this one back off.
+      const message = `Turned off: ${refusal.ownerName} already switches one of its relays`;
+      logger.warn({ flowId: flow.id, relayId: refusal.relayId, ownerId: refusal.ownerId }, "Flow wants a relay another flow has; turning it off");
+      await db.update(flowsTable).set({ enabled: false, lastError: message, updatedAt: new Date() }).where(eq(flowsTable.id, flow.id)).catch(() => {});
+      await logRun(flow.id, "system", "error", message);
+      continue;
+    }
+    if (!relayHolders.has(flow.id)) continue;
     const recipes = links.get(flow.id) ?? [];
     const { compiled, problems } = validateFlow(flow.graph, recipes.length);
     if (!compiled) {
@@ -613,7 +718,10 @@ async function loadFlows(): Promise<void> {
       await setLastError(flow.id, problems[0]?.message ?? "Flow is invalid").catch(() => {});
       continue;
     }
-    const entry = { flow, compiled, recipes };
+    // An unchanged flow keeps its entry, so its runs in progress carry on.
+    const signature = flowSignature(flow, recipes.map((r) => r.id));
+    const kept = previous.get(flow.id);
+    const entry: ActiveFlow = kept && kept.signature === signature ? Object.assign(kept, { flow, recipes }) : { flow, compiled, recipes, signature };
     active.set(flow.id, entry);
     if (!status.has(flow.id) || status.get(flow.id)!.kind !== compiled.kind) status.set(flow.id, emptyStatus(entry));
 
@@ -621,13 +729,16 @@ async function loadFlows(): Promise<void> {
       const flowId = flow.id;
       const task = cron.schedule(compiled.trigger.config.cron, () => {
         runScheduleFlow(flowId, "schedule").catch((err) => logger.error({ err, flowId }, "Schedule flow failed"));
-      });
+      // node-cron fixes its zone when a task is made, so name it: the zone set
+      // in Settings, re-applied by the reload a change triggers.
+      }, { timezone: effectiveTimezone() });
       scheduleTasks.set(flow.id, task);
     }
   }
 
   for (const id of [...status.keys()]) if (!active.has(id)) status.delete(id);
   for (const id of [...notifyActive.keys()]) if (!active.has(id)) notifyActive.delete(id);
+  for (const id of [...failsafeKeys.keys()]) if (!active.has(id)) failsafeKeys.delete(id);
 
   const after = new Set([...active.values()].flatMap((a) => a.compiled.relays));
   const released = [...before].filter((id) => !after.has(id));

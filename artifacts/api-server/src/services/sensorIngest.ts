@@ -1,12 +1,17 @@
 import { db, sensorDevicesTable, sensorReadingsTable, fermentationReadingsTable, brewSessionsTable, type SensorAssignmentRole } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { estimateBatteryPercent } from "../lib/batteryUtil";
+import { withoutToken } from "../lib/sensorPayload";
+import { normaliseTemperature } from "../lib/tempUnits";
+import { logger } from "../lib/logger";
 import { getActiveAssignment } from "./sensorDevices";
 
 /**
  * Store one reading from a sensor device: the iSpindel webhook, its simulator,
  * and the Shelly temperature add-on all come through here, so they share
  * device auto-registration, brew assignment and the fermentation chart mirror.
+ * Returns the stored reading's id, or null when the device is disabled: its
+ * readings are dropped, though it still shows as seen.
  */
 export async function ingestReading(opts: {
   deviceName: string;
@@ -24,7 +29,7 @@ export async function ingestReading(opts: {
   interval?: number | null;
   rawPayload?: unknown;
   brewSessionId?: number | null;
-}): Promise<number> {
+}): Promise<number | null> {
   // Find or auto-create the device
   let [device] = await db
     .select()
@@ -32,7 +37,9 @@ export async function ingestReading(opts: {
     .where(eq(sensorDevicesTable.deviceKey, opts.deviceKey));
 
   if (!device) {
-    [device] = await db
+    // Two first readings can arrive together; the key is unique, so the one
+    // that loses the race uses the device the other just created.
+    await db
       .insert(sensorDevicesTable)
       .values({
         deviceType: opts.deviceType ?? "ispindel",
@@ -40,7 +47,11 @@ export async function ingestReading(opts: {
         deviceKey: opts.deviceKey,
         enabled: true,
       })
-      .returning();
+      .onConflictDoNothing({ target: sensorDevicesTable.deviceKey });
+    [device] = await db
+      .select()
+      .from(sensorDevicesTable)
+      .where(eq(sensorDevicesTable.deviceKey, opts.deviceKey));
   }
 
   // Update lastSeenAt
@@ -48,6 +59,17 @@ export async function ingestReading(opts: {
     .update(sensorDevicesTable)
     .set({ lastSeenAt: new Date(), updatedAt: new Date() })
     .where(eq(sensorDevicesTable.id, device!.id));
+
+  // A sensor turned off on the Sensors page feeds nothing: no readings,
+  // charts, alerts or flows. Shelly probes are skipped before they get here.
+  if (!device!.enabled) return null;
+
+  // Only °C and °F are stored: Kelvin becomes °C, an unknown unit loses its
+  // temperature but keeps the rest of the reading.
+  const temp = normaliseTemperature(opts.temperature, opts.temperatureUnit);
+  if (temp.unknownUnit !== undefined && opts.temperature != null) {
+    logger.warn({ device: opts.deviceName, unit: temp.unknownUnit }, "Sensor reported an unknown temperature unit; temperature ignored");
+  }
 
   // Resolve active brew assignment
   let brewSessionId = opts.brewSessionId ?? null;
@@ -66,14 +88,15 @@ export async function ingestReading(opts: {
       deviceId: device!.id,
       brewSessionId,
       gravity: opts.gravity ?? null,
-      temperature: opts.temperature ?? null,
-      temperatureUnit: opts.temperatureUnit ?? "C",
+      temperature: temp.temperature,
+      temperatureUnit: temp.unit,
       angle: opts.angle ?? null,
       battery: opts.battery ?? null,
       batteryPercentEstimate: batteryPct,
       rssi: opts.rssi != null ? Math.round(opts.rssi) : null,
       reportedInterval: opts.interval != null ? Math.round(opts.interval) : null,
-      rawPayload: opts.rawPayload ?? null,
+      // The iSpindel ingest token was checked on arrival; it is never stored.
+      rawPayload: withoutToken(opts.rawPayload) ?? null,
       receivedAt: new Date(),
     })
     .returning();
@@ -93,15 +116,11 @@ export async function ingestReading(opts: {
 
   // A reference sensor (ice bath, room) is charted from its own readings and
   // must not leak into the brew's fermentation data.
-  if (!sessionIsPackaged && brewSessionId && role === "fermenter" && (opts.gravity != null || opts.temperature != null)) {
+  if (!sessionIsPackaged && brewSessionId && role === "fermenter" && (opts.gravity != null || temp.temperature != null)) {
     // Convert temperature to °F for the fermentation_readings table (stored in °F)
     let tempF: number | null = null;
-    if (opts.temperature != null) {
-      if ((opts.temperatureUnit ?? "C").toUpperCase() === "F") {
-        tempF = opts.temperature;
-      } else {
-        tempF = opts.temperature * 9 / 5 + 32;
-      }
+    if (temp.temperature != null) {
+      tempF = temp.unit === "F" ? temp.temperature : temp.temperature * 9 / 5 + 32;
     }
     await db.insert(fermentationReadingsTable).values({
       brewSessionId,

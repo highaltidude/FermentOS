@@ -127,6 +127,9 @@ router.post("/ispindel/simulate", async (req, res) => {
       brewSessionId: body.brewSessionId ?? null,
     });
 
+    if (readingId == null) {
+      return res.status(409).json({ error: "This sensor is turned off. Turn it on to send it readings." });
+    }
     return res.json({ ok: true, readingId });
   } catch (err) {
     req.log.error({ err }, "iSpindel simulate failed");
@@ -140,8 +143,15 @@ router.get("/ispindel/status", async (_req, res) => {
   const devices = await db.select().from(sensorDevicesTable).where(eq(sensorDevicesTable.enabled, true));
 
   // Brew names are not resolved here; assignedBrewName is always null.
+  // Anyone on the network can call this, so the raw device payload is left
+  // out: the parsed fields above it are all a dashboard needs (#277).
   const results = await Promise.all(
-    devices.map((device) => buildDeviceSnapshot(device, { withBrewName: false })),
+    devices.map(async (device) => {
+      const snapshot = await buildDeviceSnapshot(device, { withBrewName: false });
+      return snapshot.latestReading
+        ? { ...snapshot, latestReading: { ...snapshot.latestReading, rawPayload: null } }
+        : snapshot;
+    }),
   );
 
   return res.json({ devices: results });

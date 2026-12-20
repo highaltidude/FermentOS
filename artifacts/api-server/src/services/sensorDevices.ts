@@ -2,7 +2,7 @@ import {
   db, sensorDevicesTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable, brewSessionsTable, fermentationReadingsTable,
   type SensorAssignmentRole,
 } from "@workspace/db";
-import { eq, desc, isNull, and, or } from "drizzle-orm";
+import { eq, desc, isNull, and, or, inArray } from "drizzle-orm";
 import { calcConnectionStatus, buildAlerts } from "./brewAlerts";
 
 /**
@@ -12,6 +12,9 @@ import { calcConnectionStatus, buildAlerts } from "./brewAlerts";
  */
 
 type SensorDevice = typeof sensorDevicesTable.$inferSelect;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** The database, or a transaction the caller has open. */
+type Executor = typeof db | Tx;
 
 export async function getLatestReading(deviceId: number) {
   const [latestReading] = await db
@@ -24,8 +27,8 @@ export async function getLatestReading(deviceId: number) {
 }
 
 /** The device's open brew assignment (unassignedAt is null), if any. */
-export async function getActiveAssignment(deviceId: number) {
-  const [activeAssignment] = await db
+export async function getActiveAssignment(deviceId: number, ex: Executor = db) {
+  const [activeAssignment] = await ex
     .select()
     .from(sensorDeviceBrewAssignmentsTable)
     .where(
@@ -42,17 +45,17 @@ export async function getActiveAssignment(deviceId: number) {
  * A sensor that leaves a brew, or its fermenter readings, stops being the
  * sensor the brew takes its temperature from.
  */
-async function clearTempSensor(deviceId: number, brewSessionId: number): Promise<void> {
-  await db
+async function clearTempSensor(deviceId: number, brewSessionId: number, ex: Executor = db): Promise<void> {
+  await ex
     .update(brewSessionsTable)
     .set({ tempSensorId: null })
     .where(and(eq(brewSessionsTable.id, brewSessionId), eq(brewSessionsTable.tempSensorId, deviceId)));
 }
 
-export async function closeActiveAssignment(deviceId: number): Promise<void> {
-  const active = await getActiveAssignment(deviceId);
-  if (active) await clearTempSensor(deviceId, active.brewSessionId);
-  await db
+export async function closeActiveAssignment(deviceId: number, ex: Executor = db): Promise<void> {
+  const active = await getActiveAssignment(deviceId, ex);
+  if (active) await clearTempSensor(deviceId, active.brewSessionId, ex);
+  await ex
     .update(sensorDeviceBrewAssignmentsTable)
     .set({ unassignedAt: new Date() })
     .where(
@@ -68,10 +71,39 @@ export async function closeActiveAssignment(deviceId: number): Promise<void> {
  * when `fromId` isn't on a brew or `toId` already is.
  */
 export async function moveActiveAssignment(fromId: number, toId: number): Promise<void> {
-  const from = await getActiveAssignment(fromId);
-  if (!from || (await getActiveAssignment(toId))) return;
-  await closeActiveAssignment(fromId);
-  await db.insert(sensorDeviceBrewAssignmentsTable).values({ deviceId: toId, brewSessionId: from.brewSessionId, role: from.role });
+  await db.transaction(async (tx) => {
+    await lockDevices(tx, [fromId, toId]);
+    const from = await getActiveAssignment(fromId, tx);
+    if (!from || (await getActiveAssignment(toId, tx))) return;
+    await closeActiveAssignment(fromId, tx);
+    await tx.insert(sensorDeviceBrewAssignmentsTable).values({ deviceId: toId, brewSessionId: from.brewSessionId, role: from.role });
+  });
+}
+
+/**
+ * Hold the devices' rows until the transaction ends, so two assignments of
+ * the same device (a double click, two tabs) run one after the other instead
+ * of both closing the old assignment and both opening a new one.
+ */
+async function lockDevices(tx: Tx, ids: number[]): Promise<void> {
+  await tx
+    .select({ id: sensorDevicesTable.id })
+    .from(sensorDevicesTable)
+    .where(inArray(sensorDevicesTable.id, [...ids].sort((a, b) => a - b)))
+    .orderBy(sensorDevicesTable.id)
+    .for("update");
+}
+
+/**
+ * Put a device on a brew, taking it off any brew it was on, in one
+ * transaction: a failure leaves the old assignment as it was.
+ */
+export async function assignDevice(deviceId: number, brewSessionId: number, role: SensorAssignmentRole): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockDevices(tx, [deviceId]);
+    await closeActiveAssignment(deviceId, tx);
+    await tx.insert(sensorDeviceBrewAssignmentsTable).values({ deviceId, brewSessionId, role });
+  });
 }
 
 /**

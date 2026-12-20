@@ -112,11 +112,18 @@ sudo systemctl start postgresql
 # ── Environment file ─────────────────────────
 step "Configuring environment"
 ENV_FILE="${INSTALL_DIR}/.env"
+# KEEP_DB_PASS=1 leaves the database user's password alone: set when .env
+# exists but its DATABASE_URL carries no password this can read (none at all,
+# a socket URL, a quoted value). Setting a new one there would leave the role
+# with a password .env doesn't have.
+KEEP_DB_PASS=0
 if [ -f "$ENV_FILE" ]; then
-  # Read existing password so DB user stays in sync
-  DB_PASS="$(grep '^DATABASE_URL=' "$ENV_FILE" | sed 's|.*://[^:]*:\([^@]*\)@.*|\1|')"
+  # Read existing password so DB user stays in sync. sed -n …p prints nothing
+  # when the URL doesn't match, rather than the whole line.
+  DB_PASS="$(grep -m1 '^DATABASE_URL=' "$ENV_FILE" | sed -n 's|^DATABASE_URL=[^:]*://[^:/@]*:\([^@]*\)@.*|\1|p')"
   if [ -z "$DB_PASS" ]; then
-    DB_PASS="$(openssl rand -hex 16)"
+    KEEP_DB_PASS=1
+    warn "Couldn't read the password from DATABASE_URL in .env; leaving the database user's password as it is"
   fi
   warn ".env already exists — reusing existing credentials"
 else
@@ -125,22 +132,39 @@ fi
 
 # Create DB user and database (idempotent)
 info "Creating database user and database..."
-# Create user if not exists, otherwise update password
-sudo -u postgres psql -q <<EOF
-DO \$\$
+# Create user if not exists, otherwise update password. The values go in as
+# psql variables and through format(), so a quote in the password can't break
+# the statement.
+sudo -u postgres psql -q -v ON_ERROR_STOP=1 -v user="${DB_USER}" -v pass="${DB_PASS}" -v keep="${KEEP_DB_PASS}" <<'EOF'
+-- \gset only to keep the values out of the output.
+SELECT set_config('fermentos.user', :'user', false) AS _u,
+       set_config('fermentos.pass', :'pass', false) AS _p,
+       set_config('fermentos.keep', :'keep', false) AS _k \gset
+DO $$
+DECLARE
+  u    text := current_setting('fermentos.user');
+  pass text := current_setting('fermentos.pass');
+  keep bool := current_setting('fermentos.keep') = '1';
 BEGIN
-  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '${DB_USER}') THEN
-    CREATE USER ${DB_USER} WITH PASSWORD '${DB_PASS}';
-  ELSE
-    ALTER USER ${DB_USER} WITH PASSWORD '${DB_PASS}';
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = u) THEN
+    IF keep THEN
+      EXECUTE format('CREATE USER %I', u);
+    ELSE
+      EXECUTE format('CREATE USER %I WITH PASSWORD %L', u, pass);
+    END IF;
+  ELSIF NOT keep THEN
+    EXECUTE format('ALTER USER %I WITH PASSWORD %L', u, pass);
   END IF;
 END
-\$\$;
+$$;
 EOF
 # Create database if not exists (must be outside a transaction)
 if ! sudo -u postgres psql -lqt | grep -q "^\s*${DB_NAME}\b"; then
   sudo -u postgres createdb -O "${DB_USER}" "${DB_NAME}"
 fi
+# On PostgreSQL 14 and older the public schema of a new database belongs to
+# postgres, and the app's user could not wipe it to restore a backup.
+sudo -u postgres psql -q -d "${DB_NAME}" -c "ALTER SCHEMA public OWNER TO ${DB_USER};"
 sudo -u postgres psql -q -c "GRANT ALL PRIVILEGES ON DATABASE ${DB_NAME} TO ${DB_USER};"
 success "Database '${DB_NAME}' ready"
 

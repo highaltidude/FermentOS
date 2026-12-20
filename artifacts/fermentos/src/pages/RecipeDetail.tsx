@@ -38,7 +38,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
-import { formatDate } from "@/lib/format";
+import { numberOrNull, textOrNull } from "@/lib/formValues";
+import { formatDate, todayLocalDate } from "@/lib/format";
 import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, TIMED_USES, DRY_HOP, hasTimingField, timingFields, timingValue, timingPlaceholder, INGREDIENT_TYPE_COLORS } from "@/lib/ingredients";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { ScoreBadge } from "@/components/ui/score-picker";
@@ -50,6 +51,7 @@ import { VariantChips, VariantSwitcher } from "@/components/VariantChips";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { ingredientsForVariant, isMultiVariant, VARIANT_LABELS, variantListLabel } from "@/lib/recipeVariants";
 import { RecipeFlowsCard } from "@/components/flows/RecipeFlowsCard";
+import { invalidateBrewSessionLists, invalidateRecipeLists } from "@/lib/queryInvalidation";
 import { RecipeChangeList } from "@/components/RecipeChangeList";
 import { RecipeWaterCard } from "@/components/RecipeWaterCard";
 import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
@@ -536,7 +538,18 @@ function IngredientRow({ recipeId, ing, recipeVariants, onDelete }: {
   );
 }
 
+/**
+ * Links between recipes (forked from, forks, a new fork) change only the id,
+ * so the route keeps the same component. Keying the page on the id starts it
+ * fresh: no version picked for another recipe, no half-filled add form that
+ * would save into the wrong one.
+ */
 export default function RecipeDetail() {
+  const [, params] = useRoute("/recipes/:id");
+  return <RecipeDetailPage key={params?.id} />;
+}
+
+function RecipeDetailPage() {
   const [, params] = useRoute("/recipes/:id");
   const [, navigate] = useLocation();
   const id = Number(params?.id);
@@ -557,14 +570,14 @@ export default function RecipeDetail() {
 
   const updateMutation = useUpdateRecipe({
     mutation: {
-      onSuccess: () => { qc.invalidateQueries({ queryKey: getGetRecipeQueryKey(id) }); setEditing(false); toast({ title: "Recipe updated" }); },
+      onSuccess: () => { qc.invalidateQueries({ queryKey: getGetRecipeQueryKey(id) }); invalidateRecipeLists(qc); setEditing(false); toast({ title: "Recipe updated" }); },
       onError: (err: unknown) => { toast({ title: "Failed to update recipe", description: getErrorMessage(err), variant: "destructive" }); },
     },
   });
 
   const createSessionMutation = useCreateBrewSession({
     mutation: {
-      onSuccess: (session) => { navigate(`/brew-sessions/${session.id}`); toast({ title: "Brew session started!" }); },
+      onSuccess: (session) => { invalidateBrewSessionLists(qc); navigate(`/brew-sessions/${session.id}`); toast({ title: "Brew session started!" }); },
       onError: (err: unknown) => {
         const shortages = shortageLines(err);
         toast(shortages
@@ -583,7 +596,7 @@ export default function RecipeDetail() {
       return;
     }
     setStartingBrew(true);
-    const today = new Date().toLocaleDateString("en-CA");
+    const today = todayLocalDate();
     createSessionMutation.mutate({
       data: {
         recipeId: recipe.id,
@@ -598,7 +611,8 @@ export default function RecipeDetail() {
 
   const deleteMutation = useDeleteRecipe({
     mutation: {
-      onSuccess: () => { navigate("/recipes"); toast({ title: "Recipe deleted" }); },
+      // Deleting a recipe disables the flows that used it.
+      onSuccess: () => { invalidateRecipeLists(qc, { flows: true }); navigate("/recipes"); toast({ title: "Recipe deleted" }); },
       onError: (err: unknown) => { toast({ title: "Failed to delete recipe", description: getErrorMessage(err), variant: "destructive" }); },
     },
   });
@@ -685,27 +699,27 @@ export default function RecipeDetail() {
         name: form.name,
         style: form.style,
         batchSizeGallons: Number(form.batchSizeGallons),
-        originalGravity: form.originalGravity ? Number(form.originalGravity) : undefined,
-        finalGravity: form.finalGravity ? Number(form.finalGravity) : undefined,
-        abv: form.abv ? Number(form.abv) : undefined,
-        ibu: form.ibu ? Number(form.ibu) : undefined,
-        colorSrm: form.colorSrm ? Number(form.colorSrm) : undefined,
-        estimatedBrewTimeMinutes: form.estimatedBrewTimeMinutes ? Number(form.estimatedBrewTimeMinutes) : undefined,
-        efficiencyPercent: form.efficiencyPercent ? Number(form.efficiencyPercent) : undefined,
+        originalGravity: numberOrNull(form.originalGravity),
+        finalGravity: numberOrNull(form.finalGravity),
+        abv: numberOrNull(form.abv),
+        ibu: numberOrNull(form.ibu),
+        colorSrm: numberOrNull(form.colorSrm),
+        estimatedBrewTimeMinutes: numberOrNull(form.estimatedBrewTimeMinutes),
+        efficiencyPercent: numberOrNull(form.efficiencyPercent),
         equipmentProfileId: profileId,
-        caloriesPerServing: form.caloriesPerServing ? Number(form.caloriesPerServing) : undefined,
-        notes: form.notes || undefined,
-        daysPlanned: form.daysPlanned ? Number(form.daysPlanned) : undefined,
-        daysBrewing: form.daysBrewing ? Number(form.daysBrewing) : undefined,
-        daysFermenting: form.daysFermenting ? Number(form.daysFermenting) : undefined,
-        daysConditioning: form.daysConditioning ? Number(form.daysConditioning) : undefined,
-        daysPackaged: form.daysPackaged ? Number(form.daysPackaged) : undefined,
-        fermentTempMin: form.fermentTempMin ? Number(form.fermentTempMin) : null,
-        fermentTempMax: form.fermentTempMax ? Number(form.fermentTempMax) : null,
-        fermentTempIdeal: form.fermentTempIdeal ? Number(form.fermentTempIdeal) : null,
-        conditionTempMin: form.conditionTempMin ? Number(form.conditionTempMin) : null,
-        conditionTempMax: form.conditionTempMax ? Number(form.conditionTempMax) : null,
-        conditionTempIdeal: form.conditionTempIdeal ? Number(form.conditionTempIdeal) : null,
+        caloriesPerServing: numberOrNull(form.caloriesPerServing),
+        notes: textOrNull(form.notes),
+        daysPlanned: numberOrNull(form.daysPlanned),
+        daysBrewing: numberOrNull(form.daysBrewing),
+        daysFermenting: numberOrNull(form.daysFermenting),
+        daysConditioning: numberOrNull(form.daysConditioning),
+        daysPackaged: numberOrNull(form.daysPackaged),
+        fermentTempMin: numberOrNull(form.fermentTempMin),
+        fermentTempMax: numberOrNull(form.fermentTempMax),
+        fermentTempIdeal: numberOrNull(form.fermentTempIdeal),
+        conditionTempMin: numberOrNull(form.conditionTempMin),
+        conditionTempMax: numberOrNull(form.conditionTempMax),
+        conditionTempIdeal: numberOrNull(form.conditionTempIdeal),
       },
     });
   };

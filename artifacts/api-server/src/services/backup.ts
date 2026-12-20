@@ -1,4 +1,3 @@
-import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import os from "os";
@@ -6,8 +5,10 @@ import cron, { type ScheduledTask } from "node-cron";
 import SftpClient from "ssh2-sftp-client";
 import { logger } from "../lib/logger.js";
 import { commandErrorReason } from "../lib/commandError.js";
+import { runCommand } from "../lib/runCommand.js";
 import { isBackupOverdue } from "../lib/backupCatchUp.js";
 import { getConfigValue, setConfigValue } from "./appConfig.js";
+import { effectiveTimezone } from "../lib/timezone.js";
 
 export type SftpConfig = {
   host: string;
@@ -35,6 +36,8 @@ export type BackupStatus = {
   lastRun: string | null;
   lastResult: "success" | "error" | null;
   lastMessage: string | null;
+  /** When the last successful backup finished; absent in statuses saved before it was recorded. */
+  lastSuccess?: string | null;
 };
 
 const CONFIG_KEY = "backup_config";
@@ -79,17 +82,29 @@ export async function getStatus(): Promise<BackupStatus> {
   try { return JSON.parse(value) as BackupStatus; } catch { return EMPTY_STATUS; }
 }
 
-async function saveStatus(s: BackupStatus) {
-  await setConfigValue(STATUS_KEY, JSON.stringify(s));
+/**
+ * Records a run. `lastSuccess` is carried over from the previous status unless
+ * this run succeeded, so the missed-backup catch-up can tell a slot that was
+ * covered from one whose run failed.
+ */
+async function saveStatus(s: Omit<BackupStatus, "lastSuccess">) {
+  const prev = await getStatus();
+  const prevSuccess = prev.lastSuccess ?? (prev.lastResult === "success" ? prev.lastRun : null);
+  const lastSuccess = s.lastResult === "success" ? s.lastRun : prevSuccess;
+  await setConfigValue(STATUS_KEY, JSON.stringify({ ...s, lastSuccess }));
 }
+
+// Months of sensor readings on a Pi SD card can take minutes to dump.
+const PG_DUMP_TIMEOUT_MS = 30 * 60_000;
 
 export async function runDump(): Promise<string> {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) throw new Error("DATABASE_URL not set");
   const tmpFile = path.join(os.tmpdir(), `fermentos_${Date.now()}.sql`);
   try {
-    execSync(`pg_dump "${dbUrl}" -f "${tmpFile}"`, { timeout: 60000, stdio: "pipe" });
+    await runCommand("pg_dump", ["-d", dbUrl, "-f", tmpFile], { timeoutMs: PG_DUMP_TIMEOUT_MS });
   } catch (err) {
+    try { fs.unlinkSync(tmpFile); } catch { /* ignore */ }
     throw new Error(`pg_dump failed: ${commandErrorReason(err)}`);
   }
   return tmpFile;
@@ -136,7 +151,9 @@ async function pushToLocal(localFile: string, cfg: BackupConfig): Promise<string
   fs.mkdirSync(dir, { recursive: true });
   const filename = backupFilename(cfg.sftp.prefix);
   const dest = path.join(dir, filename);
-  fs.copyFileSync(localFile, dest);
+  // Async: a dump of months of readings is hundreds of MB, and a sync copy
+  // stalls everything else for seconds.
+  await fs.promises.copyFile(localFile, dest);
   if (cfg.retentionDays && cfg.retentionDays > 0) {
     try {
       pruneLocal(dir, cfg.sftp.prefix || "fermentos", cfg.retentionDays);
@@ -267,7 +284,7 @@ export function startScheduler(schedule: BackupConfig["schedule"]) {
   activeCronJob = cron.schedule(expr, () => {
     logger.info({ schedule }, "Running scheduled backup");
     startScheduledBackup("Scheduled backup error");
-  });
+  }, { timezone: effectiveTimezone() });
   logger.info({ schedule, expr }, "Backup scheduler started");
 }
 

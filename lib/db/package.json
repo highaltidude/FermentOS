@@ -9,8 +9,8 @@
     "./backup-registry": "./src/backup-registry.ts"
   },
   "scripts": {
-    "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
+    "push": "node ./scripts/pre-push.mjs && drizzle-kit push --config ./drizzle.config.ts",
+    "push-force": "node ./scripts/pre-push.mjs && drizzle-kit push --force --config ./drizzle.config.ts",
     "test": "vitest run"
   },
   "dependencies": {

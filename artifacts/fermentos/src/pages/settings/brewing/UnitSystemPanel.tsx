@@ -1,43 +1,32 @@
-import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetUnitSystem, useSetUnitSystem, getGetUnitSystemQueryKey, type UnitSystem } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { BASE } from "../shared";
-
-type UnitSystem = "imperial" | "metric" | "both";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
 
 export function UnitSystemPanel() {
   const { toast } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [system, setSystem] = useState<UnitSystem>("imperial");
-  const [saving, setSaving] = useState(false);
+  const qc = useQueryClient();
+  // The same query the rest of the app reads, so a change shows up
+  // everywhere at once rather than after the cache goes stale.
+  const { data, isLoading, isError } = useGetUnitSystem({ query: { queryKey: getGetUnitSystemQueryKey() } });
+  const setUnitSystem = useSetUnitSystem({
+    mutation: {
+      onSuccess: (saved) => {
+        qc.setQueryData(getGetUnitSystemQueryKey(), saved);
+        qc.invalidateQueries({ queryKey: getGetUnitSystemQueryKey() });
+        toast({ title: "Unit system updated" });
+      },
+      onError: (err: unknown) => {
+        toast({ title: "Failed to update", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+      },
+    },
+  });
+  const saving = setUnitSystem.isPending;
+  const system = data?.system;
 
-  useEffect(() => {
-    fetch(`${BASE}api/settings/unit-system`)
-      .then((r) => r.json())
-      .then((d: { system: UnitSystem }) => setSystem(d.system))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleChange = async (next: UnitSystem) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`${BASE}api/settings/unit-system`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ system: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setSystem(next);
-      toast({ title: "Unit system updated" });
-    } catch (e) {
-      toast({ title: "Failed to update", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) return <Skeleton className="h-24 rounded-md" />;
+  if (isLoading) return <Skeleton className="h-24 rounded-md" />;
+  if (isError) return <p className="text-xs text-destructive">Couldn't load the unit system. Reload the page to try again.</p>;
 
   const options: Array<{ value: UnitSystem; label: string; desc: string }> = [
     { value: "imperial", label: "Imperial", desc: "lbs, oz, gal, fl oz, tsp, tbsp" },
@@ -52,7 +41,7 @@ export function UnitSystemPanel() {
           key={opt.value}
           type="button"
           disabled={saving}
-          onClick={() => handleChange(opt.value)}
+          onClick={() => setUnitSystem.mutate({ data: { system: opt.value } })}
           className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md border text-left transition-colors ${
             system === opt.value
               ? "border-primary bg-primary/5 text-foreground"

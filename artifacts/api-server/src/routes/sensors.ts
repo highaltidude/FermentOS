@@ -1,11 +1,14 @@
 import { Router } from "express";
-import { db, sensorDevicesTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable } from "@workspace/db";
+import { db, sensorDevicesTable, sensorReadingsTable, brewSessionsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { computeBrewAlerts } from "../services/brewAlerts";
-import { buildDeviceSnapshot, closeActiveAssignment, setAssignmentRole } from "../services/sensorDevices";
+import { buildDeviceSnapshot, closeActiveAssignment, setAssignmentRole, assignDevice } from "../services/sensorDevices";
 import { AssignSensorDeviceBody, SetSensorDeviceRoleBody } from "@workspace/api-zod";
+import { isUniqueViolation } from "../lib/pgErrors";
 
 const router = Router();
+
+const DUPLICATE_KEY = "A sensor with that key already exists";
 
 // ── Helper: build SensorDeviceWithStatus ───────────────────────────────────
 
@@ -33,11 +36,16 @@ router.post("/sensors/devices", async (req, res) => {
   if (!deviceName || !deviceKey) {
     return res.status(400).json({ error: "deviceName and deviceKey are required" });
   }
-  const [device] = await db
-    .insert(sensorDevicesTable)
-    .values({ deviceName, deviceKey, deviceType, notes: notes ?? null })
-    .returning();
-  return res.status(201).json(device);
+  try {
+    const [device] = await db
+      .insert(sensorDevicesTable)
+      .values({ deviceName, deviceKey, deviceType, notes: notes ?? null })
+      .returning();
+    return res.status(201).json(device);
+  } catch (err) {
+    if (isUniqueViolation(err)) return res.status(409).json({ error: DUPLICATE_KEY });
+    throw err;
+  }
 });
 
 // ── GET /sensors/devices/:id ───────────────────────────────────────────────
@@ -54,17 +62,27 @@ router.put("/sensors/devices/:id", async (req, res) => {
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: "Invalid id" });
   const { deviceName, deviceKey, enabled, notes } = req.body as Record<string, unknown>;
-  const [updated] = await db
-    .update(sensorDevicesTable)
-    .set({
-      ...(deviceName !== undefined && { deviceName: String(deviceName) }),
-      ...(deviceKey !== undefined && { deviceKey: String(deviceKey) }),
-      ...(enabled !== undefined && { enabled: Boolean(enabled) }),
-      ...(notes !== undefined && { notes: notes === null ? null : String(notes) }),
-      updatedAt: new Date(),
-    })
-    .where(eq(sensorDevicesTable.id, id))
-    .returning();
+  // Boolean("false") is true.
+  if (enabled !== undefined && typeof enabled !== "boolean") {
+    return res.status(400).json({ error: "enabled must be true or false" });
+  }
+  let updated;
+  try {
+    [updated] = await db
+      .update(sensorDevicesTable)
+      .set({
+        ...(deviceName !== undefined && { deviceName: String(deviceName) }),
+        ...(deviceKey !== undefined && { deviceKey: String(deviceKey) }),
+        ...(enabled !== undefined && { enabled }),
+        ...(notes !== undefined && { notes: notes === null ? null : String(notes) }),
+        updatedAt: new Date(),
+      })
+      .where(eq(sensorDevicesTable.id, id))
+      .returning();
+  } catch (err) {
+    if (isUniqueViolation(err)) return res.status(409).json({ error: DUPLICATE_KEY });
+    throw err;
+  }
   if (!updated) return res.status(404).json({ error: "Not found" });
   return res.json(updated);
 });
@@ -84,15 +102,17 @@ router.post("/sensors/devices/:id/assign", async (req, res) => {
   const body = AssignSensorDeviceBody.safeParse(req.body);
   if (!body.success || !body.data.brewSessionId) return res.status(400).json({ error: "brewSessionId required" });
 
-  // Close any existing active assignment for this device
-  await closeActiveAssignment(id);
+  // Both are checked first, so a bad id can't take the sensor off the brew
+  // it's on before the new assignment fails.
+  const [device] = await db.select({ id: sensorDevicesTable.id }).from(sensorDevicesTable).where(eq(sensorDevicesTable.id, id));
+  if (!device) return res.status(404).json({ error: "Sensor not found" });
+  const [brew] = await db
+    .select({ id: brewSessionsTable.id })
+    .from(brewSessionsTable)
+    .where(eq(brewSessionsTable.id, body.data.brewSessionId));
+  if (!brew) return res.status(404).json({ error: "Brew session not found" });
 
-  // Create new assignment
-  await db.insert(sensorDeviceBrewAssignmentsTable).values({
-    deviceId: id,
-    brewSessionId: body.data.brewSessionId,
-    role: body.data.role ?? "fermenter",
-  });
+  await assignDevice(id, body.data.brewSessionId, body.data.role ?? "fermenter");
 
   const status = await buildDeviceStatus(id);
   if (!status) return res.status(404).json({ error: "Not found" });

@@ -37,10 +37,11 @@ import { ScoreBadge, ScoreReadout, OFF_FLAVOR_LABELS, BREW_AGAIN_LABELS } from "
 import { useToast } from "@/hooks/use-toast";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { cn, getErrorMessage } from "@/lib/utils";
+import { numberOrNull, textOrNull } from "@/lib/formValues";
 import { boilPhase } from "@/lib/boil";
 import { BREW_STATUSES, STATUS_LABELS, PACKAGING_METHODS, PACKAGING_LABELS } from "@/lib/brewStatus";
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/format";
-import { estimateAbv, tempRangeToF } from "@/lib/brewMath";
+import { estimateAbv, fahrenheitDeltaIn, fahrenheitIn, formatFahrenheit, tempRangeToF, toFahrenheit } from "@/lib/brewMath";
 import { VARIANT_LABELS } from "@/lib/recipeVariants";
 import { connectionDotClass, connectionTextClass, batteryClass, formatSensorTemp } from "@/lib/sensorStatus";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from "recharts";
@@ -56,6 +57,7 @@ import { BrewSensorsCard } from "@/components/BrewSensorsCard";
 import { ReferenceSensorChart } from "@/components/ReferenceSensorChart";
 import { RelayUsageChart } from "@/components/RelayUsageChart";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
+import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
 
 function StatusProgress({ status, onStatusChange, isPending }: { status: BrewStatus; onStatusChange: (s: BrewStatus) => void; isPending?: boolean }) {
   const idx = BREW_STATUSES.indexOf(status);
@@ -107,7 +109,7 @@ export default function BrewSessionDetail() {
   const tempAlertThreshold = tempAlertReadings?.count ?? 2;
   const tempAlertCount = useRef(0);
   const [showReadingForm, setShowReadingForm] = useState(false);
-  const [readingForm, setReadingForm] = useState({ readingAt: toDatetimeLocalValue(new Date()), temperatureFahrenheit: "", gravity: "", ph: "", notes: "" });
+  const [readingForm, setReadingForm] = useState({ readingAt: toDatetimeLocalValue(new Date()), temperature: "", gravity: "", ph: "", notes: "" });
   const [editForm, setEditForm] = useState<any>({});
   const [packagingPrompt, setPackagingPrompt] = useState<PackagingMethod>(null);
   const [ratingWizardOpen, setRatingWizardOpen] = useState(false);
@@ -186,39 +188,58 @@ export default function BrewSessionDetail() {
     return "offline";
   })();
 
+  // Shared by the edit form and the status bar: either can change the status,
+  // and with it the dry hop schedule and the sensors assigned to the batch.
+  const afterSessionSaved = (data: unknown) => {
+    qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
+    // Leaving brew day or changing the recipe re-records the recipe as brewed.
+    qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) });
+    // A status change moves the dry hop schedule (conditioning start).
+    qc.invalidateQueries({ queryKey: getGetBrewSessionDryHopsQueryKey(id) });
+    // Packaging unassigns the batch's sensors on the server.
+    qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetBrewSensorTelemetryQueryKey(id) });
+    invalidateBrewSessionLists(qc);
+    const unassigned = (data as { devicesUnassigned?: number }).devicesUnassigned ?? 0;
+    if (unassigned > 0) {
+      toast({
+        title: "Sensor device unassigned",
+        description: `${unassigned} sensor device${unassigned > 1 ? "s have" : " has"} been unassigned now that this batch is packaged.`,
+      });
+    }
+  };
+
+  const sessionSaveFailed = (err: unknown) => {
+    // 409 + shortages[] when a brew-day batch size goes up past the stock
+    // ingredient enforcement can take for it.
+    const shortages = shortageLines(err);
+    if (shortages) {
+      toast({ title: "Insufficient inventory", description: shortages.join("\n"), variant: "destructive" });
+      return;
+    }
+    toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+  };
+
   const updateMutation = useUpdateBrewSession({
     mutation: {
       onSuccess: (data) => {
-        qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
-        // Leaving brew day or changing the recipe re-records the recipe as brewed.
-        qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) });
-        // A status change moves the dry hop schedule (conditioning start).
-        qc.invalidateQueries({ queryKey: getGetBrewSessionDryHopsQueryKey(id) });
         setEditing(false);
         toast({ title: "Session updated" });
-        if ((data as any).devicesUnassigned > 0) {
-          toast({
-            title: "Sensor device unassigned",
-            description: `${(data as any).devicesUnassigned} sensor device${(data as any).devicesUnassigned > 1 ? "s have" : " has"} been unassigned now that this batch is packaged.`,
-          });
-        }
+        afterSessionSaved(data);
       },
-      onError: (err: unknown) => {
-        // 409 + shortages[] when a brew-day batch size goes up past the stock
-        // ingredient enforcement can take for it.
-        const shortages = shortageLines(err);
-        if (shortages) {
-          toast({ title: "Insufficient inventory", description: shortages.join("\n"), variant: "destructive" });
-          return;
-        }
-        toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
-      },
+      onError: sessionSaveFailed,
     },
   });
 
+  // The packaging dialog stays open on failure, so it can be tried again.
   const quickStatusMutation = useUpdateBrewSession({
     mutation: {
-      onSuccess: (data) => { qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) }); qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) }); setPackagingPrompt(null); toast({ title: `Status → ${STATUS_LABELS[data.status] ?? data.status}` }); },
+      onSuccess: (data) => {
+        setPackagingPrompt(null);
+        toast({ title: `Status → ${STATUS_LABELS[data.status] ?? data.status}` });
+        afterSessionSaved(data);
+      },
+      onError: sessionSaveFailed,
     },
   });
 
@@ -261,9 +282,17 @@ export default function BrewSessionDetail() {
     applyStatus(newStatus);
   };
 
+  const failed = (title: string) => (err: unknown) =>
+    toast({ title, description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+
   const deleteMutation = useDeleteBrewSession({
     mutation: {
-      onSuccess: () => { navigate("/brew-sessions"); toast({ title: "Session deleted" }); },
+      onSuccess: () => {
+        invalidateBrewSessionLists(qc);
+        navigate("/brew-sessions");
+        toast({ title: "Session deleted" });
+      },
+      onError: failed("Couldn't delete the session"),
     },
   });
 
@@ -280,12 +309,14 @@ export default function BrewSessionDetail() {
         qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
         qc.invalidateQueries({ queryKey: getGetBrewSensorTelemetryQueryKey(id) });
       },
+      onError: failed("Couldn't delete the reading"),
     },
   });
 
   const deleteStatusLogMutation = useDeleteStatusLogEntry({
     mutation: {
       onSuccess: () => qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) }),
+      onError: failed("Couldn't remove that status change"),
     },
   });
 
@@ -308,10 +339,12 @@ export default function BrewSessionDetail() {
     mutation: {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
+        invalidateBrewSessionLists(qc);
         setOgInputOpen(false);
         setOgValue("");
         toast({ title: "OG saved" });
       },
+      onError: failed("Couldn't save the OG"),
     },
   });
 
@@ -419,16 +452,16 @@ export default function BrewSessionDetail() {
         status: editForm.status,
         brewDate: editForm.brewDate,
         batchSizeGallons: Number(editForm.batchSizeGallons),
-        originalGravityActual: editForm.originalGravityActual ? Number(editForm.originalGravityActual) : undefined,
-        finalGravityActual: editForm.finalGravityActual ? Number(editForm.finalGravityActual) : undefined,
-        abvActual: editForm.abvActual ? Number(editForm.abvActual) : undefined,
-        notes: editForm.notes || undefined,
-        fermentTempMin: editForm.fermentTempMin ? Number(editForm.fermentTempMin) : null,
-        fermentTempMax: editForm.fermentTempMax ? Number(editForm.fermentTempMax) : null,
-        fermentTempIdeal: editForm.fermentTempIdeal ? Number(editForm.fermentTempIdeal) : null,
-        conditionTempMin: editForm.conditionTempMin ? Number(editForm.conditionTempMin) : null,
-        conditionTempMax: editForm.conditionTempMax ? Number(editForm.conditionTempMax) : null,
-        conditionTempIdeal: editForm.conditionTempIdeal ? Number(editForm.conditionTempIdeal) : null,
+        originalGravityActual: numberOrNull(editForm.originalGravityActual),
+        finalGravityActual: numberOrNull(editForm.finalGravityActual),
+        abvActual: numberOrNull(editForm.abvActual),
+        notes: textOrNull(editForm.notes),
+        fermentTempMin: numberOrNull(editForm.fermentTempMin),
+        fermentTempMax: numberOrNull(editForm.fermentTempMax),
+        fermentTempIdeal: numberOrNull(editForm.fermentTempIdeal),
+        conditionTempMin: numberOrNull(editForm.conditionTempMin),
+        conditionTempMax: numberOrNull(editForm.conditionTempMax),
+        conditionTempIdeal: numberOrNull(editForm.conditionTempIdeal),
         autoAdvanceToConditioning: editForm.autoAdvanceToConditioning,
         packagingMethod: editForm.packagingMethod,
       },
@@ -442,7 +475,8 @@ export default function BrewSessionDetail() {
       id,
       data: {
         readingAt: readingAtIso,
-        temperatureFahrenheit: readingForm.temperatureFahrenheit ? Number(readingForm.temperatureFahrenheit) : undefined,
+        // Typed in the user's unit; readings are stored in °F.
+        temperatureFahrenheit: readingForm.temperature ? toFahrenheit(Number(readingForm.temperature), tempUnit) : undefined,
         gravity: readingForm.gravity ? Number(readingForm.gravity) : undefined,
         ph: readingForm.ph ? Number(readingForm.ph) : undefined,
         notes: readingForm.notes || undefined,
@@ -457,11 +491,15 @@ export default function BrewSessionDetail() {
   // which the server checks), only its temperatures and hand-entered ones are
   // drawn; other sensors still add their gravity.
   const tempFrom = telemetry?.tempSensorId ?? null;
+  // A time axis (not one category per formatted reading time), so the status
+  // change markers can sit at their own times, between readings.
   const chartData = (session.readings ?? []).map((r) => ({
-    date: formatDateTime(r.readingAt),
-    temp: tempFrom == null || r.source === "manual" || r.sensorDeviceId === tempFrom ? r.temperatureFahrenheit : null,
+    t: Date.parse(r.readingAt),
+    temp: r.temperatureFahrenheit != null && (tempFrom == null || r.source === "manual" || r.sensorDeviceId === tempFrom)
+      ? fahrenheitIn(r.temperatureFahrenheit, tempUnit)
+      : null,
     gravity: r.gravity,
-  })).filter((p) => p.temp != null || p.gravity != null);
+  })).filter((p) => p.temp != null || p.gravity != null).sort((a, b) => a.t - b.t);
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-5">
@@ -1181,6 +1219,8 @@ export default function BrewSessionDetail() {
 
                 const fermStartLabel = fermStartEntry ? formatDateTimeShort(fermStartEntry.changedAt) : null;
                 const fermEndLabel = fermEndEntry ? formatDateTimeShort(fermEndEntry.changedAt) : null;
+                const fermStartAt = fermStartEntry ? Date.parse(fermStartEntry.changedAt) : null;
+                const fermEndAt = fermEndEntry ? Date.parse(fermEndEntry.changedAt) : null;
                 const tempRange = telemetry?.tempRange;
                 // The server sends the range for the current stage; say which one in the labels.
                 const rangeTag = tempRange?.phase === "conditioning" ? "Cond. " : "";
@@ -1231,7 +1271,11 @@ export default function BrewSessionDetail() {
                       <LineChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                         <CartesianGrid yAxisId={showTemp ? "temp" : "gravity"} strokeDasharray="3 3" className="opacity-20" />
                         <XAxis
-                          dataKey="date"
+                          dataKey="t"
+                          type="number"
+                          scale="time"
+                          domain={["dataMin", "dataMax"]}
+                          tickFormatter={(t: number) => formatDateTimeShort(new Date(t))}
                           tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                           tickLine={false}
                           axisLine={false}
@@ -1245,7 +1289,9 @@ export default function BrewSessionDetail() {
                             tick={{ fontSize: 10, fill: "#d97706" }}
                             tickLine={false}
                             axisLine={false}
-                            unit="°F"
+                            unit={`°${tempUnit}`}
+                            // °C ticks land on values like 18.85, which the axis cuts off.
+                            tickFormatter={(v: number) => String(Number(v.toFixed(1)))}
                             width={42}
                           />
                         )}
@@ -1270,10 +1316,11 @@ export default function BrewSessionDetail() {
                             padding: "8px 12px",
                           }}
                           labelStyle={{ color: "var(--color-muted-foreground)", marginBottom: 4 }}
+                          labelFormatter={(t: number) => formatDateTime(new Date(t))}
                           itemSorter={(item) => (item.dataKey === "temp" ? 0 : 1)}
                           formatter={(value: number, name: string) =>
                             name === "temp"
-                              ? [`${value.toFixed(1)}°F`, "Temperature"]
+                              ? [`${value.toFixed(1)}°${tempUnit}`, "Temperature"]
                               : [value?.toFixed(3), "Gravity"]
                           }
                         />
@@ -1286,9 +1333,10 @@ export default function BrewSessionDetail() {
                             </span>
                           )}
                         />
-                        {fermStartLabel && (
+                        {fermStartAt != null && (
                           <ReferenceLine
-                            x={fermStartLabel}
+                            x={fermStartAt}
+                            ifOverflow="extendDomain"
                             yAxisId={showTemp ? "temp" : "gravity"}
                             stroke="#22c55e"
                             strokeDasharray="4 3"
@@ -1296,9 +1344,10 @@ export default function BrewSessionDetail() {
                             label={{ value: "▶ Ferm start", position: "insideTopLeft", fontSize: 9, fill: "#22c55e", dy: -2 }}
                           />
                         )}
-                        {fermEndLabel && (
+                        {fermEndAt != null && (
                           <ReferenceLine
-                            x={fermEndLabel}
+                            x={fermEndAt}
+                            ifOverflow="extendDomain"
                             yAxisId={showTemp ? "temp" : "gravity"}
                             stroke="#3b82f6"
                             strokeDasharray="4 3"
@@ -1309,7 +1358,7 @@ export default function BrewSessionDetail() {
                         {showTemp && tempRange?.ideal != null && (
                           <ReferenceLine
                             yAxisId="temp"
-                            y={tempRangeToF(tempRange.ideal, tempRange.unit)}
+                            y={fahrenheitIn(tempRangeToF(tempRange.ideal, tempRange.unit), tempUnit)}
                             stroke="#22c55e"
                             strokeDasharray="5 3"
                             strokeWidth={1.5}
@@ -1319,7 +1368,7 @@ export default function BrewSessionDetail() {
                         {showTemp && tempRange?.min != null && (
                           <ReferenceLine
                             yAxisId="temp"
-                            y={tempRangeToF(tempRange.min, tempRange.unit)}
+                            y={fahrenheitIn(tempRangeToF(tempRange.min, tempRange.unit), tempUnit)}
                             stroke="#ef4444"
                             strokeDasharray="3 3"
                             strokeWidth={1}
@@ -1329,7 +1378,7 @@ export default function BrewSessionDetail() {
                         {showTemp && tempRange?.max != null && (
                           <ReferenceLine
                             yAxisId="temp"
-                            y={tempRangeToF(tempRange.max, tempRange.unit)}
+                            y={fahrenheitIn(tempRangeToF(tempRange.max, tempRange.unit), tempUnit)}
                             stroke="#ef4444"
                             strokeDasharray="3 3"
                             strokeWidth={1}
@@ -1410,8 +1459,8 @@ export default function BrewSessionDetail() {
                       <div className="grid grid-cols-2 gap-2">
                         <div><label className="text-xs text-muted-foreground mb-1 block">Date & Time</label>
                           <Input type="datetime-local" value={readingForm.readingAt} onChange={(e) => setReadingForm({ ...readingForm, readingAt: e.target.value })} className="text-sm" /></div>
-                        <div><label className="text-xs text-muted-foreground mb-1 block">Temperature (°F)</label>
-                          <Input type="number" step="0.1" value={readingForm.temperatureFahrenheit} onChange={(e) => setReadingForm({ ...readingForm, temperatureFahrenheit: e.target.value })} placeholder="68.0" className="text-sm" /></div>
+                        <div><label className="text-xs text-muted-foreground mb-1 block">Temperature (°{tempUnit})</label>
+                          <Input type="number" step="0.1" value={readingForm.temperature} onChange={(e) => setReadingForm({ ...readingForm, temperature: e.target.value })} placeholder={tempUnit === "C" ? "20.0" : "68.0"} className="text-sm" /></div>
                         <div><label className="text-xs text-muted-foreground mb-1 block">Gravity (SG)</label>
                           <Input type="number" step="0.001" value={readingForm.gravity} onChange={(e) => setReadingForm({ ...readingForm, gravity: e.target.value })} placeholder="1.038" className="text-sm" /></div>
                         <div><label className="text-xs text-muted-foreground mb-1 block">pH (optional)</label>
@@ -1473,12 +1522,12 @@ export default function BrewSessionDetail() {
                                       const outOfRange = (minF != null && tempF < minF) || (maxF != null && tempF > maxF);
                                       const nearLimit = !outOfRange && ((minF != null && tempF - minF < 2) || (maxF != null && maxF - tempF < 2));
                                       const color = outOfRange ? "text-red-600 dark:text-red-400" : nearLimit ? "text-amber-600 dark:text-amber-400" : "text-green-600 dark:text-green-400";
-                                      devEl = <span className={`text-xs ${color}`}>{dev >= 0 ? "+" : ""}{dev.toFixed(1)}°F</span>;
+                                      devEl = <span className={`text-xs ${color}`}>{dev >= 0 ? "+" : ""}{fahrenheitDeltaIn(dev, tempUnit).toFixed(1)}°{tempUnit}</span>;
                                     }
                                     return (
                                       <>
                                         <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
-                                          <Thermometer className="w-3.5 h-3.5" />{tempF.toFixed(1)}°F
+                                          <Thermometer className="w-3.5 h-3.5" />{formatFahrenheit(tempF, tempUnit)}
                                         </span>
                                         {devEl}
                                       </>

@@ -1,8 +1,9 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { initBackupScheduler } from "./services/backup";
+import { initTimezone } from "./services/timezone";
 import { startRetentionCleanup } from "./services/readingRetention";
-import { migrateLegacyStatuses, migrateInventorySuppliers } from "./lib/dataMigrations";
+import { migrateLegacyStatuses, migrateInventorySuppliers, scrubStoredSensorTokens, normaliseKelvinReadings } from "./lib/dataMigrations";
 import { startSystemHealthSampler } from "./services/systemHealthSampler";
 import { startAlertMonitor } from "./services/alertMonitor";
 import { resumeBoilAlerts } from "./services/boilScheduler";
@@ -11,6 +12,7 @@ import { startFlowEngine, RELAY_HEARTBEAT_SEC } from "./services/flowEngine";
 import { closeStaleRelayRuns } from "./services/relayRuns";
 import { isNodeSupported, MIN_NODE_MAJOR } from "./lib/nodeVersion";
 import { startErrorLogFlusher } from "./services/errorLog";
+import { startTrustedProxyResolver } from "./lib/trustedProxy";
 import { pool } from "@workspace/db";
 
 if (!isNodeSupported()) {
@@ -29,6 +31,7 @@ pool.on("error", (err) => logger.error({ err }, "Lost a database connection; it 
 // Warnings and errors are captured from the first log line; this saves them
 // to the database for Settings → Updates.
 startErrorLogFlusher();
+startTrustedProxyResolver();
 
 const rawPort = process.env["PORT"];
 
@@ -51,6 +54,14 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  // The saved timezone goes in first: backups, flows and the nightly jobs all
+  // schedule by the clock.
+  void initTimezone()
+    .catch((e) => logger.error({ e }, "Applying the saved timezone failed"))
+    .finally(startJobs);
+});
+
+function startJobs(): void {
   // Retention cleanup is registered once backup init settles, whether or not
   // it failed — the same point it was registered when it lived inside it.
   initBackupScheduler()
@@ -59,6 +70,8 @@ app.listen(port, (err) => {
     .catch((e) => logger.error({ e }, "Retention cleanup scheduling failed"));
   migrateLegacyStatuses().catch((e) => logger.error({ e }, "Legacy status migration failed"));
   migrateInventorySuppliers().catch((e) => logger.error({ e }, "Inventory suppliers migration failed"));
+  scrubStoredSensorTokens().catch((e) => logger.error({ e }, "Removing stored iSpindel tokens failed"));
+  normaliseKelvinReadings().catch((e) => logger.error({ e }, "Converting Kelvin readings failed"));
   startSystemHealthSampler();
   startAlertMonitor();
   // Runs left open by the last shutdown are closed before anything can open new ones.
@@ -67,4 +80,4 @@ app.listen(port, (err) => {
     startFlowEngine().catch((e) => logger.error({ e }, "Flow engine start failed"));
   });
   resumeBoilAlerts().catch((e) => logger.error({ e }, "Boil timer resume failed"));
-});
+}

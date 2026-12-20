@@ -27,6 +27,9 @@ import {
 import { VALID_RETENTION_DAYS, VALID_UNASSIGNED_RETENTION_DAYS } from "../services/retentionDays.js";
 import { getConfigValue, setConfigValue } from "../services/appConfig";
 import { getBreweryName, setBreweryName } from "../services/breweryName";
+import { isValidTimezone, setTimezone, timezoneStatus } from "../services/timezone";
+import { getConfig as getBackupConfig, startScheduler as startBackupScheduler } from "../services/backup";
+import { reloadFlows } from "../services/flowEngine";
 import { getAutoConditioning, setAutoConditioning } from "../services/autoConditioning";
 import { getSourceWater, setSourceWater } from "../services/sourceWater";
 import {
@@ -43,6 +46,7 @@ import {
   type AlertType,
   type NotifyChannel,
 } from "../services/notifications.js";
+import { notifyTargetProblem } from "../lib/notifyTarget.js";
 
 const router = Router();
 
@@ -152,6 +156,26 @@ router.put("/settings/brewery-name", async (req, res) => {
   return res.json({ name: trimmed || null });
 });
 
+router.get("/settings/timezone", async (_req, res) => {
+  return res.json(await timezoneStatus());
+});
+
+router.put("/settings/timezone", async (req, res) => {
+  const raw = (req.body as { timezone?: unknown } | undefined)?.timezone;
+  if (raw !== null && typeof raw !== "string") {
+    return res.status(400).json({ error: "timezone must be a timezone name or null" });
+  }
+  const tz = typeof raw === "string" ? raw.trim() || null : null;
+  if (tz && !isValidTimezone(tz)) {
+    return res.status(400).json({ error: `"${tz}" isn't a timezone this server knows; use a name like America/Denver` });
+  }
+  await setTimezone(tz);
+  // Re-arm what schedules by the clock so the next run lands at the new local time.
+  startBackupScheduler((await getBackupConfig()).schedule);
+  await reloadFlows();
+  return res.json(await timezoneStatus());
+});
+
 const VALID_DEFAULT_READINGS = new Set([5, 10, 25, 50, 100]);
 const DEFAULT_READINGS_KEY = "default_readings_shown";
 
@@ -244,6 +268,13 @@ router.put("/settings/notifications", async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Invalid request body" });
 
   const d = body.data;
+  // Check the address the chosen channel will use, so a bad one is refused
+  // on save rather than only when an alert fails (#277).
+  const target = d.channel === "webhook" ? d.webhookUrl : d.channel === "ntfy" ? d.ntfyServer : "";
+  if (target) {
+    const problem = await notifyTargetProblem(target);
+    if (problem) return res.status(400).json({ error: problem });
+  }
   // The generated schema already constrains these, but narrow explicitly so
   // the service receives exactly the union types it declares.
   const types = (d.types ?? []).filter((t): t is AlertType =>

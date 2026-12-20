@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { thermostatStep, type RelayTiming } from "./src/lib/flows/thermostat.js";
+import { thermostatStep, reconcileTiming, type RelayTiming } from "./src/lib/flows/thermostat.js";
 import type { ThermostatConfig } from "./src/lib/flows/nodes.js";
 
 const T0 = Date.parse("2026-10-26T12:00:00Z");
@@ -45,5 +45,34 @@ describe("thermostatStep — cooling", () => {
   it("protects the compressor with the minimum off time", () => {
     expect(thermostatStep(cool, 22, off(T0 - sec(299)), T0)).toEqual({ on: false, reason: "holding_min_off" });
     expect(thermostatStep(cool, 22, off(T0 - sec(300)), T0)).toEqual({ on: true, reason: "cooling" });
+  });
+});
+
+describe("reconcileTiming", () => {
+  const polled = (ison: boolean | null, ageSec: number, reachable = true) => ({ ison, at: new Date(T0 - sec(ageSec)), reachable });
+
+  it("treats a relay a recent poll found off as off from now", () => {
+    expect(reconcileTiming(on(T0 - sec(600)), polled(false, 5), T0)).toEqual(off(T0));
+  });
+
+  it("then holds the compressor's minimum off time and the hysteresis band", () => {
+    const timing = reconcileTiming(on(T0 - sec(600)), polled(false, 5), T0)!;
+    // 20.3 °C is above the setpoint but inside the band, and the 300 s minimum off hasn't passed.
+    expect(thermostatStep(cool, 20.3, timing, T0 + sec(30)).on).toBe(false);
+    expect(thermostatStep(cool, 21, timing, T0 + sec(30))).toEqual({ on: false, reason: "holding_min_off" });
+    expect(thermostatStep(cool, 21, timing, T0 + sec(301)).on).toBe(true);
+  });
+
+  it("ignores an old poll, an unreachable device and an unknown state", () => {
+    expect(reconcileTiming(on(T0), polled(false, 31), T0)).toBeNull();
+    expect(reconcileTiming(on(T0), polled(false, 5, false), T0)).toBeNull();
+    expect(reconcileTiming(on(T0), polled(null, 5), T0)).toBeNull();
+    expect(reconcileTiming(on(T0), null, T0)).toBeNull();
+  });
+
+  it("leaves a relay it already has as off, or one that is on, alone", () => {
+    expect(reconcileTiming(off(T0), polled(false, 5), T0)).toBeNull();
+    expect(reconcileTiming(on(T0), polled(true, 5), T0)).toBeNull();
+    expect(reconcileTiming(undefined, polled(false, 5), T0)).toBeNull();
   });
 });

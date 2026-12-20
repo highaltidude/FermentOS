@@ -2,6 +2,7 @@ import { db, appConfigTable } from "@workspace/db";
 import { inArray } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { parseNotifyTypes } from "../lib/notifyTypes";
+import { notifyTargetProblem } from "../lib/notifyTarget";
 import { setConfigValue } from "./appConfig";
 
 /**
@@ -147,6 +148,31 @@ export type SendResult = { ok: boolean; error?: string };
 const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
+ * What a caller is told when delivery fails. The far end's status or error
+ * goes to the log only: reporting it would let the test endpoint tell an open
+ * port from a closed one on any host FermentOS can reach (#277).
+ */
+export const DELIVERY_FAILED_MESSAGE =
+  "Couldn't deliver the notification (check the address and that the service is reachable). The server log has the details";
+
+/** POST to a notification target, refusing reserved addresses and never following a redirect. */
+async function postTo(channel: string, url: string, init: { headers: Record<string, string>; body: string }): Promise<SendResult> {
+  const problem = await notifyTargetProblem(url);
+  if (problem) return { ok: false, error: problem };
+  const res = await fetch(url, {
+    method: "POST",
+    ...init,
+    redirect: "manual",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    logger.warn({ channel, status: res.status }, "Notification target answered with an error or a redirect");
+    return { ok: false, error: DELIVERY_FAILED_MESSAGE };
+  }
+  return { ok: true };
+}
+
+/**
  * ntfy carries the title in an HTTP header. Header values are latin-1, so a
  * recipe called "Märzen" or "Bière de Garde" is sent as raw UTF-8 bytes and
  * read back as latin-1 — it does not fail, it just arrives mojibake'd
@@ -167,9 +193,13 @@ export async function sendNotification(
   payload: NotificationPayload,
   cfg?: NotifyConfig,
 ): Promise<SendResult> {
-  const config = cfg ?? (await getNotifyConfig());
+  let config: NotifyConfig | undefined = cfg;
 
   try {
+    // Inside the try: a dropped database connection here would otherwise
+    // fail a flow's notify step, and with it the rest of the run.
+    config ??= await getNotifyConfig();
+
     if (config.channel === "none") {
       return { ok: false, error: "No notification channel configured" };
     }
@@ -177,8 +207,7 @@ export async function sendNotification(
     if (config.channel === "ntfy") {
       if (!config.ntfyTopic) return { ok: false, error: "ntfy topic is not set" };
       const base = config.ntfyServer.replace(/\/+$/, "");
-      const res = await fetch(`${base}/${encodeURIComponent(config.ntfyTopic)}`, {
-        method: "POST",
+      return await postTo("ntfy", `${base}/${encodeURIComponent(config.ntfyTopic)}`, {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           Title: encodeHeaderValue(payload.title),
@@ -186,15 +215,11 @@ export async function sendNotification(
           Tags: "beer",
         },
         body: payload.body,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      if (!res.ok) return { ok: false, error: `ntfy responded ${res.status}` };
-      return { ok: true };
     }
 
     if (!config.webhookUrl) return { ok: false, error: "Webhook URL is not set" };
-    const res = await fetch(config.webhookUrl, {
-      method: "POST",
+    return await postTo("webhook", config.webhookUrl, {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         source: "fermentos",
@@ -204,13 +229,9 @@ export async function sendNotification(
         triggeredAt: new Date().toISOString(),
         ...payload.meta,
       }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (!res.ok) return { ok: false, error: `Webhook responded ${res.status}` };
-    return { ok: true };
   } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
-    logger.warn({ err, channel: config.channel }, "Notification delivery failed");
-    return { ok: false, error };
+    logger.warn({ err, channel: config?.channel }, "Notification delivery failed");
+    return { ok: false, error: DELIVERY_FAILED_MESSAGE };
   }
 }

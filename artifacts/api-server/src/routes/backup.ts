@@ -1,13 +1,15 @@
-import { Router, type Response } from "express";
-import { execSync } from "child_process";
+import { Router, type Request, type Response } from "express";
 import fs from "fs";
+import { pipeline } from "stream";
 import path from "path";
 import os from "os";
 import multer from "multer";
 import SftpClient from "ssh2-sftp-client";
 import { computeBackupAudit } from "../services/backupAudit";
 import { commandErrorReason } from "../lib/commandError";
-import { migrateInventorySuppliers } from "../lib/dataMigrations";
+import { runCommand } from "../lib/runCommand";
+import { MASKED_PASSWORD, mergeSftpConfig } from "../lib/sftpSettings";
+import { migrateInventorySuppliers, scrubStoredSensorTokens, normaliseKelvinReadings } from "../lib/dataMigrations";
 import {
   type BackupConfig,
   type BackupTarget,
@@ -92,6 +94,41 @@ async function resolveExistingLocalBackup(filename: string, res: Response): Prom
   return full;
 }
 
+/**
+ * Send a file as an attachment without letting a read error take the server
+ * down: an unhandled 'error' on a bare createReadStream().pipe(res) is an
+ * uncaught exception. The file is opened first, so a file that vanished or
+ * can't be read gets a proper error response before any headers go out.
+ * `cleanup` runs once the response is done, failed or aborted.
+ */
+async function streamDownload(
+  req: Request,
+  res: Response,
+  file: string,
+  downloadName: string,
+  cleanup?: () => void,
+): Promise<void> {
+  let fh: fs.promises.FileHandle;
+  try {
+    fh = await fs.promises.open(file, "r");
+  } catch (err) {
+    cleanup?.();
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      res.status(404).json({ error: "File not found" });
+    } else {
+      req.log.error({ err, file }, "Couldn't open backup file for download");
+      res.status(500).json({ error: "Couldn't read the backup file" });
+    }
+    return;
+  }
+  res.setHeader("Content-Disposition", `attachment; filename="${downloadName}"`);
+  res.setHeader("Content-Type", "application/sql");
+  pipeline(fh.createReadStream(), res, (err) => {
+    if (err) req.log.warn({ err, file }, "Backup download did not finish");
+    cleanup?.();
+  });
+}
+
 // ── Restore helper (shared by upload-restore and local-file-restore) ───────
 
 /** The last few KB of a file, for checking how a dump ends. */
@@ -112,7 +149,47 @@ function readTail(filePath: string, bytes = 4096): string {
   }
 }
 
+class RestoreBusyError extends Error {
+  constructor() {
+    super("A restore is already running. Wait for it to finish.");
+  }
+}
+
+// psql and push no longer block the event loop, so a second restore request
+// can now arrive while one is replaying.
+let restoreRunning = false;
+
+// Empties the database before the replay. On PostgreSQL 14 and older the
+// public schema belongs to postgres, not to the app's user, which may not drop
+// it; there, everything the app's user owns is dropped instead. Keep in step
+// with the same block in restore.sh.
+const WIPE_SQL = `DO $$
+DECLARE owner oid := (SELECT nspowner FROM pg_namespace WHERE nspname = 'public');
+BEGIN
+  IF owner IS NULL THEN
+    CREATE SCHEMA public;
+  ELSIF pg_has_role(owner, 'MEMBER') THEN
+    DROP SCHEMA public CASCADE;
+    CREATE SCHEMA public;
+    GRANT ALL ON SCHEMA public TO PUBLIC;
+  ELSE
+    EXECUTE format('DROP OWNED BY %I', current_user);
+  END IF;
+END $$;`;
+const PSQL_TIMEOUT_MS = 30 * 60_000;
+const PUSH_TIMEOUT_MS = 5 * 60_000;
+
 async function runRestoreFromFile(filePath: string): Promise<{ message: string }> {
+  if (restoreRunning) throw new RestoreBusyError();
+  restoreRunning = true;
+  try {
+    return await applyRestore(filePath);
+  } finally {
+    restoreRunning = false;
+  }
+}
+
+async function applyRestore(filePath: string): Promise<{ message: string }> {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) throw new Error("DATABASE_URL not set on server");
 
@@ -150,11 +227,10 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
   // fails part-way rolls back and leaves the current database untouched — the
   // same guarantee restore.sh gives.
   try {
-    execSync(
-      `psql "${dbUrl}" -v ON_ERROR_STOP=1 -1 ` +
-        `-c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO PUBLIC;" ` +
-        `-f "${filePath}"`,
-      { timeout: 120000, stdio: "pipe" },
+    await runCommand(
+      "psql",
+      ["-d", dbUrl, "-v", "ON_ERROR_STOP=1", "-1", "-c", WIPE_SQL, "-f", filePath],
+      { timeoutMs: PSQL_TIMEOUT_MS },
     );
   } catch (err) {
     throw new Error(`The backup could not be applied, so nothing was changed. ${commandErrorReason(err)}`);
@@ -166,11 +242,7 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
   // it is rather than trimmed. The data is already restored at this point, so
   // a failure here is reported, not thrown — the next start runs push again.
   try {
-    execSync(`pnpm --filter @workspace/db run push`, {
-      timeout: 60000,
-      env: { ...process.env },
-      stdio: "pipe",
-    });
+    await runCommand("pnpm", ["--filter", "@workspace/db", "run", "push"], { timeoutMs: PUSH_TIMEOUT_MS });
   } catch {
     return {
       message:
@@ -180,9 +252,13 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
   }
 
   // Step 3: data moves push can't make. Without this, a backup from before
-  // ingredient supplier lists would show no suppliers until the next restart.
+  // ingredient supplier lists would show no suppliers until the next restart,
+  // one from before #277 would bring back stored iSpindel tokens, and one from
+  // before #279 would bring back Kelvin readings.
   try {
     await migrateInventorySuppliers();
+    await scrubStoredSensorTokens();
+    await normaliseKelvinReadings();
   } catch {
     return {
       message:
@@ -199,23 +275,14 @@ async function runRestoreFromFile(filePath: string): Promise<{ message: string }
 router.get("/backup/config", async (req, res) => {
   const cfg = await getConfig();
   const status = await getStatus();
-  const masked = { ...cfg, sftp: { ...cfg.sftp, password: cfg.sftp.password ? "••••••••" : "" } };
+  const masked = { ...cfg, sftp: { ...cfg.sftp, password: cfg.sftp.password ? MASKED_PASSWORD : "" } };
   return res.json({ config: masked, status });
 });
 
 router.put("/backup/config", async (req, res) => {
   const body = req.body as Partial<BackupConfig & { sftp: Partial<SftpConfig> & { password?: string } }>;
   const current = await getConfig();
-  const newSftp: Partial<SftpConfig> = {
-    host: body.sftp?.host ?? current.sftp.host ?? "",
-    port: body.sftp?.port ?? current.sftp.port ?? 22,
-    username: body.sftp?.username ?? current.sftp.username ?? "",
-    remotePath: body.sftp?.remotePath ?? current.sftp.remotePath ?? "",
-    prefix: body.sftp?.prefix ?? current.sftp.prefix ?? "fermentos",
-    password: body.sftp?.password && body.sftp.password !== "••••••••"
-      ? body.sftp.password
-      : current.sftp.password ?? "",
-  };
+  const newSftp: Partial<SftpConfig> = mergeSftpConfig(current.sftp, body.sftp);
   // Clamp retentionDays into 0..60 (0 = keep forever).
   let retention = body.retentionDays ?? current.retentionDays ?? 0;
   if (typeof retention !== "number" || !Number.isFinite(retention)) retention = 0;
@@ -233,17 +300,20 @@ router.put("/backup/config", async (req, res) => {
   return res.json({ ok: true });
 });
 
+// Tests the details in the request body's `sftp`, if any, over the saved ones,
+// so the form can be checked before it is saved.
 router.post("/backup/test", async (req, res) => {
   const cfg = await getConfig();
+  const sftp = mergeSftpConfig(cfg.sftp, (req.body as { sftp?: Partial<SftpConfig> } | undefined)?.sftp);
   const client = new SftpClient();
   try {
     await client.connect({
-      host: cfg.sftp.host ?? "",
-      port: cfg.sftp.port ?? 22,
-      username: cfg.sftp.username ?? "",
-      password: cfg.sftp.password ?? "",
+      host: sftp.host,
+      port: sftp.port,
+      username: sftp.username,
+      password: sftp.password,
     });
-    const list = await client.list(cfg.sftp.remotePath || "/");
+    const list = await client.list(sftp.remotePath || "/");
     await client.end();
     return res.json({ ok: true, message: `Connected — ${list.length} item(s) at remote path` });
   } catch (err) {
@@ -275,6 +345,7 @@ router.post("/backup/restore", restoreUpload.single("backup"), async (req, res) 
     req.log.info({ size: req.file.size }, "Database restored from uploaded dump");
     return res.json({ ok: true, message: result.message });
   } catch (err) {
+    if (err instanceof RestoreBusyError) return res.status(409).json({ error: err.message });
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err }, "Restore failed");
     return res.status(500).json({ error: `Restore failed: ${msg}` });
@@ -287,12 +358,10 @@ router.get("/backup/download", async (req, res) => {
   let tmpFile: string | null = null;
   try {
     tmpFile = await runDump();
-    const filename = backupFilename("fermentos");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.setHeader("Content-Type", "application/sql");
-    const stream = fs.createReadStream(tmpFile);
-    stream.on("end", () => { if (tmpFile) try { fs.unlinkSync(tmpFile); } catch { /* ignore */ } });
-    stream.pipe(res);
+    const dump = tmpFile;
+    await streamDownload(req, res, dump, backupFilename("fermentos"), () => {
+      try { fs.unlinkSync(dump); } catch { /* ignore */ }
+    });
     return;
   } catch (err) {
     if (tmpFile) try { fs.unlinkSync(tmpFile); } catch { /* ignore */ }
@@ -346,9 +415,7 @@ router.get("/backup/local-files/:filename/download", async (req, res) => {
   const full = await resolveExistingLocalBackup(filename, res);
   if (!full) return;
 
-  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  res.setHeader("Content-Type", "application/sql");
-  fs.createReadStream(full).pipe(res);
+  await streamDownload(req, res, full, filename);
   return;
 });
 
@@ -385,6 +452,7 @@ router.post("/backup/local-files/:filename/restore", async (req, res) => {
     req.log.info({ filename }, "Database restored from local backup file");
     return res.json({ ok: true, message: result.message });
   } catch (err) {
+    if (err instanceof RestoreBusyError) return res.status(409).json({ error: err.message });
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err, filename }, "Local file restore failed");
     return res.status(500).json({ error: `Restore failed: ${msg}` });

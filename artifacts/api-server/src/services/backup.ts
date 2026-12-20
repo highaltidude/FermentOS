@@ -141,7 +141,9 @@ async function pushToLocal(localFile: string, cfg: BackupConfig): Promise<string
   fs.mkdirSync(dir, { recursive: true });
   const filename = backupFilename(cfg.sftp.prefix);
   const dest = path.join(dir, filename);
-  fs.copyFileSync(localFile, dest);
+  // Async: a dump of months of readings is hundreds of MB, and a sync copy
+  // stalls everything else for seconds.
+  await fs.promises.copyFile(localFile, dest);
   if (cfg.retentionDays && cfg.retentionDays > 0) {
     try {
       pruneLocal(dir, cfg.sftp.prefix || "fermentos", cfg.retentionDays);

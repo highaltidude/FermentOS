@@ -75,6 +75,10 @@ fi
 
 # ── Sync latest code ─────────────────────────
 step "Syncing latest code from GitHub"
+# Everything from here on runs in the install directory. The sync below cleans
+# and hard-resets, so running it in the caller's directory would wipe whatever
+# other repo they happened to be standing in.
+cd "$INSTALL_DIR"
 if git rev-parse --git-dir &>/dev/null; then
   # data/ holds brew photos and local backups. It is ignored now, but name it
   # here too: an install updating from before that still has it untracked.
@@ -90,7 +94,6 @@ fi
 
 # ── Build and start the stack ────────────────
 step "Starting FermentOS"
-cd "$INSTALL_DIR"
 
 # Capture git metadata on the host (where git is available) so it can be
 # baked into the image — the container has no .git directory at runtime.

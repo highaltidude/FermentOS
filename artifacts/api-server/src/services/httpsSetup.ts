@@ -89,6 +89,14 @@ export function startHttpsJob(action: "enable" | "disable", settings?: HttpsEnab
   const child = spawn("sudo", ["-n", HTTPS_HELPER_PATH, ...args], { stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.pipe(out, { end: false });
   child.stderr.pipe(out, { end: false });
+  // An unwritable log (a repo root the service user can't write) must not be
+  // an uncaught exception. The job carries on without its log; the pipes to
+  // `out` come undone on error, so drain the output or the helper blocks.
+  out.on("error", (err) => {
+    logger.error({ err, path: HTTPS_LOG }, "Couldn't write the HTTPS log; the job continues without it");
+    child.stdout.resume();
+    child.stderr.resume();
+  });
   const timer = setTimeout(() => child.kill("SIGTERM"), JOB_TIMEOUT_MS);
 
   const finish = (ok: boolean, note?: string) => {

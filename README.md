@@ -2105,7 +2105,7 @@ are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
 |--------|----------|-------------|
 | POST | `/api/integrations/ispindel` | iSpindel ingest — receives the device's JSON payload; no auth token required. Returns `403` when the integration is disabled or the security token does not match. A reading from a sensor turned off with `enabled: false` is accepted but not stored |
 | GET | `/api/integrations/ispindel/settings` | Get integration settings (enabled flag, token) |
-| PUT | `/api/integrations/ispindel/settings` | Update integration settings — body `{ "enabled": boolean, "token": string \| null }` |
+| PUT | `/api/integrations/ispindel/settings` | Update integration settings — body `{ "enabled": boolean, "token": string \| null }`. Leave `token` out to keep the current one; `null` or `""` removes it |
 | POST | `/api/integrations/ispindel/simulate` | Send a synthetic reading for development/testing — body needs `gravity` and `temperature`; optional `deviceId`, `brewSessionId`, `deviceName`, `temperatureUnit`, `battery`, `angle`, `rssi`. `409` when the sensor is turned off |
 | GET | `/api/integrations/ispindel/status` | Status endpoint — `{ "devices": [...] }` with the latest reading from each enabled device (its `rawPayload` is always `null` here) |
 | GET | `/api/integrations/ispindel/devices/:deviceId/readings` | Paginated raw readings for a device — query params `limit`, `offset`, `sort` (`asc`/`desc`), `start`, `end`, `brewId` |

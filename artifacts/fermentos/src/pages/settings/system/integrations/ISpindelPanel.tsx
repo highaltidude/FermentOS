@@ -51,7 +51,9 @@ export function ISpindelPanel() {
   const qc = useQueryClient();
   const { copiedKey, copy } = useCopyToClipboard();
   const [showToken, setShowToken] = useState(false);
-  const [newToken, setNewToken] = useState("");
+  // null until the token field is edited, so Save can't send an untouched
+  // field (and an emptied one really is empty rather than showing the old token).
+  const [newToken, setNewToken] = useState<string | null>(null);
   const [showAddDevice, setShowAddDevice] = useState(false);
   const [addDeviceForm, setAddDeviceForm] = useState({ deviceName: "", deviceKey: "" });
   const [editingDeviceId, setEditingDeviceId] = useState<number | null>(null);
@@ -121,7 +123,7 @@ export function ISpindelPanel() {
         </div>
         <button
           type="button"
-          onClick={() => updateSettings.mutate({ data: { enabled: !enabled, token: settings?.token ?? null } })}
+          onClick={() => updateSettings.mutate({ data: { enabled: !enabled } }, { onError: failed("Couldn't change the iSpindel setting") })}
           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none ${enabled ? "bg-primary" : "bg-muted border border-border"}`}
           role="switch"
           aria-checked={enabled}
@@ -164,7 +166,7 @@ export function ISpindelPanel() {
             <div className="relative flex-1">
               <Input
                 type={showToken ? "text" : "password"}
-                value={newToken !== "" ? newToken : (settings?.token ?? "")}
+                value={newToken ?? settings?.token ?? ""}
                 onChange={(e) => setNewToken(e.target.value)}
                 placeholder="Leave blank to accept all requests"
                 className="text-xs font-mono pr-8"
@@ -173,16 +175,20 @@ export function ISpindelPanel() {
                 {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
             </div>
-            <Button size="sm" variant="outline" onClick={() => {
-              updateSettings.mutate({ data: { enabled, token: newToken || null } });
-              toast({ title: "Token saved" });
-              setNewToken("");
+            <Button size="sm" variant="outline" disabled={newToken === null || updateSettings.isPending} onClick={() => {
+              if (newToken === null) return;
+              const token = newToken.trim() || null;
+              updateSettings.mutate({ data: { enabled, token } }, {
+                onSuccess: () => { toast({ title: token ? "Token saved" : "Token cleared" }); setNewToken(null); },
+                onError: failed("Couldn't save the token"),
+              });
             }}>Save</Button>
             {settings?.token && (
-              <Button size="sm" variant="ghost" onClick={() => {
-                updateSettings.mutate({ data: { enabled, token: null } });
-                toast({ title: "Token cleared" });
-                setNewToken("");
+              <Button size="sm" variant="ghost" disabled={updateSettings.isPending} onClick={() => {
+                updateSettings.mutate({ data: { enabled, token: null } }, {
+                  onSuccess: () => { toast({ title: "Token cleared" }); setNewToken(null); },
+                  onError: failed("Couldn't clear the token"),
+                });
               }}>Clear</Button>
             )}
           </div>

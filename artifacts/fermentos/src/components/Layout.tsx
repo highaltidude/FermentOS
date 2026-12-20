@@ -1,4 +1,4 @@
-import { Link, useRoute } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useEffect, useState } from "react";
 import { Beer, BookOpen, Package, LayoutDashboard, Wrench, Settings, Sun, Moon, Calculator, Workflow, LogOut, UserRound, GlassWater } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
@@ -40,7 +40,7 @@ function ThemeToggle() {
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/recipes", label: "Recipes", icon: BookOpen },
-  { href: "/brew-sessions", label: "Brew Log", icon: Beer },
+  { href: "/brew-sessions", label: "Brew Log", icon: Beer, also: ["/boil"] },
   { href: "/taps", label: "On Tap", icon: GlassWater },
   { href: "/ingredients", label: "Ingredients", icon: Package },
   { href: "/equipment", label: "Equipment", icon: Wrench },
@@ -66,10 +66,23 @@ function IndicatorDot({ indicator }: { indicator: Indicator }) {
   );
 }
 
+/**
+ * Whether a nav item is the current section: its path, or anything below it
+ * (a recipe's page highlights Recipes). The query is ignored, so Settings
+ * stays lit while its link points at the health panel. `also` adds pages
+ * outside the item's path that belong to it.
+ */
+function useNavActive(href: string, also: readonly string[] = []): boolean {
+  const [location] = useLocation();
+  const path = href.split("?")[0];
+  if (path === "/") return location === "/";
+  return [path, ...also].some((p) => location === p || location.startsWith(`${p}/`));
+}
+
 function NavItem({
-  href, label, icon: Icon, indicator, badge,
-}: { href: string; label: string; icon: React.ElementType; indicator?: Indicator; badge?: string }) {
-  const [isActive] = useRoute(href === "/" ? "/" : `${href}*`);
+  href, label, icon: Icon, indicator, badge, also,
+}: { href: string; label: string; icon: React.ElementType; indicator?: Indicator; badge?: string; also?: readonly string[] }) {
+  const isActive = useNavActive(href, also);
   return (
     <Link href={href}>
       <span
@@ -95,9 +108,9 @@ function NavItem({
 }
 
 function BottomNavItem({
-  href, label, icon: Icon, indicator,
-}: { href: string; label: string; icon: React.ElementType; indicator?: Indicator }) {
-  const [isActive] = useRoute(href === "/" ? "/" : `${href}*`);
+  href, label, icon: Icon, indicator, also,
+}: { href: string; label: string; icon: React.ElementType; indicator?: Indicator; also?: readonly string[] }) {
+  const isActive = useNavActive(href, also);
   return (
     <Link href={href}>
       <span className={`flex flex-col items-center gap-0.5 px-3 py-2 cursor-pointer transition-colors ${

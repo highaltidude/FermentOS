@@ -193,9 +193,13 @@ export async function sendNotification(
   payload: NotificationPayload,
   cfg?: NotifyConfig,
 ): Promise<SendResult> {
-  const config = cfg ?? (await getNotifyConfig());
+  let config: NotifyConfig | undefined = cfg;
 
   try {
+    // Inside the try: a dropped database connection here would otherwise
+    // fail a flow's notify step, and with it the rest of the run.
+    config ??= await getNotifyConfig();
+
     if (config.channel === "none") {
       return { ok: false, error: "No notification channel configured" };
     }
@@ -227,7 +231,7 @@ export async function sendNotification(
       }),
     });
   } catch (err) {
-    logger.warn({ err, channel: config.channel }, "Notification delivery failed");
+    logger.warn({ err, channel: config?.channel }, "Notification delivery failed");
     return { ok: false, error: DELIVERY_FAILED_MESSAGE };
   }
 }

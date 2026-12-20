@@ -59,16 +59,18 @@ export default function NewBrewSession() {
     if (recipeId && recipeId !== "none") {
       const recipe = recipes?.find((r) => String(r.id) === recipeId);
       if (recipe) {
+        // Only this recipe's ranges: falling back to what the form held would
+        // carry the previously picked recipe's ranges into this batch.
         setForm((f) => ({
           ...f,
           recipeName: recipe.name,
           batchSizeGallons: String(recipe.batchSizeGallons),
-          fermentTempMin: recipe.fermentTempMin != null ? String(recipe.fermentTempMin) : f.fermentTempMin,
-          fermentTempMax: recipe.fermentTempMax != null ? String(recipe.fermentTempMax) : f.fermentTempMax,
-          fermentTempIdeal: recipe.fermentTempIdeal != null ? String(recipe.fermentTempIdeal) : f.fermentTempIdeal,
-          conditionTempMin: recipe.conditionTempMin != null ? String(recipe.conditionTempMin) : f.conditionTempMin,
-          conditionTempMax: recipe.conditionTempMax != null ? String(recipe.conditionTempMax) : f.conditionTempMax,
-          conditionTempIdeal: recipe.conditionTempIdeal != null ? String(recipe.conditionTempIdeal) : f.conditionTempIdeal,
+          fermentTempMin: recipe.fermentTempMin != null ? String(recipe.fermentTempMin) : "",
+          fermentTempMax: recipe.fermentTempMax != null ? String(recipe.fermentTempMax) : "",
+          fermentTempIdeal: recipe.fermentTempIdeal != null ? String(recipe.fermentTempIdeal) : "",
+          conditionTempMin: recipe.conditionTempMin != null ? String(recipe.conditionTempMin) : "",
+          conditionTempMax: recipe.conditionTempMax != null ? String(recipe.conditionTempMax) : "",
+          conditionTempIdeal: recipe.conditionTempIdeal != null ? String(recipe.conditionTempIdeal) : "",
         }));
       }
     }

@@ -587,7 +587,9 @@ Kegerator Mode turns a tablet into a tap list for your kegerator.
 
 The board shows each tap's beer: a glass in the colour of the recipe's SRM, with bubbles rising through it, the
 name and style, ABV (measured, or the recipe's target), IBU, original and final
-gravity, your tasting notes, the batch photo and the date it went on tap. Tall
+gravity, its rating as stars (your overall score from **Rate this Batch**, out of
+five), your tasting notes, the batch photo and the date it went on tap. Like the
+tasting notes, the rating is visible to anyone who can open the board. Tall
 screens stack the taps, wide screens line them up, and the text scales to the
 tablet. It checks for changes every minute; if FermentOS can't be reached, the
 last list stays up with an amber dot by the clock. The heading is your brewery
@@ -2315,7 +2317,7 @@ sign-in screen back when a session ends.
 | DELETE | `/api/taps/:id` | Remove a tap; the taps after it move up one |
 | GET | `/api/taps/settings` | `{ theme, showBrewing, bubbles }` |
 | PUT | `/api/taps/settings` | Body `{ "theme"?: "plain" | "pub" | "modern", "showBrewing"?: boolean, "bubbles"?: boolean }`; any of them. Returns the saved settings |
-| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, theme, taps: [{ position, label, beer }], brewing, bubbles }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto }` or `null`. `brewing` is empty unless Show what's brewing is on; then each entry is `{ name, style, status, stageSince, originalGravity, unit, tempRange, points: [{ at, temp, gravity }] }`, at most three brews and 200 points each. Always open |
+| GET | `/api/tap-board` | Kegerator Mode's board: `{ title, theme, taps: [{ position, label, beer }], brewing, bubbles }`, with `beer` as `{ name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto, rating }` or `null` (`rating` is the batch's overall score, 1-10, or `null` if unrated). `brewing` is empty unless Show what's brewing is on; then each entry is `{ name, style, status, stageSince, originalGravity, unit, tempRange, points: [{ at, temp, gravity }] }`, at most three brews and 200 points each. Always open |
 | GET | `/api/tap-board/photo/:position` | The photo of the batch on that tap. `404` for an empty tap or no photo. Always open |
 
 ---

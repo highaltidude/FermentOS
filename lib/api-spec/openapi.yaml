@@ -3633,7 +3633,11 @@ components:
           nullable: true
         hasPhoto:
           type: boolean
-      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto]
+        rating:
+          type: number
+          nullable: true
+          description: The batch's overall score, 1-10; null if unrated.
+      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto, rating]
 
     TapBoardTap:
       type: object

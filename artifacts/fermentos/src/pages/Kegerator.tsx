@@ -144,6 +144,36 @@ function Glass({ srm, seed, bubbles }: { srm: number | null; seed: number; bubbl
   );
 }
 
+const STAR = "12,2.5 14.9,8.6 21.5,9.4 16.6,13.9 17.9,20.5 12,17.2 6.1,20.5 7.4,13.9 2.5,9.4 9.1,8.6";
+
+/** The 1-10 overall score as five stars, to the nearest half: outlines, then the filled part clipped to the score. */
+function Stars({ score }: { score: number }) {
+  const id = `keg${useId().replace(/[^a-zA-Z0-9_-]/g, "")}-stars`;
+  const stars = Math.min(10, Math.max(0, Math.round(score))) / 2;
+  const row = (fill: boolean) =>
+    [0, 1, 2, 3, 4].map((i) => (
+      <polygon
+        key={i}
+        points={STAR}
+        transform={`translate(${i * 24} 0)`}
+        className={fill ? "keg-star-fill" : "keg-star-empty"}
+      />
+    ));
+  return (
+    <div className="keg-rating" role="img" aria-label={`Rated ${stars} of 5 stars`}>
+      <svg viewBox="0 0 120 24" aria-hidden="true">
+        <defs>
+          <clipPath id={id}>
+            <rect x="0" y="0" width={stars * 24} height="24" />
+          </clipPath>
+        </defs>
+        <g>{row(false)}</g>
+        <g clipPath={`url(#${id})`}>{row(true)}</g>
+      </svg>
+    </div>
+  );
+}
+
 /**
  * What a card can drop when its text doesn't fit, least important first:
  * the "On tap since" line, then the tasting notes. CSS can't tell when a
@@ -269,6 +299,7 @@ function TapCard({ tap, bubbles }: { tap: TapBoardTap; bubbles: boolean }) {
               </span>
             )}
           </div>
+          {beer.rating != null && <Stars score={beer.rating} />}
           {beer.tastingNotes && fit.showNotes && (
             <div className="keg-notes" ref={fit.notesRef}>
               {beer.tastingNotes}

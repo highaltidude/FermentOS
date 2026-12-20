@@ -187,6 +187,10 @@ export const GetTapBoardResponse = zod.object({
           tappedAt: zod.iso.date().nullable(),
           packagedDate: zod.iso.date().nullable(),
           hasPhoto: zod.boolean(),
+          rating: zod
+            .number()
+            .nullable()
+            .describe("The batch's overall score, 1-10; null if unrated."),
         }),
         zod.null(),
       ]),

@@ -533,6 +533,11 @@ export interface TapBeer {
   /** @nullable */
   packagedDate: string | null;
   hasPhoto: boolean;
+  /**
+   * The batch's overall score, 1-10; null if unrated.
+   * @nullable
+   */
+  rating: number | null;
 }
 
 export interface TapBoardTap {

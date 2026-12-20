@@ -10,6 +10,7 @@ const session = (over: Partial<BoardSession> = {}): BoardSession => ({
   tastingNotes: null,
   packagedDate: null,
   photoPath: null,
+  overallScore: null,
   ...over,
 });
 
@@ -50,11 +51,16 @@ describe("boardBeer", () => {
     expect(beer.hasPhoto).toBe(true);
   });
 
+  it("carries the overall score as the rating, or null when unrated", () => {
+    expect(boardBeer(session({ overallScore: 8 }), live, null).rating).toBe(8);
+    expect(boardBeer(session(), live, null).rating).toBeNull();
+  });
+
   it("carries only guest-facing fields", () => {
     expect(Object.keys(boardBeer(session(), live, null)).sort()).toEqual(
       [
         "abv", "finalGravity", "hasPhoto", "ibu", "name", "originalGravity",
-        "packagedDate", "srm", "style", "tappedAt", "tastingNotes",
+        "packagedDate", "rating", "srm", "style", "tappedAt", "tastingNotes",
       ].sort(),
     );
   });

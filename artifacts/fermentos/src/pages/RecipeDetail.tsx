@@ -38,6 +38,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
+import { numberOrNull, textOrNull } from "@/lib/formValues";
 import { formatDate } from "@/lib/format";
 import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, TIMED_USES, DRY_HOP, hasTimingField, timingFields, timingValue, timingPlaceholder, INGREDIENT_TYPE_COLORS } from "@/lib/ingredients";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
@@ -685,27 +686,27 @@ export default function RecipeDetail() {
         name: form.name,
         style: form.style,
         batchSizeGallons: Number(form.batchSizeGallons),
-        originalGravity: form.originalGravity ? Number(form.originalGravity) : undefined,
-        finalGravity: form.finalGravity ? Number(form.finalGravity) : undefined,
-        abv: form.abv ? Number(form.abv) : undefined,
-        ibu: form.ibu ? Number(form.ibu) : undefined,
-        colorSrm: form.colorSrm ? Number(form.colorSrm) : undefined,
-        estimatedBrewTimeMinutes: form.estimatedBrewTimeMinutes ? Number(form.estimatedBrewTimeMinutes) : undefined,
-        efficiencyPercent: form.efficiencyPercent ? Number(form.efficiencyPercent) : undefined,
+        originalGravity: numberOrNull(form.originalGravity),
+        finalGravity: numberOrNull(form.finalGravity),
+        abv: numberOrNull(form.abv),
+        ibu: numberOrNull(form.ibu),
+        colorSrm: numberOrNull(form.colorSrm),
+        estimatedBrewTimeMinutes: numberOrNull(form.estimatedBrewTimeMinutes),
+        efficiencyPercent: numberOrNull(form.efficiencyPercent),
         equipmentProfileId: profileId,
-        caloriesPerServing: form.caloriesPerServing ? Number(form.caloriesPerServing) : undefined,
-        notes: form.notes || undefined,
-        daysPlanned: form.daysPlanned ? Number(form.daysPlanned) : undefined,
-        daysBrewing: form.daysBrewing ? Number(form.daysBrewing) : undefined,
-        daysFermenting: form.daysFermenting ? Number(form.daysFermenting) : undefined,
-        daysConditioning: form.daysConditioning ? Number(form.daysConditioning) : undefined,
-        daysPackaged: form.daysPackaged ? Number(form.daysPackaged) : undefined,
-        fermentTempMin: form.fermentTempMin ? Number(form.fermentTempMin) : null,
-        fermentTempMax: form.fermentTempMax ? Number(form.fermentTempMax) : null,
-        fermentTempIdeal: form.fermentTempIdeal ? Number(form.fermentTempIdeal) : null,
-        conditionTempMin: form.conditionTempMin ? Number(form.conditionTempMin) : null,
-        conditionTempMax: form.conditionTempMax ? Number(form.conditionTempMax) : null,
-        conditionTempIdeal: form.conditionTempIdeal ? Number(form.conditionTempIdeal) : null,
+        caloriesPerServing: numberOrNull(form.caloriesPerServing),
+        notes: textOrNull(form.notes),
+        daysPlanned: numberOrNull(form.daysPlanned),
+        daysBrewing: numberOrNull(form.daysBrewing),
+        daysFermenting: numberOrNull(form.daysFermenting),
+        daysConditioning: numberOrNull(form.daysConditioning),
+        daysPackaged: numberOrNull(form.daysPackaged),
+        fermentTempMin: numberOrNull(form.fermentTempMin),
+        fermentTempMax: numberOrNull(form.fermentTempMax),
+        fermentTempIdeal: numberOrNull(form.fermentTempIdeal),
+        conditionTempMin: numberOrNull(form.conditionTempMin),
+        conditionTempMax: numberOrNull(form.conditionTempMax),
+        conditionTempIdeal: numberOrNull(form.conditionTempIdeal),
       },
     });
   };

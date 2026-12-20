@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 // `@workspace/db` and throws at load without DATABASE_URL, as CI has none.
 import { commandErrorReason } from "./src/lib/commandError.js";
 
-// What execSync throws: the message repeats the command, credentials and all.
+// What execSync and execFile throw: the message repeats the command, credentials and all.
 function execError(stderr: string) {
   return Object.assign(
     new Error('Command failed: psql "postgresql://fermentos:s3cret@db:5432/fermentos" -f dump.sql'),
@@ -26,6 +26,13 @@ describe("commandErrorReason", () => {
     const reason = commandErrorReason(execError("psql: ERROR:  boom\n"));
     expect(reason).not.toContain("s3cret");
     expect(reason).not.toContain("postgresql://");
+  });
+
+  it("reads a string stderr, as execFile gives it", () => {
+    const err = Object.assign(new Error("Command failed: pg_dump -d postgresql://u:s3cret@db/x"), {
+      stderr: "pg_dump: error: connection to server failed: Connection refused\n",
+    });
+    expect(commandErrorReason(err)).toBe("pg_dump: error: connection to server failed: Connection refused");
   });
 
   it("falls back to the first stderr line, then a generic message", () => {

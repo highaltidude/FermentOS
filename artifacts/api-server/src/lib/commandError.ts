@@ -1,5 +1,5 @@
 /**
- * The useful line of a failed pg_dump/psql run. execSync's own error message
+ * The useful line of a failed pg_dump/psql run. execSync's and execFile's own error message
  * repeats the whole command line — DATABASE_URL, password included — and these
  * messages reach the browser and the saved backup status, so only the tool's
  * stderr is passed on.

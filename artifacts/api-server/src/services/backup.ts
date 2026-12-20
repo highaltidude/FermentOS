@@ -1,4 +1,3 @@
-import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import os from "os";
@@ -6,6 +5,7 @@ import cron, { type ScheduledTask } from "node-cron";
 import SftpClient from "ssh2-sftp-client";
 import { logger } from "../lib/logger.js";
 import { commandErrorReason } from "../lib/commandError.js";
+import { runCommand } from "../lib/runCommand.js";
 import { isBackupOverdue } from "../lib/backupCatchUp.js";
 import { getConfigValue, setConfigValue } from "./appConfig.js";
 import { effectiveTimezone } from "../lib/timezone.js";
@@ -84,13 +84,17 @@ async function saveStatus(s: BackupStatus) {
   await setConfigValue(STATUS_KEY, JSON.stringify(s));
 }
 
+// Months of sensor readings on a Pi SD card can take minutes to dump.
+const PG_DUMP_TIMEOUT_MS = 30 * 60_000;
+
 export async function runDump(): Promise<string> {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) throw new Error("DATABASE_URL not set");
   const tmpFile = path.join(os.tmpdir(), `fermentos_${Date.now()}.sql`);
   try {
-    execSync(`pg_dump "${dbUrl}" -f "${tmpFile}"`, { timeout: 60000, stdio: "pipe" });
+    await runCommand("pg_dump", ["-d", dbUrl, "-f", tmpFile], { timeoutMs: PG_DUMP_TIMEOUT_MS });
   } catch (err) {
+    try { fs.unlinkSync(tmpFile); } catch { /* ignore */ }
     throw new Error(`pg_dump failed: ${commandErrorReason(err)}`);
   }
   return tmpFile;

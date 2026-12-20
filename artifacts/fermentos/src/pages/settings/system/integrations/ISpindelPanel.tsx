@@ -59,7 +59,7 @@ export function ISpindelPanel() {
   const [editingDeviceId, setEditingDeviceId] = useState<number | null>(null);
   const [editDeviceName, setEditDeviceName] = useState("");
   const [showSimulator, setShowSimulator] = useState(false);
-  const [simForm, setSimForm] = useState({ deviceId: "", brewSessionId: "", gravity: "1.060", temperature: "20", battery: "85", angle: "35", rssi: "-70" });
+  const [simForm, setSimForm] = useState({ deviceId: "", brewSessionId: "", gravity: "1.060", temperature: "20", battery: "4.0", angle: "35", rssi: "-70" });
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | null>(null);
 
   const { data: settings } = useGetISpindelSettings();
@@ -377,8 +377,8 @@ export function ISpindelPanel() {
                   <Input type="number" step="0.1" value={simForm.temperature} onChange={(e) => setSimForm((f) => ({ ...f, temperature: e.target.value }))} className="text-xs" />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Battery (%)</label>
-                  <Input type="number" step="1" value={simForm.battery} onChange={(e) => setSimForm((f) => ({ ...f, battery: e.target.value }))} className="text-xs" />
+                  <label className="text-xs text-muted-foreground mb-1 block">Battery (V)</label>
+                  <Input type="number" step="0.01" value={simForm.battery} onChange={(e) => setSimForm((f) => ({ ...f, battery: e.target.value }))} className="text-xs" />
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground mb-1 block">Angle (°)</label>

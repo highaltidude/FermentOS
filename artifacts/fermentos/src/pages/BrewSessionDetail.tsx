@@ -41,7 +41,7 @@ import { numberOrNull, textOrNull } from "@/lib/formValues";
 import { boilPhase } from "@/lib/boil";
 import { BREW_STATUSES, STATUS_LABELS, PACKAGING_METHODS, PACKAGING_LABELS } from "@/lib/brewStatus";
 import { formatDate, formatDateTime, formatDateTimeShort } from "@/lib/format";
-import { estimateAbv, tempRangeToF } from "@/lib/brewMath";
+import { estimateAbv, fahrenheitDeltaIn, fahrenheitIn, formatFahrenheit, tempRangeToF, toFahrenheit } from "@/lib/brewMath";
 import { VARIANT_LABELS } from "@/lib/recipeVariants";
 import { connectionDotClass, connectionTextClass, batteryClass, formatSensorTemp } from "@/lib/sensorStatus";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from "recharts";
@@ -109,7 +109,7 @@ export default function BrewSessionDetail() {
   const tempAlertThreshold = tempAlertReadings?.count ?? 2;
   const tempAlertCount = useRef(0);
   const [showReadingForm, setShowReadingForm] = useState(false);
-  const [readingForm, setReadingForm] = useState({ readingAt: toDatetimeLocalValue(new Date()), temperatureFahrenheit: "", gravity: "", ph: "", notes: "" });
+  const [readingForm, setReadingForm] = useState({ readingAt: toDatetimeLocalValue(new Date()), temperature: "", gravity: "", ph: "", notes: "" });
   const [editForm, setEditForm] = useState<any>({});
   const [packagingPrompt, setPackagingPrompt] = useState<PackagingMethod>(null);
   const [ratingWizardOpen, setRatingWizardOpen] = useState(false);
@@ -475,7 +475,8 @@ export default function BrewSessionDetail() {
       id,
       data: {
         readingAt: readingAtIso,
-        temperatureFahrenheit: readingForm.temperatureFahrenheit ? Number(readingForm.temperatureFahrenheit) : undefined,
+        // Typed in the user's unit; readings are stored in °F.
+        temperatureFahrenheit: readingForm.temperature ? toFahrenheit(Number(readingForm.temperature), tempUnit) : undefined,
         gravity: readingForm.gravity ? Number(readingForm.gravity) : undefined,
         ph: readingForm.ph ? Number(readingForm.ph) : undefined,
         notes: readingForm.notes || undefined,
@@ -494,7 +495,9 @@ export default function BrewSessionDetail() {
   // change markers can sit at their own times, between readings.
   const chartData = (session.readings ?? []).map((r) => ({
     t: Date.parse(r.readingAt),
-    temp: tempFrom == null || r.source === "manual" || r.sensorDeviceId === tempFrom ? r.temperatureFahrenheit : null,
+    temp: r.temperatureFahrenheit != null && (tempFrom == null || r.source === "manual" || r.sensorDeviceId === tempFrom)
+      ? fahrenheitIn(r.temperatureFahrenheit, tempUnit)
+      : null,
     gravity: r.gravity,
   })).filter((p) => p.temp != null || p.gravity != null).sort((a, b) => a.t - b.t);
 
@@ -1286,7 +1289,7 @@ export default function BrewSessionDetail() {
                             tick={{ fontSize: 10, fill: "#d97706" }}
                             tickLine={false}
                             axisLine={false}
-                            unit="°F"
+                            unit={`°${tempUnit}`}
                             width={42}
                           />
                         )}
@@ -1315,7 +1318,7 @@ export default function BrewSessionDetail() {
                           itemSorter={(item) => (item.dataKey === "temp" ? 0 : 1)}
                           formatter={(value: number, name: string) =>
                             name === "temp"
-                              ? [`${value.toFixed(1)}°F`, "Temperature"]
+                              ? [`${value.toFixed(1)}°${tempUnit}`, "Temperature"]
                               : [value?.toFixed(3), "Gravity"]
                           }
                         />
@@ -1353,7 +1356,7 @@ export default function BrewSessionDetail() {
                         {showTemp && tempRange?.ideal != null && (
                           <ReferenceLine
                             yAxisId="temp"
-                            y={tempRangeToF(tempRange.ideal, tempRange.unit)}
+                            y={fahrenheitIn(tempRangeToF(tempRange.ideal, tempRange.unit), tempUnit)}
                             stroke="#22c55e"
                             strokeDasharray="5 3"
                             strokeWidth={1.5}
@@ -1363,7 +1366,7 @@ export default function BrewSessionDetail() {
                         {showTemp && tempRange?.min != null && (
                           <ReferenceLine
                             yAxisId="temp"
-                            y={tempRangeToF(tempRange.min, tempRange.unit)}
+                            y={fahrenheitIn(tempRangeToF(tempRange.min, tempRange.unit), tempUnit)}
                             stroke="#ef4444"
                             strokeDasharray="3 3"
                             strokeWidth={1}
@@ -1373,7 +1376,7 @@ export default function BrewSessionDetail() {
                         {showTemp && tempRange?.max != null && (
                           <ReferenceLine
                             yAxisId="temp"
-                            y={tempRangeToF(tempRange.max, tempRange.unit)}
+                            y={fahrenheitIn(tempRangeToF(tempRange.max, tempRange.unit), tempUnit)}
                             stroke="#ef4444"
                             strokeDasharray="3 3"
                             strokeWidth={1}
@@ -1454,8 +1457,8 @@ export default function BrewSessionDetail() {
                       <div className="grid grid-cols-2 gap-2">
                         <div><label className="text-xs text-muted-foreground mb-1 block">Date & Time</label>
                           <Input type="datetime-local" value={readingForm.readingAt} onChange={(e) => setReadingForm({ ...readingForm, readingAt: e.target.value })} className="text-sm" /></div>
-                        <div><label className="text-xs text-muted-foreground mb-1 block">Temperature (°F)</label>
-                          <Input type="number" step="0.1" value={readingForm.temperatureFahrenheit} onChange={(e) => setReadingForm({ ...readingForm, temperatureFahrenheit: e.target.value })} placeholder="68.0" className="text-sm" /></div>
+                        <div><label className="text-xs text-muted-foreground mb-1 block">Temperature (°{tempUnit})</label>
+                          <Input type="number" step="0.1" value={readingForm.temperature} onChange={(e) => setReadingForm({ ...readingForm, temperature: e.target.value })} placeholder={tempUnit === "C" ? "20.0" : "68.0"} className="text-sm" /></div>
                         <div><label className="text-xs text-muted-foreground mb-1 block">Gravity (SG)</label>
                           <Input type="number" step="0.001" value={readingForm.gravity} onChange={(e) => setReadingForm({ ...readingForm, gravity: e.target.value })} placeholder="1.038" className="text-sm" /></div>
                         <div><label className="text-xs text-muted-foreground mb-1 block">pH (optional)</label>
@@ -1517,12 +1520,12 @@ export default function BrewSessionDetail() {
                                       const outOfRange = (minF != null && tempF < minF) || (maxF != null && tempF > maxF);
                                       const nearLimit = !outOfRange && ((minF != null && tempF - minF < 2) || (maxF != null && maxF - tempF < 2));
                                       const color = outOfRange ? "text-red-600 dark:text-red-400" : nearLimit ? "text-amber-600 dark:text-amber-400" : "text-green-600 dark:text-green-400";
-                                      devEl = <span className={`text-xs ${color}`}>{dev >= 0 ? "+" : ""}{dev.toFixed(1)}°F</span>;
+                                      devEl = <span className={`text-xs ${color}`}>{dev >= 0 ? "+" : ""}{fahrenheitDeltaIn(dev, tempUnit).toFixed(1)}°{tempUnit}</span>;
                                     }
                                     return (
                                       <>
                                         <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
-                                          <Thermometer className="w-3.5 h-3.5" />{tempF.toFixed(1)}°F
+                                          <Thermometer className="w-3.5 h-3.5" />{formatFahrenheit(tempF, tempUnit)}
                                         </span>
                                         {devEl}
                                       </>

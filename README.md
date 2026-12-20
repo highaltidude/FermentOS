@@ -194,8 +194,9 @@ a detour later. (You can also type a style by hand on the recipe.)
 
 While you are in **Settings → Brewing**, **Brewery Name** sets the heading on
 the Dashboard, and **Fermentation Temperature → Temperature Unit** switches the
-temperature ranges and alerts between °F and °C. Readings you type in by hand
-are still entered in °F.
+temperatures FermentOS shows (ranges, alerts, readings, the fermentation
+chart) between °F and °C. Readings you type in by hand are entered in that unit
+too.
 
 **2. Create a recipe**
 

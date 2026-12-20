@@ -1156,8 +1156,10 @@ Two things worth setting up before you need them:
 
 Restoring is destructive — it wipes and replays the public schema. On a
 bare-metal install you can also restore from the command line with
-`./restore.sh backup.sql`; it reads `DATABASE_URL` from `.env` and restarts the
-service, so it does not work for Docker. The endpoint reference is under
+`./restore.sh backup.sql`; it reads `DATABASE_URL` from `.env`, brings a backup
+from an older version up to the current tables and columns, and starts the
+service again afterwards, even when the restore fails. It does not work for
+Docker. The endpoint reference is under
 [Backups](#backups) in the API section.
 
 ---

@@ -7038,14 +7038,16 @@ export const ListEquipmentResponse = zod.array(ListEquipmentResponseItem);
  */
 export const CreateEquipmentBody = zod.object({
   name: zod.string(),
-  brand: zod.string().optional(),
-  model: zod.string().optional(),
+  brand: zod.string().nullish(),
+  model: zod.string().nullish(),
   category: zod.string(),
-  purchasedDate: zod.iso.date().optional(),
-  purchasePrice: zod.string().optional(),
-  condition: zod.enum(["new", "good", "fair", "poor"]).optional(),
-  serialNumber: zod.string().optional(),
-  notes: zod.string().optional(),
+  purchasedDate: zod.iso.date().nullish(),
+  purchasePrice: zod.string().nullish(),
+  condition: zod
+    .union([zod.enum(["new", "good", "fair", "poor"]), zod.null()])
+    .optional(),
+  serialNumber: zod.string().nullish(),
+  notes: zod.string().nullish(),
 });
 
 export const CreateEquipmentResponse = zod.object({
@@ -7074,14 +7076,16 @@ export const UpdateEquipmentParams = zod.object({
 
 export const UpdateEquipmentBody = zod.object({
   name: zod.string().optional(),
-  brand: zod.string().optional(),
-  model: zod.string().optional(),
+  brand: zod.string().nullish(),
+  model: zod.string().nullish(),
   category: zod.string().optional(),
-  purchasedDate: zod.iso.date().optional(),
-  purchasePrice: zod.string().optional(),
-  condition: zod.enum(["new", "good", "fair", "poor"]).optional(),
-  serialNumber: zod.string().optional(),
-  notes: zod.string().optional(),
+  purchasedDate: zod.iso.date().nullish(),
+  purchasePrice: zod.string().nullish(),
+  condition: zod
+    .union([zod.enum(["new", "good", "fair", "poor"]), zod.null()])
+    .optional(),
+  serialNumber: zod.string().nullish(),
+  notes: zod.string().nullish(),
 });
 
 export const UpdateEquipmentResponse = zod.object({

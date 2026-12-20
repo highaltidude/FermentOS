@@ -6012,21 +6012,28 @@ components:
           type: string
         brand:
           type: string
+          nullable: true
         model:
           type: string
+          nullable: true
         category:
           type: string
         purchasedDate:
           type: string
           format: date
+          nullable: true
         purchasePrice:
           type: string
+          nullable: true
         condition:
           $ref: "#/components/schemas/EquipmentCondition"
+          nullable: true
         serialNumber:
           type: string
+          nullable: true
         notes:
           type: string
+          nullable: true
       required: [name, category]
 
     UpdateEquipmentBody:
@@ -6036,21 +6043,28 @@ components:
           type: string
         brand:
           type: string
+          nullable: true
         model:
           type: string
+          nullable: true
         category:
           type: string
         purchasedDate:
           type: string
           format: date
+          nullable: true
         purchasePrice:
           type: string
+          nullable: true
         condition:
           $ref: "#/components/schemas/EquipmentCondition"
+          nullable: true
         serialNumber:
           type: string
+          nullable: true
         notes:
           type: string
+          nullable: true
 
     EquipmentProfile:
       type: object

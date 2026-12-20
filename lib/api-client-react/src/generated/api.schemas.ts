@@ -2465,26 +2465,38 @@ export interface Equipment {
 
 export interface CreateEquipmentBody {
   name: string;
-  brand?: string;
-  model?: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category: string;
-  purchasedDate?: string;
-  purchasePrice?: string;
-  condition?: EquipmentCondition;
-  serialNumber?: string;
-  notes?: string;
+  /** @nullable */
+  purchasedDate?: string | null;
+  /** @nullable */
+  purchasePrice?: string | null;
+  condition?: EquipmentCondition | null;
+  /** @nullable */
+  serialNumber?: string | null;
+  /** @nullable */
+  notes?: string | null;
 }
 
 export interface UpdateEquipmentBody {
   name?: string;
-  brand?: string;
-  model?: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
   category?: string;
-  purchasedDate?: string;
-  purchasePrice?: string;
-  condition?: EquipmentCondition;
-  serialNumber?: string;
-  notes?: string;
+  /** @nullable */
+  purchasedDate?: string | null;
+  /** @nullable */
+  purchasePrice?: string | null;
+  condition?: EquipmentCondition | null;
+  /** @nullable */
+  serialNumber?: string | null;
+  /** @nullable */
+  notes?: string | null;
 }
 
 /**

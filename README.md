@@ -1958,7 +1958,7 @@ session as `dryHopAddedIds`.
 |--------|----------|-------------|
 | GET | `/api/equipment` | List all equipment — optional query params `category`, `search` |
 | POST | `/api/equipment` | Add a piece of equipment |
-| PUT | `/api/equipment/:id` | Update equipment |
+| PUT | `/api/equipment/:id` | Update equipment. Send `null` for `brand`, `model`, `purchasedDate`, `purchasePrice`, `condition`, `serialNumber` or `notes` to clear it |
 | DELETE | `/api/equipment/:id` | Delete equipment |
 
 **POST /api/equipment** body:

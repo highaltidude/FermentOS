@@ -23,7 +23,8 @@ LOCK_FILE="${INSTALL_DIR}/update.lock"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
 # Same lock-cleanup contract as update.sh — see comment there.
-trap 'rm -f "$LOCK_FILE"' EXIT
+SUDO_ERR="$(mktemp)"
+trap 'rm -f "$LOCK_FILE" "$SUDO_ERR"' EXIT
 
 if [ "$#" -ne 1 ] || [ -z "$1" ]; then
   echo "ERROR: rollback.sh requires exactly one argument: the commit hash."
@@ -63,18 +64,16 @@ pnpm --filter @workspace/api-server run build
 BASE_PATH=/ pnpm --filter @workspace/fermentos run build
 
 echo "[5/5] Restarting services..."
-if ! sudo -n systemctl restart fermentos 2>/tmp/fermentos-sudo-err; then
+if ! sudo -n systemctl restart fermentos 2>"$SUDO_ERR"; then
   echo ""
   echo "ERROR: Could not restart the fermentos service via sudo."
-  echo "  sudo said: $(cat /tmp/fermentos-sudo-err 2>/dev/null | head -3)"
+  echo "  sudo said: $(cat "$SUDO_ERR" 2>/dev/null | head -3)"
   echo ""
   echo "  The most likely cause is a missing NOPASSWD sudoers entry."
   echo "  Re-run the installer once from a shell on the host:"
   echo ""
   echo "    cd \"${INSTALL_DIR}\" && bash install.sh"
-  rm -f /tmp/fermentos-sudo-err
   exit 1
 fi
-rm -f /tmp/fermentos-sudo-err
 
 echo "=== Rollback complete at $(date) ==="

@@ -14,7 +14,10 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 # The api-server route writes update.lock before spawning us; we clear it on
 # exit so the UI can surface "in progress" while we run and "done" the moment
 # we exit. Trap covers all exit paths — success, errors, signals.
-trap 'rm -f "$LOCK_FILE"' EXIT
+# SUDO_ERR is a private temp file rather than a fixed /tmp path another local
+# user could plant a symlink at.
+SUDO_ERR="$(mktemp)"
+trap 'rm -f "$LOCK_FILE" "$SUDO_ERR"' EXIT
 
 echo ""
 echo "=== Update started at $(date) ==="
@@ -110,10 +113,10 @@ echo "[5/5] Restarting services..."
 # block waiting for a password we can't provide (no TTY when this script is
 # invoked by the api-server), which is what historically made the in-app
 # Update bar freeze at 95%. Bail out early with an actionable message instead.
-if ! sudo -n systemctl restart fermentos 2>/tmp/fermentos-sudo-err; then
+if ! sudo -n systemctl restart fermentos 2>"$SUDO_ERR"; then
   echo ""
   echo "ERROR: Could not restart the fermentos service via sudo."
-  echo "  sudo said: $(cat /tmp/fermentos-sudo-err 2>/dev/null | head -3)"
+  echo "  sudo said: $(cat "$SUDO_ERR" 2>/dev/null | head -3)"
   echo ""
   echo "  The most likely cause is a missing NOPASSWD sudoers entry. Re-run"
   echo "  the installer once from a shell to install it:"
@@ -121,9 +124,7 @@ if ! sudo -n systemctl restart fermentos 2>/tmp/fermentos-sudo-err; then
   echo "    cd \"${INSTALL_DIR}\" && bash install.sh"
   echo ""
   echo "  After that, the in-app Update / Restart / Reboot buttons will work."
-  rm -f /tmp/fermentos-sudo-err
   exit 1
 fi
-rm -f /tmp/fermentos-sudo-err
 
 echo "=== Update complete at $(date) ==="

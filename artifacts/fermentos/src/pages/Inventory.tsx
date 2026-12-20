@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { textOrNull } from "@/lib/formValues";
 import { Plus, Search, Package, Pencil, Trash2, Check, X, Star, ExternalLink } from "lucide-react";
 import { useListInventory, useCreateInventoryItem, useUpdateInventoryItem, useDeleteInventoryItem, getListInventoryQueryKey, useGetUnitSystem, getGetUnitSystemQueryKey, type UnitSystem, type InventorySupplier } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -262,10 +263,10 @@ export default function Inventory() {
         maltType: (form.type === "malt" && form.maltType) ? form.maltType as any : null,
         amount: Number(form.amount),
         unit: form.unit,
-        purchasedDate: form.purchasedDate || undefined,
-        expiryDate: form.expiryDate || undefined,
+        purchasedDate: textOrNull(form.purchasedDate),
+        expiryDate: textOrNull(form.expiryDate),
         suppliers: fromSupplierForm(form.suppliers),
-        notes: form.notes || undefined,
+        notes: textOrNull(form.notes),
       },
     });
   };

@@ -30,7 +30,7 @@ function ThemeToggle() {
       onClick={() => setIsDark((v) => !v)}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="fixed top-3 right-3 z-40 inline-flex items-center justify-center h-9 w-9 rounded-md bg-card border border-border text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+      className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] right-3 z-40 inline-flex items-center justify-center h-9 w-9 rounded-md bg-card border border-border text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-colors"
     >
       {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
     </button>
@@ -143,7 +143,7 @@ function SignedInAs({ compact }: { compact?: boolean }) {
       title={`Sign out ${me.user.username}`}
       aria-label="Sign out"
       className={compact
-        ? "fixed top-3 left-3 z-40 inline-flex items-center justify-center h-9 w-9 rounded-md bg-card border border-border text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+        ? "fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] left-3 z-40 inline-flex items-center justify-center h-9 w-9 rounded-md bg-card border border-border text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground transition-colors"
         : "inline-flex items-center justify-center h-8 w-8 rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"}
     >
       <LogOut className="w-4 h-4" />

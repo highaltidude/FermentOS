@@ -1290,6 +1290,8 @@ export default function BrewSessionDetail() {
                             tickLine={false}
                             axisLine={false}
                             unit={`°${tempUnit}`}
+                            // °C ticks land on values like 18.85, which the axis cuts off.
+                            tickFormatter={(v: number) => String(Number(v.toFixed(1)))}
                             width={42}
                           />
                         )}

@@ -188,40 +188,58 @@ export default function BrewSessionDetail() {
     return "offline";
   })();
 
+  // Shared by the edit form and the status bar: either can change the status,
+  // and with it the dry hop schedule and the sensors assigned to the batch.
+  const afterSessionSaved = (data: unknown) => {
+    qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
+    // Leaving brew day or changing the recipe re-records the recipe as brewed.
+    qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) });
+    // A status change moves the dry hop schedule (conditioning start).
+    qc.invalidateQueries({ queryKey: getGetBrewSessionDryHopsQueryKey(id) });
+    // Packaging unassigns the batch's sensors on the server.
+    qc.invalidateQueries({ queryKey: getListSensorDevicesQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetBrewSensorTelemetryQueryKey(id) });
+    invalidateBrewSessionLists(qc);
+    const unassigned = (data as { devicesUnassigned?: number }).devicesUnassigned ?? 0;
+    if (unassigned > 0) {
+      toast({
+        title: "Sensor device unassigned",
+        description: `${unassigned} sensor device${unassigned > 1 ? "s have" : " has"} been unassigned now that this batch is packaged.`,
+      });
+    }
+  };
+
+  const sessionSaveFailed = (err: unknown) => {
+    // 409 + shortages[] when a brew-day batch size goes up past the stock
+    // ingredient enforcement can take for it.
+    const shortages = shortageLines(err);
+    if (shortages) {
+      toast({ title: "Insufficient inventory", description: shortages.join("\n"), variant: "destructive" });
+      return;
+    }
+    toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+  };
+
   const updateMutation = useUpdateBrewSession({
     mutation: {
       onSuccess: (data) => {
-        qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
-        // Leaving brew day or changing the recipe re-records the recipe as brewed.
-        qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) });
-        // A status change moves the dry hop schedule (conditioning start).
-        qc.invalidateQueries({ queryKey: getGetBrewSessionDryHopsQueryKey(id) });
-        invalidateBrewSessionLists(qc);
         setEditing(false);
         toast({ title: "Session updated" });
-        if ((data as any).devicesUnassigned > 0) {
-          toast({
-            title: "Sensor device unassigned",
-            description: `${(data as any).devicesUnassigned} sensor device${(data as any).devicesUnassigned > 1 ? "s have" : " has"} been unassigned now that this batch is packaged.`,
-          });
-        }
+        afterSessionSaved(data);
       },
-      onError: (err: unknown) => {
-        // 409 + shortages[] when a brew-day batch size goes up past the stock
-        // ingredient enforcement can take for it.
-        const shortages = shortageLines(err);
-        if (shortages) {
-          toast({ title: "Insufficient inventory", description: shortages.join("\n"), variant: "destructive" });
-          return;
-        }
-        toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
-      },
+      onError: sessionSaveFailed,
     },
   });
 
+  // The packaging dialog stays open on failure, so it can be tried again.
   const quickStatusMutation = useUpdateBrewSession({
     mutation: {
-      onSuccess: (data) => { qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) }); qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) }); setPackagingPrompt(null); toast({ title: `Status → ${STATUS_LABELS[data.status] ?? data.status}` }); },
+      onSuccess: (data) => {
+        setPackagingPrompt(null);
+        toast({ title: `Status → ${STATUS_LABELS[data.status] ?? data.status}` });
+        afterSessionSaved(data);
+      },
+      onError: sessionSaveFailed,
     },
   });
 
@@ -264,6 +282,9 @@ export default function BrewSessionDetail() {
     applyStatus(newStatus);
   };
 
+  const failed = (title: string) => (err: unknown) =>
+    toast({ title, description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+
   const deleteMutation = useDeleteBrewSession({
     mutation: {
       onSuccess: () => {
@@ -271,6 +292,7 @@ export default function BrewSessionDetail() {
         navigate("/brew-sessions");
         toast({ title: "Session deleted" });
       },
+      onError: failed("Couldn't delete the session"),
     },
   });
 
@@ -287,12 +309,14 @@ export default function BrewSessionDetail() {
         qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
         qc.invalidateQueries({ queryKey: getGetBrewSensorTelemetryQueryKey(id) });
       },
+      onError: failed("Couldn't delete the reading"),
     },
   });
 
   const deleteStatusLogMutation = useDeleteStatusLogEntry({
     mutation: {
       onSuccess: () => qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) }),
+      onError: failed("Couldn't remove that status change"),
     },
   });
 
@@ -320,6 +344,7 @@ export default function BrewSessionDetail() {
         setOgValue("");
         toast({ title: "OG saved" });
       },
+      onError: failed("Couldn't save the OG"),
     },
   });
 

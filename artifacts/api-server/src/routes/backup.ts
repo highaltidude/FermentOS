@@ -1,6 +1,7 @@
-import { Router, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import { execSync } from "child_process";
 import fs from "fs";
+import { pipeline } from "stream";
 import path from "path";
 import os from "os";
 import multer from "multer";
@@ -91,6 +92,41 @@ async function resolveExistingLocalBackup(filename: string, res: Response): Prom
     return null;
   }
   return full;
+}
+
+/**
+ * Send a file as an attachment without letting a read error take the server
+ * down: an unhandled 'error' on a bare createReadStream().pipe(res) is an
+ * uncaught exception. The file is opened first, so a file that vanished or
+ * can't be read gets a proper error response before any headers go out.
+ * `cleanup` runs once the response is done, failed or aborted.
+ */
+async function streamDownload(
+  req: Request,
+  res: Response,
+  file: string,
+  downloadName: string,
+  cleanup?: () => void,
+): Promise<void> {
+  let fh: fs.promises.FileHandle;
+  try {
+    fh = await fs.promises.open(file, "r");
+  } catch (err) {
+    cleanup?.();
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      res.status(404).json({ error: "File not found" });
+    } else {
+      req.log.error({ err, file }, "Couldn't open backup file for download");
+      res.status(500).json({ error: "Couldn't read the backup file" });
+    }
+    return;
+  }
+  res.setHeader("Content-Disposition", `attachment; filename="${downloadName}"`);
+  res.setHeader("Content-Type", "application/sql");
+  pipeline(fh.createReadStream(), res, (err) => {
+    if (err) req.log.warn({ err, file }, "Backup download did not finish");
+    cleanup?.();
+  });
 }
 
 // ── Restore helper (shared by upload-restore and local-file-restore) ───────
@@ -286,12 +322,10 @@ router.get("/backup/download", async (req, res) => {
   let tmpFile: string | null = null;
   try {
     tmpFile = await runDump();
-    const filename = backupFilename("fermentos");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.setHeader("Content-Type", "application/sql");
-    const stream = fs.createReadStream(tmpFile);
-    stream.on("end", () => { if (tmpFile) try { fs.unlinkSync(tmpFile); } catch { /* ignore */ } });
-    stream.pipe(res);
+    const dump = tmpFile;
+    await streamDownload(req, res, dump, backupFilename("fermentos"), () => {
+      try { fs.unlinkSync(dump); } catch { /* ignore */ }
+    });
     return;
   } catch (err) {
     if (tmpFile) try { fs.unlinkSync(tmpFile); } catch { /* ignore */ }
@@ -345,9 +379,7 @@ router.get("/backup/local-files/:filename/download", async (req, res) => {
   const full = await resolveExistingLocalBackup(filename, res);
   if (!full) return;
 
-  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  res.setHeader("Content-Type", "application/sql");
-  fs.createReadStream(full).pipe(res);
+  await streamDownload(req, res, full, filename);
   return;
 });
 

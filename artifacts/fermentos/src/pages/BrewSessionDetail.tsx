@@ -490,11 +490,13 @@ export default function BrewSessionDetail() {
   // which the server checks), only its temperatures and hand-entered ones are
   // drawn; other sensors still add their gravity.
   const tempFrom = telemetry?.tempSensorId ?? null;
+  // A time axis (not one category per formatted reading time), so the status
+  // change markers can sit at their own times, between readings.
   const chartData = (session.readings ?? []).map((r) => ({
-    date: formatDateTime(r.readingAt),
+    t: Date.parse(r.readingAt),
     temp: tempFrom == null || r.source === "manual" || r.sensorDeviceId === tempFrom ? r.temperatureFahrenheit : null,
     gravity: r.gravity,
-  })).filter((p) => p.temp != null || p.gravity != null);
+  })).filter((p) => p.temp != null || p.gravity != null).sort((a, b) => a.t - b.t);
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-5">
@@ -1214,6 +1216,8 @@ export default function BrewSessionDetail() {
 
                 const fermStartLabel = fermStartEntry ? formatDateTimeShort(fermStartEntry.changedAt) : null;
                 const fermEndLabel = fermEndEntry ? formatDateTimeShort(fermEndEntry.changedAt) : null;
+                const fermStartAt = fermStartEntry ? Date.parse(fermStartEntry.changedAt) : null;
+                const fermEndAt = fermEndEntry ? Date.parse(fermEndEntry.changedAt) : null;
                 const tempRange = telemetry?.tempRange;
                 // The server sends the range for the current stage; say which one in the labels.
                 const rangeTag = tempRange?.phase === "conditioning" ? "Cond. " : "";
@@ -1264,7 +1268,11 @@ export default function BrewSessionDetail() {
                       <LineChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                         <CartesianGrid yAxisId={showTemp ? "temp" : "gravity"} strokeDasharray="3 3" className="opacity-20" />
                         <XAxis
-                          dataKey="date"
+                          dataKey="t"
+                          type="number"
+                          scale="time"
+                          domain={["dataMin", "dataMax"]}
+                          tickFormatter={(t: number) => formatDateTimeShort(new Date(t))}
                           tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                           tickLine={false}
                           axisLine={false}
@@ -1303,6 +1311,7 @@ export default function BrewSessionDetail() {
                             padding: "8px 12px",
                           }}
                           labelStyle={{ color: "var(--color-muted-foreground)", marginBottom: 4 }}
+                          labelFormatter={(t: number) => formatDateTime(new Date(t))}
                           itemSorter={(item) => (item.dataKey === "temp" ? 0 : 1)}
                           formatter={(value: number, name: string) =>
                             name === "temp"
@@ -1319,9 +1328,10 @@ export default function BrewSessionDetail() {
                             </span>
                           )}
                         />
-                        {fermStartLabel && (
+                        {fermStartAt != null && (
                           <ReferenceLine
-                            x={fermStartLabel}
+                            x={fermStartAt}
+                            ifOverflow="extendDomain"
                             yAxisId={showTemp ? "temp" : "gravity"}
                             stroke="#22c55e"
                             strokeDasharray="4 3"
@@ -1329,9 +1339,10 @@ export default function BrewSessionDetail() {
                             label={{ value: "▶ Ferm start", position: "insideTopLeft", fontSize: 9, fill: "#22c55e", dy: -2 }}
                           />
                         )}
-                        {fermEndLabel && (
+                        {fermEndAt != null && (
                           <ReferenceLine
-                            x={fermEndLabel}
+                            x={fermEndAt}
+                            ifOverflow="extendDomain"
                             yAxisId={showTemp ? "temp" : "gravity"}
                             stroke="#3b82f6"
                             strokeDasharray="4 3"

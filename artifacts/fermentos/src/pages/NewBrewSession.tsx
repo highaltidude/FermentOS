@@ -14,6 +14,7 @@ import { BREW_STATUSES, STATUS_LABELS, PACKAGING_METHODS, PACKAGING_LABELS } fro
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { isMultiVariant, VARIANT_LABELS } from "@/lib/recipeVariants";
 import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
+import { todayLocalDate } from "@/lib/format";
 
 export default function NewBrewSession() {
   const [, navigate] = useLocation();
@@ -25,7 +26,7 @@ export default function NewBrewSession() {
   const selectedRecipe = recipes?.find((r) => String(r.id) === selectedRecipeId);
   const recipeVariants = isMultiVariant(selectedRecipe?.variants) ? selectedRecipe.variants : null;
   const [form, setForm] = useState({
-    recipeName: "", status: "brew_day" as BrewStatus, brewDate: new Date().toISOString().split("T")[0],
+    recipeName: "", status: "brew_day" as BrewStatus, brewDate: todayLocalDate(),
     batchSizeGallons: "5.5", originalGravityActual: "", finalGravityActual: "", notes: "",
     fermentTempMin: "", fermentTempMax: "", fermentTempIdeal: "",
     conditionTempMin: "", conditionTempMax: "", conditionTempIdeal: "",

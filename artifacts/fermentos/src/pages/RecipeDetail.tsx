@@ -39,7 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import { numberOrNull, textOrNull } from "@/lib/formValues";
-import { formatDate } from "@/lib/format";
+import { formatDate, todayLocalDate } from "@/lib/format";
 import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, TIMED_USES, DRY_HOP, hasTimingField, timingFields, timingValue, timingPlaceholder, INGREDIENT_TYPE_COLORS } from "@/lib/ingredients";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { ScoreBadge } from "@/components/ui/score-picker";
@@ -585,7 +585,7 @@ export default function RecipeDetail() {
       return;
     }
     setStartingBrew(true);
-    const today = new Date().toLocaleDateString("en-CA");
+    const today = todayLocalDate();
     createSessionMutation.mutate({
       data: {
         recipeId: recipe.id,

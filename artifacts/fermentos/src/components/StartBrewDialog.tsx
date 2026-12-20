@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { VARIANT_LABELS } from "@/lib/recipeVariants";
 import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
+import { todayLocalDate } from "@/lib/format";
 
 /**
  * Starting a brew from a recipe with several versions: asks which one, since
@@ -69,7 +70,7 @@ export function StartBrewDialog({ recipe, variants, initialVariant, open, onOpen
         recipeName: recipe.name,
         recipeVariant: variant,
         status: "brew_day",
-        brewDate: new Date().toLocaleDateString("en-CA"),
+        brewDate: todayLocalDate(),
         batchSizeGallons: recipe.batchSizeGallons,
         originalGravityActual: recipe.originalGravity ?? undefined,
       },

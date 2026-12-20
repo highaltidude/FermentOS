@@ -141,6 +141,9 @@ EOF
 if ! sudo -u postgres psql -lqt | grep -q "^\s*${DB_NAME}\b"; then
   sudo -u postgres createdb -O "${DB_USER}" "${DB_NAME}"
 fi
+# On PostgreSQL 14 and older the public schema of a new database belongs to
+# postgres, and the app's user could not wipe it to restore a backup.
+sudo -u postgres psql -q -d "${DB_NAME}" -c "ALTER SCHEMA public OWNER TO ${DB_USER};"
 sudo -u postgres psql -q -c "GRANT ALL PRIVILEGES ON DATABASE ${DB_NAME} TO ${DB_USER};"
 success "Database '${DB_NAME}' ready"
 

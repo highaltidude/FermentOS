@@ -102,9 +102,25 @@ COMBINED_FILE="$(mktemp -t fermentos_restore.XXXXXX.sql)"
 {
   # psql -1 wraps the whole file in a single transaction, so we just
   # prepend the schema wipe — no explicit BEGIN/COMMIT needed.
-  echo "DROP SCHEMA IF EXISTS public CASCADE;"
-  echo "CREATE SCHEMA public;"
-  echo "GRANT ALL ON SCHEMA public TO PUBLIC;"
+  # On PostgreSQL 14 and older the public schema belongs to postgres, not to
+  # the app's user, which may not drop it; there, drop everything the app's
+  # user owns instead. Keep in step with WIPE_SQL in
+  # artifacts/api-server/src/routes/backup.ts.
+  cat <<'SQL'
+DO $$
+DECLARE owner oid := (SELECT nspowner FROM pg_namespace WHERE nspname = 'public');
+BEGIN
+  IF owner IS NULL THEN
+    CREATE SCHEMA public;
+  ELSIF pg_has_role(owner, 'MEMBER') THEN
+    DROP SCHEMA public CASCADE;
+    CREATE SCHEMA public;
+    GRANT ALL ON SCHEMA public TO PUBLIC;
+  ELSE
+    EXECUTE format('DROP OWNED BY %I', current_user);
+  END IF;
+END $$;
+SQL
   cat "$BACKUP_FILE"
 } > "$COMBINED_FILE"
 

@@ -159,7 +159,23 @@ class RestoreBusyError extends Error {
 // can now arrive while one is replaying.
 let restoreRunning = false;
 
-const WIPE_SQL = "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO PUBLIC;";
+// Empties the database before the replay. On PostgreSQL 14 and older the
+// public schema belongs to postgres, not to the app's user, which may not drop
+// it; there, everything the app's user owns is dropped instead. Keep in step
+// with the same block in restore.sh.
+const WIPE_SQL = `DO $$
+DECLARE owner oid := (SELECT nspowner FROM pg_namespace WHERE nspname = 'public');
+BEGIN
+  IF owner IS NULL THEN
+    CREATE SCHEMA public;
+  ELSIF pg_has_role(owner, 'MEMBER') THEN
+    DROP SCHEMA public CASCADE;
+    CREATE SCHEMA public;
+    GRANT ALL ON SCHEMA public TO PUBLIC;
+  ELSE
+    EXECUTE format('DROP OWNED BY %I', current_user);
+  END IF;
+END $$;`;
 const PSQL_TIMEOUT_MS = 30 * 60_000;
 const PUSH_TIMEOUT_MS = 5 * 60_000;
 

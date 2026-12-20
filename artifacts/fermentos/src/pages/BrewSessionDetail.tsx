@@ -57,6 +57,7 @@ import { BrewSensorsCard } from "@/components/BrewSensorsCard";
 import { ReferenceSensorChart } from "@/components/ReferenceSensorChart";
 import { RelayUsageChart } from "@/components/RelayUsageChart";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
+import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
 
 function StatusProgress({ status, onStatusChange, isPending }: { status: BrewStatus; onStatusChange: (s: BrewStatus) => void; isPending?: boolean }) {
   const idx = BREW_STATUSES.indexOf(status);
@@ -195,6 +196,7 @@ export default function BrewSessionDetail() {
         qc.invalidateQueries({ queryKey: getGetBrewSessionRecipeSnapshotQueryKey(id) });
         // A status change moves the dry hop schedule (conditioning start).
         qc.invalidateQueries({ queryKey: getGetBrewSessionDryHopsQueryKey(id) });
+        invalidateBrewSessionLists(qc);
         setEditing(false);
         toast({ title: "Session updated" });
         if ((data as any).devicesUnassigned > 0) {
@@ -264,7 +266,11 @@ export default function BrewSessionDetail() {
 
   const deleteMutation = useDeleteBrewSession({
     mutation: {
-      onSuccess: () => { navigate("/brew-sessions"); toast({ title: "Session deleted" }); },
+      onSuccess: () => {
+        invalidateBrewSessionLists(qc);
+        navigate("/brew-sessions");
+        toast({ title: "Session deleted" });
+      },
     },
   });
 
@@ -309,6 +315,7 @@ export default function BrewSessionDetail() {
     mutation: {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
+        invalidateBrewSessionLists(qc);
         setOgInputOpen(false);
         setOgValue("");
         toast({ title: "OG saved" });

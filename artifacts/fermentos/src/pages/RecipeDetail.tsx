@@ -51,6 +51,7 @@ import { VariantChips, VariantSwitcher } from "@/components/VariantChips";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { ingredientsForVariant, isMultiVariant, VARIANT_LABELS, variantListLabel } from "@/lib/recipeVariants";
 import { RecipeFlowsCard } from "@/components/flows/RecipeFlowsCard";
+import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
 import { RecipeChangeList } from "@/components/RecipeChangeList";
 import { RecipeWaterCard } from "@/components/RecipeWaterCard";
 import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
@@ -565,7 +566,7 @@ export default function RecipeDetail() {
 
   const createSessionMutation = useCreateBrewSession({
     mutation: {
-      onSuccess: (session) => { navigate(`/brew-sessions/${session.id}`); toast({ title: "Brew session started!" }); },
+      onSuccess: (session) => { invalidateBrewSessionLists(qc); navigate(`/brew-sessions/${session.id}`); toast({ title: "Brew session started!" }); },
       onError: (err: unknown) => {
         const shortages = shortageLines(err);
         toast(shortages

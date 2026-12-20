@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useCreateBrewSession, useListRecipes, type BrewStatus, type PackagingMethod, type RecipeVariant } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,12 @@ import { TempRangeFields } from "@/components/TempRangeFields";
 import { BREW_STATUSES, STATUS_LABELS, PACKAGING_METHODS, PACKAGING_LABELS } from "@/lib/brewStatus";
 import { apiErrorMessage, shortageLines } from "@/lib/inventoryShortage";
 import { isMultiVariant, VARIANT_LABELS } from "@/lib/recipeVariants";
+import { invalidateBrewSessionLists } from "@/lib/queryInvalidation";
 
 export default function NewBrewSession() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const qc = useQueryClient();
   const { data: recipes } = useListRecipes({});
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>("none");
   const [recipeVariant, setRecipeVariant] = useState<RecipeVariant | "">("");
@@ -33,6 +36,7 @@ export default function NewBrewSession() {
   const createMutation = useCreateBrewSession({
     mutation: {
       onSuccess: (session) => {
+        invalidateBrewSessionLists(qc);
         toast({ title: "Brew session logged!" });
         navigate(`/brew-sessions/${session.id}`);
       },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, X } from "lucide-react";
@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { invalidateRecipeLists } from "@/lib/queryInvalidation";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
 import { IngredientNameCombobox } from "@/components/IngredientNameCombobox";
 import { StyleSelect } from "@/components/StyleSelect";
 import { TempRangeFields } from "@/components/TempRangeFields";
@@ -89,8 +90,26 @@ export default function NewRecipe() {
     setSteps(updated);
   };
 
+  // Held from the first request until the last ingredient and step are in,
+  // not just while the recipe itself is being created, so a second click
+  // can't start a second recipe.
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await submitRecipe();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const submitRecipe = async () => {
     if (!form.name || !form.style || !form.batchSizeGallons) {
       toast({ title: "Name, style, and batch size are required", variant: "destructive" });
       return;
@@ -123,7 +142,11 @@ export default function NewRecipe() {
         daysConditioning: form.daysConditioning ? Number(form.daysConditioning) : undefined,
         daysPackaged: form.daysPackaged ? Number(form.daysPackaged) : undefined,
       },
+    }).catch((err: unknown) => {
+      toast({ title: "Couldn't create the recipe", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+      return null;
     });
+    if (!recipe) return;
 
     const validIngredients = ingredients.filter((i) => i.name && i.amount);
     const validSteps = steps.filter((s) => s.body.trim());
@@ -349,7 +372,7 @@ export default function NewRecipe() {
 
         <div className="flex justify-end gap-3">
           <Button type="button" variant="outline" onClick={() => navigate("/recipes")}>Cancel</Button>
-          <Button type="submit" disabled={createMutation.isPending}>Create Recipe</Button>
+          <Button type="submit" disabled={submitting}>{submitting ? "Creating…" : "Create Recipe"}</Button>
         </div>
       </form>
     </div>

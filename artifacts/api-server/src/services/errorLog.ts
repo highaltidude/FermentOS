@@ -20,15 +20,23 @@ const EXPORT_LIMIT = 1000;
 
 // ── Writing ─────────────────────────────────────────────────────────────────
 
-let flushing = false;
+// The flush under way, so a clear can wait for it rather than have its rows
+// land (or be requeued) just after the clear.
+let inFlight: Promise<void> | null = null;
 let flushFailing = false;
 
 /** Move what the logger has captured into the database. */
-export async function flushErrorLog(): Promise<void> {
-  if (flushing) return;
+export function flushErrorLog(): Promise<void> {
+  if (inFlight) return inFlight;
   const batch = logCapture.drain();
-  if (batch.length === 0) return;
-  flushing = true;
+  if (batch.length === 0) return Promise.resolve();
+  inFlight = saveBatch(batch).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function saveBatch(batch: CapturedEntry[]): Promise<void> {
   try {
     await db.insert(errorLogTable).values(batch);
     if (flushFailing) logger.info({ noCapture: true }, "Error log is being saved again");
@@ -39,8 +47,6 @@ export async function flushErrorLog(): Promise<void> {
     // can't fill the log with its own failures.
     if (!flushFailing) logger.warn({ err, noCapture: true }, "Couldn't save the error log; holding entries in memory");
     flushFailing = true;
-  } finally {
-    flushing = false;
   }
 }
 
@@ -110,6 +116,7 @@ export async function listErrorLog(opts: { level?: ErrorLogLevelFilter; limit?: 
 }
 
 export async function clearErrorLog(): Promise<{ deleted: number }> {
+  await inFlight;
   const pending = logCapture.drain().length;
   const rows = await db.delete(errorLogTable).returning({ id: errorLogTable.id });
   return { deleted: rows.length + pending };

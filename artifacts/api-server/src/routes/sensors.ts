@@ -150,7 +150,7 @@ router.delete("/sensors/devices/:id/assign", async (req, res) => {
 router.get("/sensors/devices/:id/readings", async (req, res) => {
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: "Invalid id" });
-  const limit = Math.min(Number(req.query.limit ?? 100), 500);
+  const limit = Math.min(Math.max(Math.floor(Number(req.query.limit)) || 100, 1), 500);
   const readings = await db
     .select()
     .from(sensorReadingsTable)

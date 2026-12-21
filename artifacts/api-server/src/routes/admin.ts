@@ -862,6 +862,11 @@ router.get("/update-history", (_req, res) => {
 router.post("/rollback", (req, res) => {
   const body = (req.body ?? {}) as { hash?: unknown };
   const hash = typeof body.hash === "string" ? body.hash.trim() : "";
+  // Docker has no .git or rollback.sh, so say why up front rather than "commit not found".
+  if (IS_DOCKER) {
+    res.status(409).json({ error: "Rollback is not available in Docker. The source code is baked into the image — to roll back, rebuild from an earlier commit." });
+    return;
+  }
   // Strict whitelist — git short/full SHAs are 7–40 hex chars. Anything else
   // could try to inject shell metachars or git refspecs that escape the
   // intended commit (e.g. `master --` or `HEAD; rm -rf /`).
@@ -885,10 +890,6 @@ router.post("/rollback", (req, res) => {
     res.status(404).json({
       error: `Commit ${hash} not found in local git history. The commit may have been garbage-collected, or you may need to fetch from origin first.`,
     });
-    return;
-  }
-  if (IS_DOCKER) {
-    res.status(409).json({ error: "Rollback is not available in Docker. The source code is baked into the image — to roll back, rebuild from an earlier commit." });
     return;
   }
   const sudoErr = sudoPreflight(["--list", "/usr/bin/systemctl", "restart", "fermentos"]);

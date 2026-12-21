@@ -71,7 +71,7 @@ async function buildStatus() {
           active: status != null && (ACTIVE_BREW_STATUSES as readonly string[]).includes(status),
         });
       } else {
-        alerts = buildAlerts(device, latestReading, connectionStatus);
+        alerts = buildAlerts(latestReading, connectionStatus);
       }
 
       return {

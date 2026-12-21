@@ -169,7 +169,7 @@ export async function buildDeviceSnapshot(device: SensorDevice, { withBrewName =
 
   // Connection status based on reportedInterval (seconds) or a 30-minute default
   const connectionStatus = calcConnectionStatus(device.lastSeenAt, latestReading?.reportedInterval ?? null);
-  const alerts = buildAlerts(device, latestReading, connectionStatus);
+  const alerts = buildAlerts(latestReading, connectionStatus);
 
   return {
     device,

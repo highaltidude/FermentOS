@@ -61,7 +61,6 @@ export function bestConnectionStatus(
 }
 
 export function buildAlerts(
-  device: { lastSeenAt: Date | null },
   reading: { battery?: number | null; batteryPercentEstimate?: number | null; gravity?: number | null; receivedAt: Date; reportedInterval?: number | null; temperature?: number | null; temperatureUnit?: string | null } | null,
   connectionStatus: string,
   tempRange?: TempRange,
@@ -282,7 +281,7 @@ export async function computeBrewAlerts(brewId: number): Promise<BrewTelemetry> 
     batteryPercentEstimate: batteryReading?.batteryPercentEstimate ?? null,
   };
 
-  const alerts = buildAlerts(device ?? { lastSeenAt: null }, alertReading, connectionStatus, tempRange);
+  const alerts = buildAlerts(alertReading, connectionStatus, tempRange);
 
   if (isGravityStalled(readings)) {
     alerts.push({ type: "gravity_stalled", message: "Gravity unchanged for 24+ hours", triggeredAt: new Date().toISOString() });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Trash2,
   RefreshCw,
@@ -22,6 +22,10 @@ import {
   useSetBackupConfig,
   useTestBackupConnection,
   useRunBackup,
+  useListLocalBackups,
+  getListLocalBackupsQueryKey,
+  useDeleteLocalBackup,
+  useRestoreLocalBackup,
   type BackupRunStatus,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -37,12 +41,6 @@ type SftpForm = {
 };
 
 
-type LocalBackupFile = {
-  name: string;
-  size: number;
-  modifiedAt: string;
-  createdAt: string;
-};
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -62,9 +60,6 @@ export function DatabaseBackupPanel() {
   const [configOpen, setConfigOpen] = useState(false);
   const restoreFileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const [localFiles, setLocalFiles] = useState<LocalBackupFile[]>([]);
-  const [localFilesDir, setLocalFilesDir] = useState<string>("");
-  const [localFilesLoading, setLocalFilesLoading] = useState(false);
   const [deletingFile, setDeletingFile] = useState<string | null>(null);
   const [restoringFile, setRestoringFile] = useState<string | null>(null);
   // Generated hook (see the API change workflow); the Updates panel reads the same query, so
@@ -108,55 +103,47 @@ export function DatabaseBackupPanel() {
   const testing = testMutation.isPending;
   const savingPartial = partialMutation.isPending;
 
-  const fetchLocalFiles = useCallback(async () => {
-    setLocalFilesLoading(true);
-    try {
-      const res = await fetch(`${BASE}api/backup/local-files`);
-      if (res.ok) {
-        const data = await res.json() as { files: LocalBackupFile[]; dir: string };
-        setLocalFiles(data.files);
-        setLocalFilesDir(data.dir);
-      }
-    } catch { /* ignore */ } finally { setLocalFilesLoading(false); }
-  }, []);
+  const localFilesQuery = useListLocalBackups({ query: { queryKey: getListLocalBackupsQueryKey() } });
+  const localFiles = localFilesQuery.data?.files ?? [];
+  const localFilesDir = localFilesQuery.data?.dir ?? "";
+  const localFilesLoading = localFilesQuery.isFetching;
+  const fetchLocalFiles = () => void localFilesQuery.refetch();
+  const deleteLocal = useDeleteLocalBackup();
+  const restoreLocal = useRestoreLocalBackup();
 
   const handleDownloadLocalFile = (filename: string) => {
     window.location.href = `${BASE}api/backup/local-files/${encodeURIComponent(filename)}/download`;
   };
 
-  const handleDeleteLocalFile = async (filename: string) => {
+  const handleDeleteLocalFile = (filename: string) => {
     if (!confirm(`Delete backup "${filename}"?\n\nThis will permanently remove the file from disk. This cannot be undone.`)) return;
     setDeletingFile(filename);
-    try {
-      const res = await fetch(`${BASE}api/backup/local-files/${encodeURIComponent(filename)}`, { method: "DELETE" });
-      const data = await res.json() as { ok?: boolean; error?: string };
-      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      toast({ title: "Backup deleted", description: filename });
-      await fetchLocalFiles();
-    } catch (e) {
-      toast({ title: "Delete failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally { setDeletingFile(null); }
+    deleteLocal.mutate({ filename: encodeURIComponent(filename) }, {
+      onSuccess: () => toast({ title: "Backup deleted", description: filename }),
+      onError: (err) => toast({ title: "Delete failed", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" }),
+      onSettled: () => {
+        setDeletingFile(null);
+        void qc.invalidateQueries({ queryKey: getListLocalBackupsQueryKey() });
+      },
+    });
   };
 
-  const handleRestoreLocalFile = async (filename: string) => {
+  const handleRestoreLocalFile = (filename: string) => {
     if (!confirm(
       `Restore from "${filename}"?\n\n` +
       `This will replace all current FermentOS data with the selected backup.\n\n` +
       `This cannot be undone.`,
     )) return;
     setRestoringFile(filename);
-    try {
-      const res = await fetch(`${BASE}api/backup/local-files/${encodeURIComponent(filename)}/restore`, { method: "POST" });
-      const data = await res.json() as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      toast({ title: "Database restored", description: data.message ?? "Restore complete. Restart the app for a fully clean state." });
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (e) {
-      toast({ title: "Restore failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally { setRestoringFile(null); }
+    restoreLocal.mutate({ filename: encodeURIComponent(filename) }, {
+      onSuccess: (data) => {
+        toast({ title: "Database restored", description: data.message ?? "Restore complete. Restart the app for a fully clean state." });
+        setTimeout(() => window.location.reload(), 1500);
+      },
+      onError: (err) => toast({ title: "Restore failed", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" }),
+      onSettled: () => setRestoringFile(null),
+    });
   };
-
-  useEffect(() => { fetchLocalFiles(); }, [fetchLocalFiles]);
 
   const handleSave = () => {
     saveMutation.mutate({
@@ -209,6 +196,7 @@ export function DatabaseBackupPanel() {
       onSettled: () => {
         setRunning(null);
         void refreshConfig();
+        void qc.invalidateQueries({ queryKey: getListLocalBackupsQueryKey() });
       },
     });
   };

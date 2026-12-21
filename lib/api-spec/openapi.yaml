@@ -1929,6 +1929,92 @@ paths:
               schema:
                 $ref: "#/components/schemas/BackupResult"
 
+  /backup/local-files:
+    get:
+      operationId: listLocalBackups
+      tags: [backup]
+      summary: The backup files in the local backup folder, newest first
+      responses:
+        "200":
+          description: The files, and the folder they're in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalBackupList"
+        "500":
+          description: The folder couldn't be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/local-files/{filename}:
+    delete:
+      operationId: deleteLocalBackup
+      tags: [backup]
+      summary: Delete a local backup file
+      parameters:
+        - $ref: "#/components/parameters/BackupFilenameParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedLocalBackup"
+        "400":
+          description: Not a backup file name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/local-files/{filename}/restore:
+    post:
+      operationId: restoreLocalBackup
+      tags: [backup]
+      summary: Replace the database with a local backup file
+      description: Destructive. Drops the current data and replays the dump in one transaction.
+      parameters:
+        - $ref: "#/components/parameters/BackupFilenameParam"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+        "400":
+          description: Not a backup file name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A restore or update is already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: The restore failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /backup/audit:
     get:
       operationId: getBackupAudit
@@ -3219,6 +3305,13 @@ components:
       required: true
       schema:
         type: integer
+    BackupFilenameParam:
+      name: filename
+      in: path
+      required: true
+      description: A .sql file name in the local backup folder.
+      schema:
+        type: string
   schemas:
     ErrorLogEntry:
       type: object
@@ -6121,6 +6214,43 @@ components:
       properties:
         target:
           $ref: "#/components/schemas/BackupTarget"
+
+    LocalBackupFile:
+      type: object
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+          description: Bytes.
+        modifiedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required: [name, size, modifiedAt, createdAt]
+
+    LocalBackupList:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalBackupFile"
+        dir:
+          type: string
+          description: The folder on the server the files are in.
+      required: [files, dir]
+
+    DeletedLocalBackup:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        name:
+          type: string
+      required: [ok, name]
 
     BackupResult:
       type: object

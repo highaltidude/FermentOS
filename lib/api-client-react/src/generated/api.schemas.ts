@@ -2426,6 +2426,25 @@ export interface RunBackupBody {
   target?: BackupTarget;
 }
 
+export interface LocalBackupFile {
+  name: string;
+  /** Bytes. */
+  size: number;
+  modifiedAt: string;
+  createdAt: string;
+}
+
+export interface LocalBackupList {
+  files: LocalBackupFile[];
+  /** The folder on the server the files are in. */
+  dir: string;
+}
+
+export interface DeletedLocalBackup {
+  ok: boolean;
+  name: string;
+}
+
 export interface BackupResult {
   ok: boolean;
   message: string;

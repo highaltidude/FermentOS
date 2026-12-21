@@ -59,6 +59,7 @@ import type {
   DefaultReadingsShownBody,
   DefaultReadingsShownResponse,
   DeleteOutputDeviceParams,
+  DeletedLocalBackup,
   DryHopScheduleItem,
   EnabledSetting,
   Equipment,
@@ -97,6 +98,7 @@ import type {
   ListInventoryParams,
   ListRecipesParams,
   ListSensorReadingsParams,
+  LocalBackupList,
   LoginBody,
   NotificationSettings,
   NotificationTestResult,
@@ -8443,6 +8445,254 @@ export const useRunBackup = <
   TContext
 > => {
   return useMutation(getRunBackupMutationOptions(options));
+};
+
+export const getListLocalBackupsUrl = () => {
+  return `/api/backup/local-files`;
+};
+
+/**
+ * @summary The backup files in the local backup folder, newest first
+ */
+export const listLocalBackups = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<LocalBackupList> => {
+  return customFetch<LocalBackupList>(getListLocalBackupsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListLocalBackupsQueryKey = () => {
+  return [`/api/backup/local-files`] as const;
+};
+
+export const getListLocalBackupsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLocalBackups>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalBackups>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLocalBackupsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listLocalBackups>>
+  > = ({ signal }) => listLocalBackups({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalBackups>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListLocalBackupsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listLocalBackups>>
+>;
+export type ListLocalBackupsQueryError = ErrorType<ErrorResponse>;
+
+/** @summary The backup files in the local backup folder, newest first */
+export function useListLocalBackups<
+  TData = Awaited<ReturnType<typeof listLocalBackups>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalBackups>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListLocalBackupsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getDeleteLocalBackupUrl = (filename: string) => {
+  return `/api/backup/local-files/${filename}`;
+};
+
+/**
+ * @summary Delete a local backup file
+ */
+export const deleteLocalBackup = async (
+  filename: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<DeletedLocalBackup> => {
+  return customFetch<DeletedLocalBackup>(getDeleteLocalBackupUrl(filename), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteLocalBackupMutationKey = () =>
+  ["deleteLocalBackup"] as const;
+
+export const getDeleteLocalBackupMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLocalBackup>>,
+    TError,
+    DeleteLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLocalBackup>>,
+  TError,
+  DeleteLocalBackupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteLocalBackupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLocalBackup>>,
+    DeleteLocalBackupMutationVariables
+  > = (props) => {
+    const { filename } = props ?? {};
+
+    return deleteLocalBackup(filename, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteLocalBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLocalBackup>>
+>;
+
+export type DeleteLocalBackupMutationError = ErrorType<ErrorResponse>;
+export type DeleteLocalBackupMutationVariables = { filename: string };
+
+/** @summary Delete a local backup file */
+export const useDeleteLocalBackup = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLocalBackup>>,
+    TError,
+    DeleteLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLocalBackup>>,
+  TError,
+  DeleteLocalBackupMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteLocalBackupMutationOptions(options));
+};
+
+export const getRestoreLocalBackupUrl = (filename: string) => {
+  return `/api/backup/local-files/${filename}/restore`;
+};
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction.
+ * @summary Replace the database with a local backup file
+ */
+export const restoreLocalBackup = async (
+  filename: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getRestoreLocalBackupUrl(filename), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestoreLocalBackupMutationKey = () =>
+  ["restoreLocalBackup"] as const;
+
+export const getRestoreLocalBackupMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreLocalBackup>>,
+    TError,
+    RestoreLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreLocalBackup>>,
+  TError,
+  RestoreLocalBackupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRestoreLocalBackupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreLocalBackup>>,
+    RestoreLocalBackupMutationVariables
+  > = (props) => {
+    const { filename } = props ?? {};
+
+    return restoreLocalBackup(filename, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreLocalBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreLocalBackup>>
+>;
+
+export type RestoreLocalBackupMutationError = ErrorType<ErrorResponse>;
+export type RestoreLocalBackupMutationVariables = { filename: string };
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction.
+ * @summary Replace the database with a local backup file
+ */
+export const useRestoreLocalBackup = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreLocalBackup>>,
+    TError,
+    RestoreLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreLocalBackup>>,
+  TError,
+  RestoreLocalBackupMutationVariables,
+  TContext
+> => {
+  return useMutation(getRestoreLocalBackupMutationOptions(options));
 };
 
 export const getGetBackupAuditUrl = () => {

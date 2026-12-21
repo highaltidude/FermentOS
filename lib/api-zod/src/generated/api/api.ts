@@ -7005,6 +7005,50 @@ export const RunBackupResponse = zod.object({
 });
 
 /**
+ * @summary The backup files in the local backup folder, newest first
+ */
+export const ListLocalBackupsResponse = zod.object({
+  files: zod.array(
+    zod.object({
+      name: zod.string(),
+      size: zod.int().describe("Bytes."),
+      modifiedAt: zod.iso.datetime({ offset: true }),
+      createdAt: zod.iso.datetime({ offset: true }),
+    }),
+  ),
+  dir: zod.string().describe("The folder on the server the files are in."),
+});
+
+/**
+ * @summary Delete a local backup file
+ */
+export const DeleteLocalBackupParams = zod.object({
+  filename: zod.coerce
+    .string()
+    .describe("A .sql file name in the local backup folder."),
+});
+
+export const DeleteLocalBackupResponse = zod.object({
+  ok: zod.boolean(),
+  name: zod.string(),
+});
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction.
+ * @summary Replace the database with a local backup file
+ */
+export const RestoreLocalBackupParams = zod.object({
+  filename: zod.coerce
+    .string()
+    .describe("A .sql file name in the local backup folder."),
+});
+
+export const RestoreLocalBackupResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
  * Reports whether every table in the database is classified in backup-registry.ts. Coverage below 100% means a table is unaccounted for, and POST /admin/update refuses to run in that state. Note that excluded tables are still present in the dump file - excluded means "not required to be registered", not "kept out of backups".
  * @summary Backup coverage audit
  */

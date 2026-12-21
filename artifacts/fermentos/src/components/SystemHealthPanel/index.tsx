@@ -65,7 +65,17 @@ export function SystemHealthPanel({ onGoToBackups }: { onGoToBackups: () => void
               >
                 {stats.temperatureCelsius.toFixed(1)}°C
               </div>
-              <Progress percent={(stats.temperatureCelsius / 85) * 100} color="bg-green-500" />
+              <Progress
+                percent={(stats.temperatureCelsius / 85) * 100}
+                escalate={false}
+                color={
+                  status.temperature.status === "critical"
+                    ? "bg-destructive"
+                    : status.temperature.status === "warning"
+                      ? "bg-amber-500"
+                      : "bg-green-500"
+                }
+              />
               <div className="text-xs text-muted-foreground">{status.temperature.headline}</div>
             </div>
           </ResourceStatusCard>

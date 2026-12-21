@@ -54,6 +54,9 @@ export type LiveDeviceState = {
 };
 
 const live = new Map<number, LiveDeviceState>();
+// Bumped by forgetDevice, so a poll that was already running when a device
+// was disabled, edited or deleted drops its result instead of reviving it.
+const epochs = new Map<number, number>();
 const lastStateWrite = new Map<number, number>();
 /** Keyed by probe sensor deviceKey. */
 const lastProbeLog = new Map<string, number>();
@@ -93,6 +96,7 @@ export function noteControlProbe(deviceId: number, controlProbeId: number | null
  * The probe-log throttle is kept, so editing a device doesn't log an extra reading.
  */
 export function forgetDevice(deviceId: number): void {
+  epochs.set(deviceId, (epochs.get(deviceId) ?? 0) + 1);
   live.delete(deviceId);
   lastStateWrite.delete(deviceId);
 }
@@ -169,7 +173,10 @@ async function pollDevice(device: OutputDevice, now: number): Promise<void> {
     ison: null, hasRelay: null, tempC: null, probes: [], controlProbeId: null, rssi: null, uptimeSec: null, isPill: false,
     pillMode: null, at: null, failures: 0, lastError: null,
   };
+  const epoch = epochs.get(device.id);
+  const forgotten = () => epochs.get(device.id) !== epoch;
   const result = await getShellyStatus(device);
+  if (forgotten()) return;
 
   if (!result.ok) {
     const next = { ...prev, failures: prev.failures + 1, lastError: result.reason };
@@ -209,6 +216,7 @@ async function pollDevice(device: OutputDevice, now: number): Promise<void> {
   }
   const control = controlProbe(probes, device.controlProbeId);
   const tempC = control?.tempC ?? null;
+  if (forgotten()) return;
   live.set(device.id, {
     ison, hasRelay, tempC, probes, controlProbeId: control?.id ?? null, rssi, uptimeSec, isPill, pillMode,
     at: new Date(now), failures: 0, lastError: null,

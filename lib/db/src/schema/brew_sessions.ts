@@ -1,4 +1,4 @@
-import { pgTable, serial, text, real, integer, boolean, timestamp, date, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, real, integer, boolean, timestamp, date, jsonb, index } from "drizzle-orm/pg-core";
 import { recipesTable, recipeVariantEnum, type RecipeWater, type ingredientTypeEnum, type ingredientUseEnum, type stepPhaseEnum } from "./recipes";
 
 /**
@@ -176,7 +176,7 @@ export const fermentationReadingsTable = pgTable("fermentation_readings", {
    * imports this file, and a dangling id after a sensor is deleted is harmless.
    */
   sensorDeviceId: integer("sensor_device_id"),
-});
+}, (t) => [index("fermentation_readings_session_reading_idx").on(t.brewSessionId, t.readingAt)]);
 
 export type FermentationReading = typeof fermentationReadingsTable.$inferSelect;
 

@@ -541,12 +541,27 @@ router.get("/sudoers-line", (_req, res) => {
   res.type("text/plain").send(SUDOERS_LINE);
 });
 
+/** Why a restart or reboot must wait: an update or rollback holds the lock, or HTTPS is changing. */
+function maintenanceBusy(): { error: string } | null {
+  const lock = getLockState();
+  if (lock && !lock.stale) return lockBusyBody(lock);
+  return httpsJobBusyBody();
+}
+
 // POST /api/admin/restart-service
 // Restart just the fermentos systemd service (no full host reboot). Used when
 // new code is on disk but the running process is older — see `restartPending`
 // on the version endpoint.
 router.post("/restart-service", (req, res) => {
   req.log.warn("Service restart requested");
+
+  // A restart kills the service's whole cgroup, detached update.sh included,
+  // which can leave a half-built update. In Docker the exit ends an HTTPS job.
+  const busy = maintenanceBusy();
+  if (busy) {
+    res.status(409).json(busy);
+    return;
+  }
 
   if (IS_DOCKER) {
     // In Docker there is no systemd. Exit cleanly and rely on the container's
@@ -919,6 +934,11 @@ router.post("/reboot", (req, res) => {
 
   if (IS_DOCKER) {
     res.status(409).json({ error: "Host reboot is not available in Docker." });
+    return;
+  }
+  const busy = maintenanceBusy();
+  if (busy) {
+    res.status(409).json(busy);
     return;
   }
 

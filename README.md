@@ -1044,7 +1044,7 @@ hides everything in it: hide Telemetry and the "fermentation may be complete"
 prompt goes with it. **Reset to default** puts everything back.
 
 **Settings → System → Power** has **Restart App** and, on a bare-metal install,
-**Reboot Host**.
+**Reboot Host**. Both wait while an update, rollback or HTTPS change is running.
 
 ---
 
@@ -2250,7 +2250,8 @@ longer the default, so point `localPath` back at it if you want them in one plac
 
 Update and rollback are for bare-metal/systemd installs (Docker updates by
 rebuilding the image). In Docker, `version` and `restart-service` still work,
-and `rollback` and `reboot` return `409`.
+and `rollback` and `reboot` return `409`. `restart-service` and `reboot` also return
+`409` while an update, rollback or HTTPS change is running.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|

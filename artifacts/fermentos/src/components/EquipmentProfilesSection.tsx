@@ -208,7 +208,7 @@ export function EquipmentProfilesSection() {
                 </div>
                 {p.notes && <p className="text-xs text-muted-foreground mt-1">{p.notes}</p>}
               </div>
-              <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+              <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
                 {!p.isDefault && (
                   <button title="Make default" onClick={() => update.mutate({ id: p.id, data: { isDefault: true } })} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded">
                     <Star className="w-3.5 h-3.5" />

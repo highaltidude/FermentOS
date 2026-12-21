@@ -275,7 +275,7 @@ function StepRow({
         </div>
         <p className="text-sm whitespace-pre-wrap break-words">{step.body}</p>
       </div>
-      <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+      <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <button onClick={startEdit} className="text-muted-foreground hover:text-foreground p-1">
           <Pencil className="w-3.5 h-3.5" />
         </button>
@@ -526,7 +526,7 @@ function IngredientRow({ recipeId, ing, recipeVariants, onDelete }: {
         )}
         {ing.notes && <p className="text-xs text-muted-foreground break-words">{ing.notes}</p>}
       </div>
-      <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+      <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <button onClick={() => setEditing(true)} className="text-muted-foreground hover:text-foreground p-1" aria-label="Edit ingredient">
           <Pencil className="w-3.5 h-3.5" />
         </button>

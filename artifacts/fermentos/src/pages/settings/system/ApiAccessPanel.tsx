@@ -253,7 +253,7 @@ export function ApiAccessPanel() {
                 </div>
                 <button
                   onClick={() => handleDelete(t)}
-                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 text-muted-foreground hover:text-destructive transition-colors"
+                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 p-1 text-muted-foreground hover:text-destructive transition-colors"
                   title="Revoke token"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

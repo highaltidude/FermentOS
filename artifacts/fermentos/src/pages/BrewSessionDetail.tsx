@@ -784,7 +784,7 @@ export default function BrewSessionDetail() {
                       </button>
                       <button
                         onClick={handlePhotoDelete}
-                        className="absolute top-2 right-2 p-1.5 bg-background/80 backdrop-blur-sm rounded-full text-destructive hover:bg-destructive hover:text-white transition-colors opacity-0 group-hover:opacity-100"
+                        className="absolute top-2 right-2 p-1.5 bg-background/80 backdrop-blur-sm rounded-full text-destructive hover:bg-destructive hover:text-white transition-colors sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                         title="Remove photo"
                       >
                         <ImageOff className="w-3.5 h-3.5" />
@@ -891,7 +891,7 @@ export default function BrewSessionDetail() {
                             <button
                               onClick={() => deleteStatusLogMutation.mutate({ id: entry.id })}
                               disabled={deleteStatusLogMutation.isPending}
-                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1543,7 +1543,7 @@ export default function BrewSessionDetail() {
                                     <span className={cn("text-muted-foreground text-xs truncate", src !== "manual" && "font-mono")}>{reading.notes}</span>
                                   )}
                                 </div>
-                                <button onClick={() => deleteReadingMutation.mutate({ id: reading.id })} className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-destructive hover:text-destructive/80 transition-opacity mt-0.5">
+                                <button onClick={() => deleteReadingMutation.mutate({ id: reading.id })} className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-destructive hover:text-destructive/80 transition-opacity mt-0.5">
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>

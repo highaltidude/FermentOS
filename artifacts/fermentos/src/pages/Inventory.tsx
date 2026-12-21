@@ -365,7 +365,7 @@ export default function Inventory() {
                       {item.notes && <span className="truncate">{item.notes}</span>}
                     </div>
                   </div>
-                  <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button onClick={() => startEdit(item)} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded">
                       <Pencil className="w-3.5 h-3.5" />
                     </button>

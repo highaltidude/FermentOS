@@ -115,7 +115,7 @@ function ProbeRow({ probe, index, sensor, unit, brewPicker, controlBusy, onContr
           {sensor && (
             <button
               type="button"
-              className="sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
+              className="sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
               onClick={() => { setName(sensor.device.deviceName); setEditing(true); }}
               title="Rename probe, e.g. Wort or Ambient"
             >
@@ -302,7 +302,7 @@ export function ShellyPanel() {
                         {d.model && <span className="text-xs text-muted-foreground">· {d.model}</span>}
                         <button
                           type="button"
-                          className="sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
+                          className="sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
                           onClick={() => { setEditingId(d.id); setEditName(d.name); }}
                           title="Rename device"
                         >

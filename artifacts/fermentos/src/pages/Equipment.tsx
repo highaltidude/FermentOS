@@ -295,7 +295,7 @@ export default function Equipment() {
                     </div>
                     {item.notes && <p className="text-xs text-muted-foreground mt-1">{item.notes}</p>}
                   </div>
-                  <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                  <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
                     <button onClick={() => startEdit(item)} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded">
                       <Pencil className="w-3.5 h-3.5" />
                     </button>

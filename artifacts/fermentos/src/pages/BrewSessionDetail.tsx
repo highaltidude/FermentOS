@@ -394,7 +394,7 @@ export default function BrewSessionDetail() {
       const compressed = await compressImage(file);
       const formData = new FormData();
       formData.append("photo", compressed, "photo.jpg");
-      const res = await fetch(`/api/brew-sessions/${id}/photo`, { method: "POST", body: formData });
+      const res = await fetch(`${import.meta.env.BASE_URL}api/brew-sessions/${id}/photo`, { method: "POST", body: formData });
       if (!res.ok) {
         const msg = await res.text().catch(() => "");
         throw new Error(`Server returned ${res.status}${msg ? `: ${msg}` : ""}`);
@@ -412,7 +412,7 @@ export default function BrewSessionDetail() {
   const handlePhotoDelete = async () => {
     if (!confirm("Remove this photo?")) return;
     try {
-      const res = await fetch(`/api/brew-sessions/${id}/photo`, { method: "DELETE" });
+      const res = await fetch(`${import.meta.env.BASE_URL}api/brew-sessions/${id}/photo`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
       qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
       toast({ title: "Photo removed" });
@@ -777,7 +777,7 @@ export default function BrewSessionDetail() {
                         title="Click to view full size"
                       >
                         <img
-                          src={`/api/uploads/sessions/${session.photoPath}`}
+                          src={`${import.meta.env.BASE_URL}api/uploads/sessions/${session.photoPath}`}
                           alt="Brew session photo"
                           className="w-full object-cover max-h-64 cursor-zoom-in"
                         />
@@ -1597,7 +1597,7 @@ export default function BrewSessionDetail() {
             <X className="w-5 h-5" />
           </button>
           <img
-            src={`/api/uploads/sessions/${session.photoPath}`}
+            src={`${import.meta.env.BASE_URL}api/uploads/sessions/${session.photoPath}`}
             alt="Brew session photo"
             className="max-w-full max-h-full object-contain rounded shadow-2xl"
             onClick={(e) => e.stopPropagation()}

@@ -7,7 +7,7 @@ const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
 async function checkForUpdate(): Promise<{ updateAvailable: boolean; hash: string; message: string } | null> {
   try {
-    const res = await fetch("/api/admin/version");
+    const res = await fetch(`${import.meta.env.BASE_URL}api/admin/version`);
     if (!res.ok) return null;
     return await res.json();
   } catch {

@@ -2323,6 +2323,114 @@ export interface NotificationTestResult {
   error?: string | null;
 }
 
+export interface OkResponse {
+  ok: boolean;
+}
+
+export type BackupSchedule =
+  (typeof BackupSchedule)[keyof typeof BackupSchedule];
+
+export const BackupSchedule = {
+  none: "none",
+  daily: "daily",
+  weekly: "weekly",
+} as const;
+
+/**
+ * Where to back up to right before a software update, if anywhere.
+ */
+export type BackupBeforeUpdate =
+  (typeof BackupBeforeUpdate)[keyof typeof BackupBeforeUpdate];
+
+export const BackupBeforeUpdate = {
+  none: "none",
+  sftp: "sftp",
+  local: "local",
+} as const;
+
+export type BackupTarget = (typeof BackupTarget)[keyof typeof BackupTarget];
+
+export const BackupTarget = {
+  sftp: "sftp",
+  local: "local",
+} as const;
+
+/**
+ * Saved SFTP details; any may be missing until first saved.
+ */
+export interface SftpSettings {
+  host?: string;
+  port?: number;
+  username?: string;
+  /** Masked in responses when one is saved. */
+  password?: string;
+  remotePath?: string;
+  /** Start of each backup file's name. */
+  prefix?: string;
+}
+
+export interface BackupSettings {
+  sftp: SftpSettings;
+  schedule: BackupSchedule;
+  /** Folder local backups are written to. */
+  localPath?: string;
+  /** Days to keep backups; 0 keeps them forever. */
+  retentionDays?: number;
+  backupBeforeUpdate?: BackupBeforeUpdate;
+}
+
+/**
+ * @nullable
+ */
+export type BackupRunStatusLastResult =
+  | (typeof BackupRunStatusLastResult)[keyof typeof BackupRunStatusLastResult]
+  | null;
+
+export const BackupRunStatusLastResult = {
+  success: "success",
+  error: "error",
+} as const;
+
+export interface BackupRunStatus {
+  /** @nullable */
+  lastRun: string | null;
+  /** @nullable */
+  lastResult: BackupRunStatusLastResult;
+  /** @nullable */
+  lastMessage: string | null;
+  /**
+   * When the last successful backup finished; missing on statuses saved before it was recorded.
+   * @nullable
+   */
+  lastSuccess?: string | null;
+}
+
+export interface BackupConfigResponse {
+  config: BackupSettings;
+  status: BackupRunStatus;
+}
+
+export interface SetBackupConfigBody {
+  sftp?: SftpSettings;
+  schedule?: BackupSchedule;
+  localPath?: string;
+  retentionDays?: number;
+  backupBeforeUpdate?: BackupBeforeUpdate;
+}
+
+export interface TestBackupConnectionBody {
+  sftp?: SftpSettings;
+}
+
+export interface RunBackupBody {
+  target?: BackupTarget;
+}
+
+export interface BackupResult {
+  ok: boolean;
+  message: string;
+}
+
 export interface BackupAuditResult {
   totalTables: number;
   backedUp: string[];

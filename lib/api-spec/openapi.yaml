@@ -1846,6 +1846,89 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationTestResult"
 
+  /backup/config:
+    get:
+      operationId: getBackupConfig
+      tags: [backup]
+      summary: Backup settings and the last run
+      description: The SFTP password comes back masked when one is saved.
+      responses:
+        "200":
+          description: Settings and status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupConfigResponse"
+    put:
+      operationId: setBackupConfig
+      tags: [backup]
+      summary: Save backup settings
+      description: >-
+        Any field left out keeps its saved value, so one setting can be saved
+        on its own. A masked password keeps the saved one. Retention is
+        clamped to 0-60 days (0 keeps backups forever).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetBackupConfigBody"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /backup/test:
+    post:
+      operationId: testBackupConnection
+      tags: [backup]
+      summary: Try connecting to the SFTP server
+      description: >-
+        Uses the details in the body over the saved ones, so a form can be
+        checked before it's saved. A failed connection is still a 200, with
+        ok false and the reason.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestBackupConnectionBody"
+      responses:
+        "200":
+          description: Whether it connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+
+  /backup/run:
+    post:
+      operationId: runBackup
+      tags: [backup]
+      summary: Back up the database now
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunBackupBody"
+      responses:
+        "200":
+          description: Backup written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+        "500":
+          description: The backup failed; message says why
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+
   /backup/audit:
     get:
       operationId: getBackupAudit
@@ -5926,6 +6009,127 @@ components:
           type: string
           nullable: true
       required: [ok]
+
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
+
+    BackupSchedule:
+      type: string
+      enum: [none, daily, weekly]
+
+    BackupBeforeUpdate:
+      type: string
+      enum: [none, sftp, local]
+      description: Where to back up to right before a software update, if anywhere.
+
+    BackupTarget:
+      type: string
+      enum: [sftp, local]
+
+    SftpSettings:
+      type: object
+      description: Saved SFTP details; any may be missing until first saved.
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        username:
+          type: string
+        password:
+          type: string
+          description: Masked in responses when one is saved.
+        remotePath:
+          type: string
+        prefix:
+          type: string
+          description: Start of each backup file's name.
+
+    BackupSettings:
+      type: object
+      properties:
+        sftp:
+          $ref: "#/components/schemas/SftpSettings"
+        schedule:
+          $ref: "#/components/schemas/BackupSchedule"
+        localPath:
+          type: string
+          description: Folder local backups are written to.
+        retentionDays:
+          type: integer
+          description: Days to keep backups; 0 keeps them forever.
+        backupBeforeUpdate:
+          $ref: "#/components/schemas/BackupBeforeUpdate"
+      required: [sftp, schedule]
+
+    BackupRunStatus:
+      type: object
+      properties:
+        lastRun:
+          type: string
+          format: date-time
+          nullable: true
+        lastResult:
+          type: string
+          enum: [success, error]
+          nullable: true
+        lastMessage:
+          type: string
+          nullable: true
+        lastSuccess:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the last successful backup finished; missing on statuses saved before it was recorded.
+      required: [lastRun, lastResult, lastMessage]
+
+    BackupConfigResponse:
+      type: object
+      properties:
+        config:
+          $ref: "#/components/schemas/BackupSettings"
+        status:
+          $ref: "#/components/schemas/BackupRunStatus"
+      required: [config, status]
+
+    SetBackupConfigBody:
+      type: object
+      properties:
+        sftp:
+          $ref: "#/components/schemas/SftpSettings"
+        schedule:
+          $ref: "#/components/schemas/BackupSchedule"
+        localPath:
+          type: string
+        retentionDays:
+          type: integer
+        backupBeforeUpdate:
+          $ref: "#/components/schemas/BackupBeforeUpdate"
+
+    TestBackupConnectionBody:
+      type: object
+      properties:
+        sftp:
+          $ref: "#/components/schemas/SftpSettings"
+
+    RunBackupBody:
+      type: object
+      properties:
+        target:
+          $ref: "#/components/schemas/BackupTarget"
+
+    BackupResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+      required: [ok, message]
 
     BackupAuditResult:
       type: object

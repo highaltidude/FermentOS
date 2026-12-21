@@ -24,6 +24,8 @@ import type {
   AuthMe,
   AuthUser,
   BackupAuditResult,
+  BackupConfigResponse,
+  BackupResult,
   BeerStyle,
   BeerXmlParseError,
   BeerXmlParseResult,
@@ -98,6 +100,7 @@ import type {
   LoginBody,
   NotificationSettings,
   NotificationTestResult,
+  OkResponse,
   OutputDevice,
   ProbeOutputDeviceBody,
   ProbeOutputDeviceResult,
@@ -110,11 +113,13 @@ import type {
   RecipeWithIngredients,
   ReorderRecipeStepsBody,
   ResetPasswordBody,
+  RunBackupBody,
   RunFlowResult,
   SensorDevice,
   SensorDeviceWithStatus,
   SensorReading,
   SetApiAuthRequiredBody,
+  SetBackupConfigBody,
   SetBrewTempSensorBody,
   SetOutputDeviceRelayBody,
   SetSensorRoleBody,
@@ -130,6 +135,7 @@ import type {
   TapSettings,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
+  TestBackupConnectionBody,
   TimezoneBody,
   TimezoneResponse,
   UnitSystemBody,
@@ -8077,6 +8083,366 @@ export const useSendTestNotification = <
   TContext
 > => {
   return useMutation(getSendTestNotificationMutationOptions(options));
+};
+
+export const getGetBackupConfigUrl = () => {
+  return `/api/backup/config`;
+};
+
+/**
+ * The SFTP password comes back masked when one is saved.
+ * @summary Backup settings and the last run
+ */
+export const getBackupConfig = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupConfigResponse> => {
+  return customFetch<BackupConfigResponse>(getGetBackupConfigUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBackupConfigQueryKey = () => {
+  return [`/api/backup/config`] as const;
+};
+
+export const getGetBackupConfigQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBackupConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBackupConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetBackupConfigQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBackupConfig>>> = ({
+    signal,
+  }) => getBackupConfig({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBackupConfig>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBackupConfigQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBackupConfig>>
+>;
+export type GetBackupConfigQueryError = ErrorType<unknown>;
+
+/**
+ * The SFTP password comes back masked when one is saved.
+ * @summary Backup settings and the last run
+ */
+export function useGetBackupConfig<
+  TData = Awaited<ReturnType<typeof getBackupConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBackupConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBackupConfigQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetBackupConfigUrl = () => {
+  return `/api/backup/config`;
+};
+
+/**
+ * Any field left out keeps its saved value, so one setting can be saved on its own. A masked password keeps the saved one. Retention is clamped to 0-60 days (0 keeps backups forever).
+ * @summary Save backup settings
+ */
+export const setBackupConfig = async (
+  setBackupConfigBody: SetBackupConfigBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getSetBackupConfigUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(setBackupConfigBody),
+  });
+};
+
+export const getSetBackupConfigMutationKey = () => ["setBackupConfig"] as const;
+
+export const getSetBackupConfigMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBackupConfig>>,
+    TError,
+    SetBackupConfigMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setBackupConfig>>,
+  TError,
+  SetBackupConfigMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetBackupConfigMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setBackupConfig>>,
+    SetBackupConfigMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setBackupConfig(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetBackupConfigMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setBackupConfig>>
+>;
+export type SetBackupConfigMutationBody = BodyType<SetBackupConfigBody>;
+export type SetBackupConfigMutationError = ErrorType<unknown>;
+export type SetBackupConfigMutationVariables = {
+  data: BodyType<SetBackupConfigBody>;
+};
+
+/**
+ * Any field left out keeps its saved value, so one setting can be saved on its own. A masked password keeps the saved one. Retention is clamped to 0-60 days (0 keeps backups forever).
+ * @summary Save backup settings
+ */
+export const useSetBackupConfig = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBackupConfig>>,
+    TError,
+    SetBackupConfigMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setBackupConfig>>,
+  TError,
+  SetBackupConfigMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetBackupConfigMutationOptions(options));
+};
+
+export const getTestBackupConnectionUrl = () => {
+  return `/api/backup/test`;
+};
+
+/**
+ * Uses the details in the body over the saved ones, so a form can be checked before it's saved. A failed connection is still a 200, with ok false and the reason.
+ * @summary Try connecting to the SFTP server
+ */
+export const testBackupConnection = async (
+  testBackupConnectionBody?: TestBackupConnectionBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getTestBackupConnectionUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(testBackupConnectionBody),
+  });
+};
+
+export const getTestBackupConnectionMutationKey = () =>
+  ["testBackupConnection"] as const;
+
+export const getTestBackupConnectionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testBackupConnection>>,
+    TError,
+    TestBackupConnectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testBackupConnection>>,
+  TError,
+  TestBackupConnectionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTestBackupConnectionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testBackupConnection>>,
+    TestBackupConnectionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return testBackupConnection(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TestBackupConnectionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof testBackupConnection>>
+>;
+export type TestBackupConnectionMutationBody =
+  BodyType<TestBackupConnectionBody> | undefined;
+export type TestBackupConnectionMutationError = ErrorType<unknown>;
+export type TestBackupConnectionMutationVariables = {
+  data?: BodyType<TestBackupConnectionBody>;
+};
+
+/**
+ * Uses the details in the body over the saved ones, so a form can be checked before it's saved. A failed connection is still a 200, with ok false and the reason.
+ * @summary Try connecting to the SFTP server
+ */
+export const useTestBackupConnection = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testBackupConnection>>,
+    TError,
+    TestBackupConnectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof testBackupConnection>>,
+  TError,
+  TestBackupConnectionMutationVariables,
+  TContext
+> => {
+  return useMutation(getTestBackupConnectionMutationOptions(options));
+};
+
+export const getRunBackupUrl = () => {
+  return `/api/backup/run`;
+};
+
+/**
+ * @summary Back up the database now
+ */
+export const runBackup = async (
+  runBackupBody?: RunBackupBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getRunBackupUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(runBackupBody),
+  });
+};
+
+export const getRunBackupMutationKey = () => ["runBackup"] as const;
+
+export const getRunBackupMutationOptions = <
+  TError = ErrorType<BackupResult>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runBackup>>,
+    TError,
+    RunBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runBackup>>,
+  TError,
+  RunBackupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRunBackupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runBackup>>,
+    RunBackupMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return runBackup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runBackup>>
+>;
+export type RunBackupMutationBody = BodyType<RunBackupBody> | undefined;
+export type RunBackupMutationError = ErrorType<BackupResult>;
+export type RunBackupMutationVariables = { data?: BodyType<RunBackupBody> };
+
+/** @summary Back up the database now */
+export const useRunBackup = <
+  TError = ErrorType<BackupResult>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runBackup>>,
+    TError,
+    RunBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runBackup>>,
+  TError,
+  RunBackupMutationVariables,
+  TContext
+> => {
+  return useMutation(getRunBackupMutationOptions(options));
 };
 
 export const getGetBackupAuditUrl = () => {

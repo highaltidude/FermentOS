@@ -6874,6 +6874,137 @@ export const SendTestNotificationResponse = zod.object({
 });
 
 /**
+ * The SFTP password comes back masked when one is saved.
+ * @summary Backup settings and the last run
+ */
+export const GetBackupConfigResponse = zod.object({
+  config: zod.object({
+    sftp: zod
+      .object({
+        host: zod.string().optional(),
+        port: zod.int().optional(),
+        username: zod.string().optional(),
+        password: zod
+          .string()
+          .optional()
+          .describe("Masked in responses when one is saved."),
+        remotePath: zod.string().optional(),
+        prefix: zod
+          .string()
+          .optional()
+          .describe("Start of each backup file's name."),
+      })
+      .describe("Saved SFTP details; any may be missing until first saved."),
+    schedule: zod.enum(["none", "daily", "weekly"]),
+    localPath: zod
+      .string()
+      .optional()
+      .describe("Folder local backups are written to."),
+    retentionDays: zod
+      .int()
+      .optional()
+      .describe("Days to keep backups; 0 keeps them forever."),
+    backupBeforeUpdate: zod
+      .enum(["none", "sftp", "local"])
+      .optional()
+      .describe(
+        "Where to back up to right before a software update, if anywhere.",
+      ),
+  }),
+  status: zod.object({
+    lastRun: zod.iso.datetime({ offset: true }).nullable(),
+    lastResult: zod
+      .union([zod.literal("success"), zod.literal("error"), zod.literal(null)])
+      .nullable(),
+    lastMessage: zod.string().nullable(),
+    lastSuccess: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe(
+        "When the last successful backup finished; missing on statuses saved before it was recorded.",
+      ),
+  }),
+});
+
+/**
+ * Any field left out keeps its saved value, so one setting can be saved on its own. A masked password keeps the saved one. Retention is clamped to 0-60 days (0 keeps backups forever).
+ * @summary Save backup settings
+ */
+export const SetBackupConfigBody = zod.object({
+  sftp: zod
+    .object({
+      host: zod.string().optional(),
+      port: zod.int().optional(),
+      username: zod.string().optional(),
+      password: zod
+        .string()
+        .optional()
+        .describe("Masked in responses when one is saved."),
+      remotePath: zod.string().optional(),
+      prefix: zod
+        .string()
+        .optional()
+        .describe("Start of each backup file's name."),
+    })
+    .optional()
+    .describe("Saved SFTP details; any may be missing until first saved."),
+  schedule: zod.enum(["none", "daily", "weekly"]).optional(),
+  localPath: zod.string().optional(),
+  retentionDays: zod.int().optional(),
+  backupBeforeUpdate: zod
+    .enum(["none", "sftp", "local"])
+    .optional()
+    .describe(
+      "Where to back up to right before a software update, if anywhere.",
+    ),
+});
+
+export const SetBackupConfigResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * Uses the details in the body over the saved ones, so a form can be checked before it's saved. A failed connection is still a 200, with ok false and the reason.
+ * @summary Try connecting to the SFTP server
+ */
+export const TestBackupConnectionBody = zod.object({
+  sftp: zod
+    .object({
+      host: zod.string().optional(),
+      port: zod.int().optional(),
+      username: zod.string().optional(),
+      password: zod
+        .string()
+        .optional()
+        .describe("Masked in responses when one is saved."),
+      remotePath: zod.string().optional(),
+      prefix: zod
+        .string()
+        .optional()
+        .describe("Start of each backup file's name."),
+    })
+    .optional()
+    .describe("Saved SFTP details; any may be missing until first saved."),
+});
+
+export const TestBackupConnectionResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Back up the database now
+ */
+export const RunBackupBody = zod.object({
+  target: zod.enum(["sftp", "local"]).optional(),
+});
+
+export const RunBackupResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
  * Reports whether every table in the database is classified in backup-registry.ts. Coverage below 100% means a table is unaccounted for, and POST /admin/update refuses to run in that state. Note that excluded tables are still present in the dump file - excluded means "not required to be registered", not "kept out of backups".
  * @summary Backup coverage audit
  */

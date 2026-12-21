@@ -49,7 +49,7 @@ export function InventoryEnforcementPanel() {
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3 p-3 rounded-md border border-border bg-background">
         <div className="space-y-0.5">
-          <div className="text-sm font-medium text-foreground">Require ingredients to start a brew</div>
+          <div id="inventory-enforcement-label" className="text-sm font-medium text-foreground">Require ingredients to start a brew</div>
           <div className="text-xs text-muted-foreground">
             When enabled, starting a brew session linked to a recipe will check that all ingredients are on hand and deduct them. Sessions without a linked recipe are unaffected.
           </div>
@@ -57,6 +57,7 @@ export function InventoryEnforcementPanel() {
         <button
           type="button"
           role="switch"
+          aria-labelledby="inventory-enforcement-label"
           aria-checked={enabled}
           disabled={saving}
           onClick={() => handleToggle(!enabled)}

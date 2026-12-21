@@ -121,7 +121,7 @@ export function FermentTempPanel() {
       </div>
       <div className="flex items-start justify-between gap-3 p-3 rounded-md border border-border bg-background">
         <div className="space-y-0.5">
-          <div className="text-sm font-medium text-foreground">Auto-advance to Conditioning</div>
+          <div id="auto-conditioning-label" className="text-sm font-medium text-foreground">Auto-advance to Conditioning</div>
           <div className="text-xs text-muted-foreground">
             Global default — automatically move fermenting sessions to conditioning once they have attenuated and gravity has been stable for 24+ hours. Checked in the background every 5 minutes; needs an assigned sensor. Can be overridden per-brew.
           </div>
@@ -129,6 +129,7 @@ export function FermentTempPanel() {
         <button
           type="button"
           role="switch"
+          aria-labelledby="auto-conditioning-label"
           aria-checked={autoConditioning}
           disabled={saving}
           onClick={() => handleAutoConditioningChange(!autoConditioning)}

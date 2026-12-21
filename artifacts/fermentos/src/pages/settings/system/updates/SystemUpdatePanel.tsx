@@ -135,13 +135,15 @@ export function SystemUpdatePanel() {
 
   const startPolling = useCallback(() => {
     stopPolling();
-    pollRef.current = setInterval(async () => {
+    const id: ReturnType<typeof setInterval> = setInterval(async () => {
       // Two parallel probes: log progress and version. Both can fail when the
       // service is mid-restart — that's the signal we use to flip to "restarting".
       const [logRes, verRes] = await Promise.allSettled([
         fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject(new Error(`HTTP ${r.status}`))),
         fetch(`${BASE}api/admin/version`).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject(new Error(`HTTP ${r.status}`))),
       ]);
+      // Polling stopped (or moved on to verifying) while this tick waited.
+      if (pollRef.current !== id) return;
 
       if (logRes.status === "fulfilled" && logRes.value.log) {
         const tail = logRes.value.log.split("\n").slice(-30).join("\n");
@@ -174,6 +176,10 @@ export function SystemUpdatePanel() {
           setStep(5);
           setStepLabel("Verifying server is ready…");
           setPhase("verifying");
+          // From here one verify loop takes over: stop the 2 s ticks so they
+          // can't start another. stopPolling() still aborts the loop.
+          clearInterval(id);
+          pollRef.current = null;
           // Poll until lock is clear before showing Reload now
           verifyAbortRef.current = false;
           (async () => {
@@ -234,6 +240,7 @@ export function SystemUpdatePanel() {
         );
       }
     }, 2000);
+    pollRef.current = id;
   }, []);
 
   const handleReloadNow = () => {
@@ -368,13 +375,14 @@ export function SystemUpdatePanel() {
       setStep(5);
       setStepLabel("Restarting service");
       stopPolling();
-      pollRef.current = setInterval(async () => {
+      const id: ReturnType<typeof setInterval> = setInterval(async () => {
         // Pull the update.log tail too — the restart command now appends its
         // own stderr there, so a missing-sudoers failure shows up live.
         const [logRes, verRes] = await Promise.allSettled([
           fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject(new Error(`HTTP ${r.status}`))),
           fetch(`${BASE}api/admin/version`, { cache: "no-store" }).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject(new Error(`HTTP ${r.status}`))),
         ]);
+        if (pollRef.current !== id) return;
         if (logRes.status === "fulfilled" && logRes.value.log) {
           setLogTail(logRes.value.log.split("\n").slice(-30).join("\n"));
         }
@@ -404,6 +412,7 @@ export function SystemUpdatePanel() {
           );
         }
       }, 2000);
+      pollRef.current = id;
     } catch (e) {
       setPhase("error");
       setErrorMsg(e instanceof Error ? e.message : String(e));

@@ -29,6 +29,7 @@ import { copyText } from "@/lib/clipboard";
 export function SystemUpdatePanel() {
   const { toast } = useToast();
   const [version, setVersion] = useState<VersionInfo | null>(null);
+  const [versionError, setVersionError] = useState<string | null>(null);
   const [phase, setPhase] = useState<UpdatePhase>("idle");
   const [checking, setChecking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -77,8 +78,16 @@ export function SystemUpdatePanel() {
     setChecking(true);
     try {
       const res = await fetch(`${BASE}api/admin/version`);
-      if (res.ok) setVersion(await res.json() as VersionInfo);
-    } catch { /* ignore */ } finally {
+      if (res.ok) {
+        setVersion(await res.json() as VersionInfo);
+        setVersionError(null);
+      } else {
+        const body = await res.json().catch(() => null) as { error?: string } | null;
+        setVersionError(body?.error || `The server answered ${res.status}.`);
+      }
+    } catch {
+      setVersionError("Can't reach FermentOS.");
+    } finally {
       setChecking(false);
     }
   }, []);
@@ -418,6 +427,21 @@ export function SystemUpdatePanel() {
       setErrorMsg(e instanceof Error ? e.message : String(e));
     }
   };
+
+  if (!version && versionError) {
+    return (
+      <div className="flex items-start gap-2 text-sm rounded-md border border-destructive/30 bg-destructive/10 text-destructive p-3">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <div className="font-medium">Couldn't check the installed version</div>
+          <div className="text-xs opacity-80 break-words mt-0.5">{versionError}</div>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchVersion()} disabled={checking}>
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!version) {
     return <div className="space-y-2">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-9 rounded-md" />)}</div>;

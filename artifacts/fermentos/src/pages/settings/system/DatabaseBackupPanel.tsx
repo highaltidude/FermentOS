@@ -66,7 +66,7 @@ export function DatabaseBackupPanel() {
   const [restoringFile, setRestoringFile] = useState<string | null>(null);
   // Generated hook (see the API change workflow); the Updates panel reads the same query, so
   // TanStack Query serves both callers from one request.
-  const { data: audit = null, isFetching: auditLoading, refetch: refetchAudit } = useGetBackupAudit();
+  const { data: audit = null, isFetching: auditLoading, isError: auditFailed, refetch: refetchAudit } = useGetBackupAudit();
 
   const loadConfig = useCallback(async () => {
     try {
@@ -502,7 +502,12 @@ export function DatabaseBackupPanel() {
           </Button>
         </div>
 
-        {audit === null ? (
+        {audit === null && auditFailed && !auditLoading ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <span>Couldn't load the backup audit.</span>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => void refetchAudit()}>Retry</Button>
+          </div>
+        ) : audit === null ? (
           <div className="space-y-1">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-7 rounded-md" />)}</div>
         ) : (
           <div className="space-y-3">

@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.23.0-beta1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.22.1-beta1...fermentos-v1.23.0-beta1) (2026-12-21)
+
+
+### Features
+
+* **kegerator:** tap cards show the beer's rating as stars ([d44c754](https://github.com/highaltidude/FermentOS/commit/d44c7548fb18a732a1c9b39044b0ceabcd4fcfe4))
+
+
+### Bug Fixes
+
+* **admin:** Restart App and Reboot Host wait while an update, rollback or HTTPS change is running ([b681a38](https://github.com/highaltidude/FermentOS/commit/b681a385c7243fa59f9761e29186d703e15d056c)), refs [#287](https://github.com/highaltidude/FermentOS/issues/287)
+* **admin:** rollback on Docker explains that it isn't available instead of saying the commit is missing ([51e59df](https://github.com/highaltidude/FermentOS/commit/51e59df61a3e7931b1d5c1af4c7de92d3b6db6aa)), refs [#287](https://github.com/highaltidude/FermentOS/issues/287)
+* **boil:** overlapping boil-timer changes no longer send duplicate or early boil alerts ([796a380](https://github.com/highaltidude/FermentOS/commit/796a380ebdc111fd7a29daeb7a38b780b4388206)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **flows:** flow on/off switches are named after their flow for screen readers ([bd58c8a](https://github.com/highaltidude/FermentOS/commit/bd58c8a263515ca933199fd5afd917a66cfc555b)), refs [#288](https://github.com/highaltidude/FermentOS/issues/288)
+* **flows:** the thermostat's Min. off field shows the 5-minute rest set when switching to Cool ([9da51d1](https://github.com/highaltidude/FermentOS/commit/9da51d16953179f5de84576c5723c0f115ddbbbe)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **health:** the temperature bar's colour matches the temperature status ([d6fb658](https://github.com/highaltidude/FermentOS/commit/d6fb658f9efa0361112e9c51da533a301844a9ef)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **layout:** the theme and sign-out buttons clear the iPhone notch in the installed app ([1651130](https://github.com/highaltidude/FermentOS/commit/1651130e596afa05796d977b3abd253a51e9cdda)), refs [#286](https://github.com/highaltidude/FermentOS/issues/286)
+* **logs:** clearing the error log during a save doesn't bring the cleared entries back ([aa598fa](https://github.com/highaltidude/FermentOS/commit/aa598faf21eb4dd29a855c20f3c1853e24a5cfc7)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **nav:** the sidebar and bottom bar highlight the current section on detail pages and Settings ([2d875e4](https://github.com/highaltidude/FermentOS/commit/2d875e41d49d38c8e67f0eafcf69c3aa67d2e26a)), refs [#286](https://github.com/highaltidude/FermentOS/issues/286)
+* **photos:** a refused upload or a deleted brew doesn't leave its photo behind ([feca834](https://github.com/highaltidude/FermentOS/commit/feca834a9e1527966d87f6cbcfc03aed5ff6b812)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **rating:** Enter on a star, button or menu in the rating wizard activates it instead of skipping ahead ([3c4b154](https://github.com/highaltidude/FermentOS/commit/3c4b154138b772320bae98e752433ab9742ad010)), refs [#288](https://github.com/highaltidude/FermentOS/issues/288)
+* **reboot:** the reboot panel stops waiting and says so if the host never goes down or never comes back ([250e075](https://github.com/highaltidude/FermentOS/commit/250e0751c3ee3b66e7e30bf6238462635b7b00d1)), refs [#287](https://github.com/highaltidude/FermentOS/issues/287)
+* **recipes:** ingredient suggestions can be picked with the arrow keys and Enter ([b674851](https://github.com/highaltidude/FermentOS/commit/b674851c0661e0622cb0fb6171d4bd1013c380d3)), refs [#288](https://github.com/highaltidude/FermentOS/issues/288)
+* **restart:** the restart panel tells a finished restart from one that hasn't happened yet ([1ade82f](https://github.com/highaltidude/FermentOS/commit/1ade82ff3f4a991c6e6775ef417e0affb5075b0f)), refs [#287](https://github.com/highaltidude/FermentOS/issues/287)
+* **sensors:** reading lists answer a bad limit or offset with defaults instead of a server error ([89d117f](https://github.com/highaltidude/FermentOS/commit/89d117fc53188e850dc2114a18eb09b521a7e8b0)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **settings:** links to a settings tab or section work while Settings is already open ([9cf5a0b](https://github.com/highaltidude/FermentOS/commit/9cf5a0b36226944548a688515b419d747411247a)), refs [#286](https://github.com/highaltidude/FermentOS/issues/286)
+* **settings:** switching back to the System tab returns to the section you left ([712ccf9](https://github.com/highaltidude/FermentOS/commit/712ccf9a1fb8411a76f31e887083d4fcba6e38f7)), refs [#286](https://github.com/highaltidude/FermentOS/issues/286)
+* **settings:** the auto-conditioning, ingredient check and iSpindel switches have names for screen readers ([5e2ce65](https://github.com/highaltidude/FermentOS/commit/5e2ce65d498f05c7a3e34c2fe038ab5573e6503a)), refs [#288](https://github.com/highaltidude/FermentOS/issues/288)
+* **settings:** the update panel and backup audit say when they can't load, with a retry ([176f757](https://github.com/highaltidude/FermentOS/commit/176f757954641a91629be93f5236e3c5e78aa36c)), refs [#287](https://github.com/highaltidude/FermentOS/issues/287)
+* **shelly:** a device disabled or edited mid-poll isn't left looking reachable ([e88ffe3](https://github.com/highaltidude/FermentOS/commit/e88ffe3ed5491bc16d4608b44b55b3a8d50842ee)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+* **ui:** brew photos and the update checker work under a non-root base path ([016134c](https://github.com/highaltidude/FermentOS/commit/016134c4b4ea18f78c3910bf6c687f2fdad74559)), refs [#290](https://github.com/highaltidude/FermentOS/issues/290)
+* **ui:** hover-only row actions show on phones and when tabbed to ([ee275f8](https://github.com/highaltidude/FermentOS/commit/ee275f81cde830e4a1ed92995c11d10034385a79)), refs [#288](https://github.com/highaltidude/FermentOS/issues/288)
+* **updates:** finishing an update checks the server once, not in a new loop every two seconds ([039a050](https://github.com/highaltidude/FermentOS/commit/039a0508702ad629096e1f40249c587eb924b993)), refs [#287](https://github.com/highaltidude/FermentOS/issues/287)
+* **water:** a volume typed before the unit setting loads keeps the unit it was typed in ([5115be3](https://github.com/highaltidude/FermentOS/commit/5115be3e79cac826a804efa7bb0369139c41f322)), refs [#289](https://github.com/highaltidude/FermentOS/issues/289)
+
+
+### Performance Improvements
+
+* **readings:** brew readings are indexed by brew and time, and the dashboard reads only the latest ([260e361](https://github.com/highaltidude/FermentOS/commit/260e361a761a693645bf66c1a0455a1fda416e6a)), refs [#290](https://github.com/highaltidude/FermentOS/issues/290)
+
 ## [1.6.0-beta1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.5.1-beta1...fermentos-v1.6.0-beta1) (2026-09-21)
 
 

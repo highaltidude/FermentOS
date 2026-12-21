@@ -126,6 +126,7 @@ export function ISpindelPanel() {
           onClick={() => updateSettings.mutate({ data: { enabled: !enabled } }, { onError: failed("Couldn't change the iSpindel setting") })}
           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none ${enabled ? "bg-primary" : "bg-muted border border-border"}`}
           role="switch"
+          aria-label="iSpindel integration"
           aria-checked={enabled}
           title={enabled ? "Disable" : "Enable"}
         >
@@ -246,7 +247,7 @@ export function ISpindelPanel() {
                         <span className="text-xs text-muted-foreground font-mono">· {d.device.deviceKey}</span>
                         <button
                           type="button"
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
+                          className="sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
                           onClick={() => { setEditingDeviceId(d.device.id); setEditDeviceName(d.device.deviceName); }}
                           title="Rename device"
                         >

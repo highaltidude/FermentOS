@@ -27,7 +27,11 @@ export function RestartAppPanel() {
     setPhase("restarting");
     setErrorMsg(null);
     setLogTail("");
-    restartStartedAtRef.current = Date.now();
+    const clickedAt = Date.now();
+    restartStartedAtRef.current = clickedAt;
+    // Forget the last restart's process: if this fetch fails, a stale value
+    // would make the first poll look like a finished restart.
+    startedAtRef.current = null;
 
     try {
       const vr = await fetch(`${BASE}api/admin/version`, { cache: "no-store" });
@@ -47,6 +51,11 @@ export function RestartAppPanel() {
       return;
     }
 
+    // Without the process start time from before the click, a restart is done
+    // once the server comes back after being seen down, or reports a process
+    // that started after the click (allowing a little clock skew).
+    let sawFailure = false;
+    const SKEW_MS = 5_000;
     probeRef.current = setInterval(async () => {
       const [logRes, verRes] = await Promise.allSettled([
         fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject()),
@@ -59,13 +68,18 @@ export function RestartAppPanel() {
 
       if (verRes.status === "fulfilled") {
         const v = verRes.value;
-        const processChanged = !!startedAtRef.current && !!v.startedAt && v.startedAt !== startedAtRef.current;
+        const before = startedAtRef.current;
+        const processChanged = !!before && !!v.startedAt && v.startedAt !== before;
+        const backAfterOutage = !before && sawFailure;
+        const startedAfterClick = !before && !!v.startedAt && Date.parse(v.startedAt) > clickedAt + SKEW_MS;
         const fallbackClear = v.startedAt === undefined && v.restartPending === false;
-        if (processChanged || fallbackClear) {
+        if (processChanged || backAfterOutage || startedAfterClick || fallbackClear) {
           setPhase("complete");
           stopProbe();
           return;
         }
+      } else {
+        sawFailure = true;
       }
 
       if (restartStartedAtRef.current && Date.now() - restartStartedAtRef.current > RESTART_TIMEOUT_MS) {

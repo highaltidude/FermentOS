@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { useSearch } from "wouter";
+import { useMemo } from "react";
+import { useLocation, useSearch } from "wouter";
 import {
   Settings as SettingsIcon,
   RefreshCw,
@@ -48,17 +48,21 @@ import { RebootPanel } from "./settings/system/RebootPanel";
 
 type SettingsTab = "brewing" | "system";
 
+const SYSTEM_SECTIONS = ["health", "updates", "backups", "connectivity", "power"] as const;
+type SystemSection = (typeof SYSTEM_SECTIONS)[number];
+
 export default function Settings() {
+  // The tab and section live in the URL, so a link to one works even while
+  // Settings is already open. Clicks replace the entry rather than adding one.
   const search = useSearch();
+  const [, navigate] = useLocation();
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);
-  const [tab, setTab] = useState<SettingsTab>(() => (searchParams.get("tab") === "system" ? "system" : "brewing"));
-  const [systemSection, setSystemSection] = useState<"health" | "updates" | "backups" | "connectivity" | "power">(
-    () => {
-      const section = searchParams.get("section");
-      const valid = ["health", "updates", "backups", "connectivity", "power"];
-      return valid.includes(section ?? "") ? (section as any) : "health";
-    },
-  );
+  const tab: SettingsTab = searchParams.get("tab") === "system" ? "system" : "brewing";
+  const sectionParam = searchParams.get("section") as SystemSection | null;
+  const systemSection: SystemSection = sectionParam && SYSTEM_SECTIONS.includes(sectionParam) ? sectionParam : "health";
+  // The System section rides along on Brewing too, so switching back returns to it.
+  const setTab = (next: SettingsTab) => navigate(`/settings?tab=${next}&section=${systemSection}`, { replace: true });
+  const setSystemSection = (next: SystemSection) => navigate(`/settings?tab=system&section=${next}`, { replace: true });
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
     { id: "brewing", label: "Brewing", icon: <Beer className="w-3.5 h-3.5" /> },

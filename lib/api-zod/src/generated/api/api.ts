@@ -187,6 +187,10 @@ export const GetTapBoardResponse = zod.object({
           tappedAt: zod.iso.date().nullable(),
           packagedDate: zod.iso.date().nullable(),
           hasPhoto: zod.boolean(),
+          rating: zod
+            .number()
+            .nullable()
+            .describe("The batch's overall score, 1-10; null if unrated."),
         }),
         zod.null(),
       ]),
@@ -391,6 +395,79 @@ export const SetSignInRequiredBody = zod.object({
 export const SetSignInRequiredResponse = zod.object({
   required: zod.boolean(),
 });
+
+/**
+ * @summary API lockdown and the API tokens
+ */
+export const GetApiAuthStatusResponse = zod.object({
+  required: zod.boolean().describe("Whether external clients need a token."),
+  signInRequired: zod.boolean(),
+  tokenCount: zod.int(),
+  tokens: zod.array(
+    zod.object({
+      id: zod.int(),
+      name: zod.string(),
+      prefix: zod
+        .string()
+        .describe("The token's first characters, to tell tokens apart."),
+      scope: zod.enum(["read", "write"]),
+      createdAt: zod.iso.datetime({ offset: true }),
+      lastUsedAt: zod.iso.datetime({ offset: true }).nullable(),
+    }),
+  ),
+});
+
+/**
+ * Turning it on needs sign-in on and at least one token, so the web UI can't be told apart from a program by faked headers and external clients aren't locked out with no way in.
+ * @summary Turn API lockdown on or off
+ */
+export const SetApiAuthRequiredBody = zod.object({
+  required: zod.boolean(),
+});
+
+export const SetApiAuthRequiredResponse = zod.object({
+  required: zod.boolean(),
+});
+
+/**
+ * The token itself is in this response only; it is stored hashed.
+ * @summary Create an API token
+ */
+export const createApiTokenBodyNameMax = 80;
+
+export const CreateApiTokenBody = zod.object({
+  name: zod.string().max(createApiTokenBodyNameMax),
+  scope: zod.enum(["read", "write"]).optional(),
+});
+
+export const CreateApiTokenResponse = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    prefix: zod
+      .string()
+      .describe("The token's first characters, to tell tokens apart."),
+    scope: zod.enum(["read", "write"]),
+    createdAt: zod.iso.datetime({ offset: true }),
+    lastUsedAt: zod.iso.datetime({ offset: true }).nullable(),
+  })
+  .and(
+    zod.object({
+      token: zod
+        .string()
+        .describe("The full token. Shown once; only its hash is kept."),
+    }),
+  );
+
+/**
+ * Revoking the last token also turns API lockdown off.
+ * @summary Revoke an API token
+ */
+export const DeleteApiTokenParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteApiTokenResponse = zod.void();
 
 /**
  * @summary Health check
@@ -6496,6 +6573,44 @@ export const SetTempAlertReadingsResponse = zod.object({
 });
 
 /**
+ * @summary Get whether fermenting brews move to conditioning on their own
+ */
+export const GetAutoConditioningResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
+ * The global default; each brew can override it.
+ * @summary Set whether fermenting brews move to conditioning on their own
+ */
+export const SetAutoConditioningBody = zod.object({
+  enabled: zod.boolean(),
+});
+
+export const SetAutoConditioningResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
+ * @summary Get whether starting a brew requires its ingredients on hand
+ */
+export const GetInventoryEnforcementResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
+ * When on, starting a brew from a recipe checks stock and deducts it.
+ * @summary Set whether starting a brew requires its ingredients on hand
+ */
+export const SetInventoryEnforcementBody = zod.object({
+  enabled: zod.boolean(),
+});
+
+export const SetInventoryEnforcementResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
  * @summary Get outbound notification settings
  */
 export const getNotificationSettingsResponseRepeatHoursMin = 1;
@@ -6756,6 +6871,181 @@ export const SetNotificationSettingsResponse = zod
 export const SendTestNotificationResponse = zod.object({
   ok: zod.boolean(),
   error: zod.string().nullish(),
+});
+
+/**
+ * The SFTP password comes back masked when one is saved.
+ * @summary Backup settings and the last run
+ */
+export const GetBackupConfigResponse = zod.object({
+  config: zod.object({
+    sftp: zod
+      .object({
+        host: zod.string().optional(),
+        port: zod.int().optional(),
+        username: zod.string().optional(),
+        password: zod
+          .string()
+          .optional()
+          .describe("Masked in responses when one is saved."),
+        remotePath: zod.string().optional(),
+        prefix: zod
+          .string()
+          .optional()
+          .describe("Start of each backup file's name."),
+      })
+      .describe("Saved SFTP details; any may be missing until first saved."),
+    schedule: zod.enum(["none", "daily", "weekly"]),
+    localPath: zod
+      .string()
+      .optional()
+      .describe("Folder local backups are written to."),
+    retentionDays: zod
+      .int()
+      .optional()
+      .describe("Days to keep backups; 0 keeps them forever."),
+    backupBeforeUpdate: zod
+      .enum(["none", "sftp", "local"])
+      .optional()
+      .describe(
+        "Where to back up to right before a software update, if anywhere.",
+      ),
+  }),
+  status: zod.object({
+    lastRun: zod.iso.datetime({ offset: true }).nullable(),
+    lastResult: zod
+      .union([zod.literal("success"), zod.literal("error"), zod.literal(null)])
+      .nullable(),
+    lastMessage: zod.string().nullable(),
+    lastSuccess: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe(
+        "When the last successful backup finished; missing on statuses saved before it was recorded.",
+      ),
+  }),
+});
+
+/**
+ * Any field left out keeps its saved value, so one setting can be saved on its own. A masked password keeps the saved one. Retention is clamped to 0-60 days (0 keeps backups forever).
+ * @summary Save backup settings
+ */
+export const SetBackupConfigBody = zod.object({
+  sftp: zod
+    .object({
+      host: zod.string().optional(),
+      port: zod.int().optional(),
+      username: zod.string().optional(),
+      password: zod
+        .string()
+        .optional()
+        .describe("Masked in responses when one is saved."),
+      remotePath: zod.string().optional(),
+      prefix: zod
+        .string()
+        .optional()
+        .describe("Start of each backup file's name."),
+    })
+    .optional()
+    .describe("Saved SFTP details; any may be missing until first saved."),
+  schedule: zod.enum(["none", "daily", "weekly"]).optional(),
+  localPath: zod.string().optional(),
+  retentionDays: zod.int().optional(),
+  backupBeforeUpdate: zod
+    .enum(["none", "sftp", "local"])
+    .optional()
+    .describe(
+      "Where to back up to right before a software update, if anywhere.",
+    ),
+});
+
+export const SetBackupConfigResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * Uses the details in the body over the saved ones, so a form can be checked before it's saved. A failed connection is still a 200, with ok false and the reason.
+ * @summary Try connecting to the SFTP server
+ */
+export const TestBackupConnectionBody = zod.object({
+  sftp: zod
+    .object({
+      host: zod.string().optional(),
+      port: zod.int().optional(),
+      username: zod.string().optional(),
+      password: zod
+        .string()
+        .optional()
+        .describe("Masked in responses when one is saved."),
+      remotePath: zod.string().optional(),
+      prefix: zod
+        .string()
+        .optional()
+        .describe("Start of each backup file's name."),
+    })
+    .optional()
+    .describe("Saved SFTP details; any may be missing until first saved."),
+});
+
+export const TestBackupConnectionResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Back up the database now
+ */
+export const RunBackupBody = zod.object({
+  target: zod.enum(["sftp", "local"]).optional(),
+});
+
+export const RunBackupResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary The backup files in the local backup folder, newest first
+ */
+export const ListLocalBackupsResponse = zod.object({
+  files: zod.array(
+    zod.object({
+      name: zod.string(),
+      size: zod.int().describe("Bytes."),
+      modifiedAt: zod.iso.datetime({ offset: true }),
+      createdAt: zod.iso.datetime({ offset: true }),
+    }),
+  ),
+  dir: zod.string().describe("The folder on the server the files are in."),
+});
+
+/**
+ * @summary Delete a local backup file
+ */
+export const DeleteLocalBackupParams = zod.object({
+  filename: zod.coerce
+    .string()
+    .describe("A .sql file name in the local backup folder."),
+});
+
+export const DeleteLocalBackupResponse = zod.object({
+  ok: zod.boolean(),
+  name: zod.string(),
+});
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction.
+ * @summary Replace the database with a local backup file
+ */
+export const RestoreLocalBackupParams = zod.object({
+  filename: zod.coerce
+    .string()
+    .describe("A .sql file name in the local backup folder."),
+});
+
+export const RestoreLocalBackupResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
 });
 
 /**

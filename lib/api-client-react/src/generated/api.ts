@@ -19,10 +19,13 @@ import type {
 import type {
   ActiveBrew,
   AddTapBody,
+  ApiAuthStatus,
   AssignDeviceBody,
   AuthMe,
   AuthUser,
   BackupAuditResult,
+  BackupConfigResponse,
+  BackupResult,
   BeerStyle,
   BeerXmlParseError,
   BeerXmlParseResult,
@@ -37,6 +40,7 @@ import type {
   BreweryNameResponse,
   ChangePasswordBody,
   ClearErrorLogResult,
+  CreateApiTokenBody,
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
@@ -50,11 +54,14 @@ import type {
   CreateRecipeStepBody,
   CreateSensorDeviceBody,
   CreateUserBody,
+  CreatedApiToken,
   DashboardSummary,
   DefaultReadingsShownBody,
   DefaultReadingsShownResponse,
   DeleteOutputDeviceParams,
+  DeletedLocalBackup,
   DryHopScheduleItem,
+  EnabledSetting,
   Equipment,
   EquipmentProfile,
   ErrorLogPage,
@@ -91,9 +98,11 @@ import type {
   ListInventoryParams,
   ListRecipesParams,
   ListSensorReadingsParams,
+  LocalBackupList,
   LoginBody,
   NotificationSettings,
   NotificationTestResult,
+  OkResponse,
   OutputDevice,
   ProbeOutputDeviceBody,
   ProbeOutputDeviceResult,
@@ -106,10 +115,13 @@ import type {
   RecipeWithIngredients,
   ReorderRecipeStepsBody,
   ResetPasswordBody,
+  RunBackupBody,
   RunFlowResult,
   SensorDevice,
   SensorDeviceWithStatus,
   SensorReading,
+  SetApiAuthRequiredBody,
+  SetBackupConfigBody,
   SetBrewTempSensorBody,
   SetOutputDeviceRelayBody,
   SetSensorRoleBody,
@@ -125,6 +137,7 @@ import type {
   TapSettings,
   TempAlertReadingsBody,
   TempAlertReadingsResponse,
+  TestBackupConnectionBody,
   TimezoneBody,
   TimezoneResponse,
   UnitSystemBody,
@@ -1721,6 +1734,360 @@ export const useSetSignInRequired = <
   TContext
 > => {
   return useMutation(getSetSignInRequiredMutationOptions(options));
+};
+
+export const getGetApiAuthStatusUrl = () => {
+  return `/api/admin/auth/status`;
+};
+
+/**
+ * @summary API lockdown and the API tokens
+ */
+export const getApiAuthStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ApiAuthStatus> => {
+  return customFetch<ApiAuthStatus>(getGetApiAuthStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetApiAuthStatusQueryKey = () => {
+  return [`/api/admin/auth/status`] as const;
+};
+
+export const getGetApiAuthStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getApiAuthStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getApiAuthStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetApiAuthStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getApiAuthStatus>>
+  > = ({ signal }) => getApiAuthStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getApiAuthStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetApiAuthStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getApiAuthStatus>>
+>;
+export type GetApiAuthStatusQueryError = ErrorType<unknown>;
+
+/** @summary API lockdown and the API tokens */
+export function useGetApiAuthStatus<
+  TData = Awaited<ReturnType<typeof getApiAuthStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getApiAuthStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetApiAuthStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetApiAuthRequiredUrl = () => {
+  return `/api/admin/auth/status`;
+};
+
+/**
+ * Turning it on needs sign-in on and at least one token, so the web UI can't be told apart from a program by faked headers and external clients aren't locked out with no way in.
+ * @summary Turn API lockdown on or off
+ */
+export const setApiAuthRequired = async (
+  setApiAuthRequiredBody: SetApiAuthRequiredBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<SetApiAuthRequiredBody> => {
+  return customFetch<SetApiAuthRequiredBody>(getSetApiAuthRequiredUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(setApiAuthRequiredBody),
+  });
+};
+
+export const getSetApiAuthRequiredMutationKey = () =>
+  ["setApiAuthRequired"] as const;
+
+export const getSetApiAuthRequiredMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setApiAuthRequired>>,
+    TError,
+    SetApiAuthRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setApiAuthRequired>>,
+  TError,
+  SetApiAuthRequiredMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetApiAuthRequiredMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setApiAuthRequired>>,
+    SetApiAuthRequiredMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setApiAuthRequired(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetApiAuthRequiredMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setApiAuthRequired>>
+>;
+export type SetApiAuthRequiredMutationBody = BodyType<SetApiAuthRequiredBody>;
+export type SetApiAuthRequiredMutationError = ErrorType<ErrorResponse>;
+export type SetApiAuthRequiredMutationVariables = {
+  data: BodyType<SetApiAuthRequiredBody>;
+};
+
+/**
+ * Turning it on needs sign-in on and at least one token, so the web UI can't be told apart from a program by faked headers and external clients aren't locked out with no way in.
+ * @summary Turn API lockdown on or off
+ */
+export const useSetApiAuthRequired = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setApiAuthRequired>>,
+    TError,
+    SetApiAuthRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setApiAuthRequired>>,
+  TError,
+  SetApiAuthRequiredMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetApiAuthRequiredMutationOptions(options));
+};
+
+export const getCreateApiTokenUrl = () => {
+  return `/api/admin/auth/tokens`;
+};
+
+/**
+ * The token itself is in this response only; it is stored hashed.
+ * @summary Create an API token
+ */
+export const createApiToken = async (
+  createApiTokenBody: CreateApiTokenBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<CreatedApiToken> => {
+  return customFetch<CreatedApiToken>(getCreateApiTokenUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(createApiTokenBody),
+  });
+};
+
+export const getCreateApiTokenMutationKey = () => ["createApiToken"] as const;
+
+export const getCreateApiTokenMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApiToken>>,
+    TError,
+    CreateApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createApiToken>>,
+  TError,
+  CreateApiTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateApiTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createApiToken>>,
+    CreateApiTokenMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createApiToken(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateApiTokenMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createApiToken>>
+>;
+export type CreateApiTokenMutationBody = BodyType<CreateApiTokenBody>;
+export type CreateApiTokenMutationError = ErrorType<ErrorResponse>;
+export type CreateApiTokenMutationVariables = {
+  data: BodyType<CreateApiTokenBody>;
+};
+
+/**
+ * The token itself is in this response only; it is stored hashed.
+ * @summary Create an API token
+ */
+export const useCreateApiToken = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApiToken>>,
+    TError,
+    CreateApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createApiToken>>,
+  TError,
+  CreateApiTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateApiTokenMutationOptions(options));
+};
+
+export const getDeleteApiTokenUrl = (id: number) => {
+  return `/api/admin/auth/tokens/${id}`;
+};
+
+/**
+ * Revoking the last token also turns API lockdown off.
+ * @summary Revoke an API token
+ */
+export const deleteApiToken = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteApiTokenUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteApiTokenMutationKey = () => ["deleteApiToken"] as const;
+
+export const getDeleteApiTokenMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApiToken>>,
+    TError,
+    DeleteApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteApiToken>>,
+  TError,
+  DeleteApiTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteApiTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteApiToken>>,
+    DeleteApiTokenMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteApiToken(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteApiTokenMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteApiToken>>
+>;
+
+export type DeleteApiTokenMutationError = ErrorType<ErrorResponse>;
+export type DeleteApiTokenMutationVariables = { id: number };
+
+/**
+ * Revoking the last token also turns API lockdown off.
+ * @summary Revoke an API token
+ */
+export const useDeleteApiToken = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApiToken>>,
+    TError,
+    DeleteApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteApiToken>>,
+  TError,
+  DeleteApiTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteApiTokenMutationOptions(options));
 };
 
 export const getHealthCheckUrl = () => {
@@ -7132,6 +7499,345 @@ export const useSetTempAlertReadings = <
   return useMutation(getSetTempAlertReadingsMutationOptions(options));
 };
 
+export const getGetAutoConditioningUrl = () => {
+  return `/api/settings/auto-conditioning`;
+};
+
+/**
+ * @summary Get whether fermenting brews move to conditioning on their own
+ */
+export const getAutoConditioning = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getGetAutoConditioningUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAutoConditioningQueryKey = () => {
+  return [`/api/settings/auto-conditioning`] as const;
+};
+
+export const getGetAutoConditioningQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAutoConditioning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAutoConditioning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAutoConditioningQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAutoConditioning>>
+  > = ({ signal }) => getAutoConditioning({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAutoConditioning>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAutoConditioningQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAutoConditioning>>
+>;
+export type GetAutoConditioningQueryError = ErrorType<unknown>;
+
+/** @summary Get whether fermenting brews move to conditioning on their own */
+export function useGetAutoConditioning<
+  TData = Awaited<ReturnType<typeof getAutoConditioning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAutoConditioning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAutoConditioningQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetAutoConditioningUrl = () => {
+  return `/api/settings/auto-conditioning`;
+};
+
+/**
+ * The global default; each brew can override it.
+ * @summary Set whether fermenting brews move to conditioning on their own
+ */
+export const setAutoConditioning = async (
+  enabledSetting: EnabledSetting,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getSetAutoConditioningUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(enabledSetting),
+  });
+};
+
+export const getSetAutoConditioningMutationKey = () =>
+  ["setAutoConditioning"] as const;
+
+export const getSetAutoConditioningMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAutoConditioning>>,
+    TError,
+    SetAutoConditioningMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAutoConditioning>>,
+  TError,
+  SetAutoConditioningMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetAutoConditioningMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAutoConditioning>>,
+    SetAutoConditioningMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setAutoConditioning(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAutoConditioningMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAutoConditioning>>
+>;
+export type SetAutoConditioningMutationBody = BodyType<EnabledSetting>;
+export type SetAutoConditioningMutationError = ErrorType<ErrorResponse>;
+export type SetAutoConditioningMutationVariables = {
+  data: BodyType<EnabledSetting>;
+};
+
+/**
+ * The global default; each brew can override it.
+ * @summary Set whether fermenting brews move to conditioning on their own
+ */
+export const useSetAutoConditioning = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAutoConditioning>>,
+    TError,
+    SetAutoConditioningMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAutoConditioning>>,
+  TError,
+  SetAutoConditioningMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetAutoConditioningMutationOptions(options));
+};
+
+export const getGetInventoryEnforcementUrl = () => {
+  return `/api/settings/inventory-enforcement`;
+};
+
+/**
+ * @summary Get whether starting a brew requires its ingredients on hand
+ */
+export const getInventoryEnforcement = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getGetInventoryEnforcementUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInventoryEnforcementQueryKey = () => {
+  return [`/api/settings/inventory-enforcement`] as const;
+};
+
+export const getGetInventoryEnforcementQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInventoryEnforcement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetInventoryEnforcementQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>
+  > = ({ signal }) => getInventoryEnforcement({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInventoryEnforcementQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInventoryEnforcement>>
+>;
+export type GetInventoryEnforcementQueryError = ErrorType<unknown>;
+
+/** @summary Get whether starting a brew requires its ingredients on hand */
+export function useGetInventoryEnforcement<
+  TData = Awaited<ReturnType<typeof getInventoryEnforcement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInventoryEnforcementQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetInventoryEnforcementUrl = () => {
+  return `/api/settings/inventory-enforcement`;
+};
+
+/**
+ * When on, starting a brew from a recipe checks stock and deducts it.
+ * @summary Set whether starting a brew requires its ingredients on hand
+ */
+export const setInventoryEnforcement = async (
+  enabledSetting: EnabledSetting,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getSetInventoryEnforcementUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(enabledSetting),
+  });
+};
+
+export const getSetInventoryEnforcementMutationKey = () =>
+  ["setInventoryEnforcement"] as const;
+
+export const getSetInventoryEnforcementMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setInventoryEnforcement>>,
+    TError,
+    SetInventoryEnforcementMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setInventoryEnforcement>>,
+  TError,
+  SetInventoryEnforcementMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetInventoryEnforcementMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setInventoryEnforcement>>,
+    SetInventoryEnforcementMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setInventoryEnforcement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetInventoryEnforcementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setInventoryEnforcement>>
+>;
+export type SetInventoryEnforcementMutationBody = BodyType<EnabledSetting>;
+export type SetInventoryEnforcementMutationError = ErrorType<ErrorResponse>;
+export type SetInventoryEnforcementMutationVariables = {
+  data: BodyType<EnabledSetting>;
+};
+
+/**
+ * When on, starting a brew from a recipe checks stock and deducts it.
+ * @summary Set whether starting a brew requires its ingredients on hand
+ */
+export const useSetInventoryEnforcement = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setInventoryEnforcement>>,
+    TError,
+    SetInventoryEnforcementMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setInventoryEnforcement>>,
+  TError,
+  SetInventoryEnforcementMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetInventoryEnforcementMutationOptions(options));
+};
+
 export const getGetNotificationSettingsUrl = () => {
   return `/api/settings/notifications`;
 };
@@ -7379,6 +8085,614 @@ export const useSendTestNotification = <
   TContext
 > => {
   return useMutation(getSendTestNotificationMutationOptions(options));
+};
+
+export const getGetBackupConfigUrl = () => {
+  return `/api/backup/config`;
+};
+
+/**
+ * The SFTP password comes back masked when one is saved.
+ * @summary Backup settings and the last run
+ */
+export const getBackupConfig = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupConfigResponse> => {
+  return customFetch<BackupConfigResponse>(getGetBackupConfigUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBackupConfigQueryKey = () => {
+  return [`/api/backup/config`] as const;
+};
+
+export const getGetBackupConfigQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBackupConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBackupConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetBackupConfigQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBackupConfig>>> = ({
+    signal,
+  }) => getBackupConfig({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBackupConfig>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBackupConfigQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBackupConfig>>
+>;
+export type GetBackupConfigQueryError = ErrorType<unknown>;
+
+/**
+ * The SFTP password comes back masked when one is saved.
+ * @summary Backup settings and the last run
+ */
+export function useGetBackupConfig<
+  TData = Awaited<ReturnType<typeof getBackupConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBackupConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBackupConfigQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetBackupConfigUrl = () => {
+  return `/api/backup/config`;
+};
+
+/**
+ * Any field left out keeps its saved value, so one setting can be saved on its own. A masked password keeps the saved one. Retention is clamped to 0-60 days (0 keeps backups forever).
+ * @summary Save backup settings
+ */
+export const setBackupConfig = async (
+  setBackupConfigBody: SetBackupConfigBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getSetBackupConfigUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(setBackupConfigBody),
+  });
+};
+
+export const getSetBackupConfigMutationKey = () => ["setBackupConfig"] as const;
+
+export const getSetBackupConfigMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBackupConfig>>,
+    TError,
+    SetBackupConfigMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setBackupConfig>>,
+  TError,
+  SetBackupConfigMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetBackupConfigMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setBackupConfig>>,
+    SetBackupConfigMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setBackupConfig(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetBackupConfigMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setBackupConfig>>
+>;
+export type SetBackupConfigMutationBody = BodyType<SetBackupConfigBody>;
+export type SetBackupConfigMutationError = ErrorType<unknown>;
+export type SetBackupConfigMutationVariables = {
+  data: BodyType<SetBackupConfigBody>;
+};
+
+/**
+ * Any field left out keeps its saved value, so one setting can be saved on its own. A masked password keeps the saved one. Retention is clamped to 0-60 days (0 keeps backups forever).
+ * @summary Save backup settings
+ */
+export const useSetBackupConfig = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBackupConfig>>,
+    TError,
+    SetBackupConfigMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setBackupConfig>>,
+  TError,
+  SetBackupConfigMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetBackupConfigMutationOptions(options));
+};
+
+export const getTestBackupConnectionUrl = () => {
+  return `/api/backup/test`;
+};
+
+/**
+ * Uses the details in the body over the saved ones, so a form can be checked before it's saved. A failed connection is still a 200, with ok false and the reason.
+ * @summary Try connecting to the SFTP server
+ */
+export const testBackupConnection = async (
+  testBackupConnectionBody?: TestBackupConnectionBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getTestBackupConnectionUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(testBackupConnectionBody),
+  });
+};
+
+export const getTestBackupConnectionMutationKey = () =>
+  ["testBackupConnection"] as const;
+
+export const getTestBackupConnectionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testBackupConnection>>,
+    TError,
+    TestBackupConnectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testBackupConnection>>,
+  TError,
+  TestBackupConnectionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTestBackupConnectionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testBackupConnection>>,
+    TestBackupConnectionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return testBackupConnection(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TestBackupConnectionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof testBackupConnection>>
+>;
+export type TestBackupConnectionMutationBody =
+  BodyType<TestBackupConnectionBody> | undefined;
+export type TestBackupConnectionMutationError = ErrorType<unknown>;
+export type TestBackupConnectionMutationVariables = {
+  data?: BodyType<TestBackupConnectionBody>;
+};
+
+/**
+ * Uses the details in the body over the saved ones, so a form can be checked before it's saved. A failed connection is still a 200, with ok false and the reason.
+ * @summary Try connecting to the SFTP server
+ */
+export const useTestBackupConnection = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testBackupConnection>>,
+    TError,
+    TestBackupConnectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof testBackupConnection>>,
+  TError,
+  TestBackupConnectionMutationVariables,
+  TContext
+> => {
+  return useMutation(getTestBackupConnectionMutationOptions(options));
+};
+
+export const getRunBackupUrl = () => {
+  return `/api/backup/run`;
+};
+
+/**
+ * @summary Back up the database now
+ */
+export const runBackup = async (
+  runBackupBody?: RunBackupBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getRunBackupUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(runBackupBody),
+  });
+};
+
+export const getRunBackupMutationKey = () => ["runBackup"] as const;
+
+export const getRunBackupMutationOptions = <
+  TError = ErrorType<BackupResult>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runBackup>>,
+    TError,
+    RunBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runBackup>>,
+  TError,
+  RunBackupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRunBackupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runBackup>>,
+    RunBackupMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return runBackup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runBackup>>
+>;
+export type RunBackupMutationBody = BodyType<RunBackupBody> | undefined;
+export type RunBackupMutationError = ErrorType<BackupResult>;
+export type RunBackupMutationVariables = { data?: BodyType<RunBackupBody> };
+
+/** @summary Back up the database now */
+export const useRunBackup = <
+  TError = ErrorType<BackupResult>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runBackup>>,
+    TError,
+    RunBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runBackup>>,
+  TError,
+  RunBackupMutationVariables,
+  TContext
+> => {
+  return useMutation(getRunBackupMutationOptions(options));
+};
+
+export const getListLocalBackupsUrl = () => {
+  return `/api/backup/local-files`;
+};
+
+/**
+ * @summary The backup files in the local backup folder, newest first
+ */
+export const listLocalBackups = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<LocalBackupList> => {
+  return customFetch<LocalBackupList>(getListLocalBackupsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListLocalBackupsQueryKey = () => {
+  return [`/api/backup/local-files`] as const;
+};
+
+export const getListLocalBackupsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLocalBackups>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalBackups>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLocalBackupsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listLocalBackups>>
+  > = ({ signal }) => listLocalBackups({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalBackups>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListLocalBackupsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listLocalBackups>>
+>;
+export type ListLocalBackupsQueryError = ErrorType<ErrorResponse>;
+
+/** @summary The backup files in the local backup folder, newest first */
+export function useListLocalBackups<
+  TData = Awaited<ReturnType<typeof listLocalBackups>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLocalBackups>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListLocalBackupsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getDeleteLocalBackupUrl = (filename: string) => {
+  return `/api/backup/local-files/${filename}`;
+};
+
+/**
+ * @summary Delete a local backup file
+ */
+export const deleteLocalBackup = async (
+  filename: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<DeletedLocalBackup> => {
+  return customFetch<DeletedLocalBackup>(getDeleteLocalBackupUrl(filename), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteLocalBackupMutationKey = () =>
+  ["deleteLocalBackup"] as const;
+
+export const getDeleteLocalBackupMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLocalBackup>>,
+    TError,
+    DeleteLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLocalBackup>>,
+  TError,
+  DeleteLocalBackupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteLocalBackupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLocalBackup>>,
+    DeleteLocalBackupMutationVariables
+  > = (props) => {
+    const { filename } = props ?? {};
+
+    return deleteLocalBackup(filename, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteLocalBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLocalBackup>>
+>;
+
+export type DeleteLocalBackupMutationError = ErrorType<ErrorResponse>;
+export type DeleteLocalBackupMutationVariables = { filename: string };
+
+/** @summary Delete a local backup file */
+export const useDeleteLocalBackup = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLocalBackup>>,
+    TError,
+    DeleteLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLocalBackup>>,
+  TError,
+  DeleteLocalBackupMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteLocalBackupMutationOptions(options));
+};
+
+export const getRestoreLocalBackupUrl = (filename: string) => {
+  return `/api/backup/local-files/${filename}/restore`;
+};
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction.
+ * @summary Replace the database with a local backup file
+ */
+export const restoreLocalBackup = async (
+  filename: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  return customFetch<BackupResult>(getRestoreLocalBackupUrl(filename), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestoreLocalBackupMutationKey = () =>
+  ["restoreLocalBackup"] as const;
+
+export const getRestoreLocalBackupMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreLocalBackup>>,
+    TError,
+    RestoreLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreLocalBackup>>,
+  TError,
+  RestoreLocalBackupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRestoreLocalBackupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreLocalBackup>>,
+    RestoreLocalBackupMutationVariables
+  > = (props) => {
+    const { filename } = props ?? {};
+
+    return restoreLocalBackup(filename, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreLocalBackupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreLocalBackup>>
+>;
+
+export type RestoreLocalBackupMutationError = ErrorType<ErrorResponse>;
+export type RestoreLocalBackupMutationVariables = { filename: string };
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction.
+ * @summary Replace the database with a local backup file
+ */
+export const useRestoreLocalBackup = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreLocalBackup>>,
+    TError,
+    RestoreLocalBackupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreLocalBackup>>,
+  TError,
+  RestoreLocalBackupMutationVariables,
+  TContext
+> => {
+  return useMutation(getRestoreLocalBackupMutationOptions(options));
 };
 
 export const getGetBackupAuditUrl = () => {

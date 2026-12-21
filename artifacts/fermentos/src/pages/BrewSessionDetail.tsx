@@ -394,7 +394,7 @@ export default function BrewSessionDetail() {
       const compressed = await compressImage(file);
       const formData = new FormData();
       formData.append("photo", compressed, "photo.jpg");
-      const res = await fetch(`/api/brew-sessions/${id}/photo`, { method: "POST", body: formData });
+      const res = await fetch(`${import.meta.env.BASE_URL}api/brew-sessions/${id}/photo`, { method: "POST", body: formData });
       if (!res.ok) {
         const msg = await res.text().catch(() => "");
         throw new Error(`Server returned ${res.status}${msg ? `: ${msg}` : ""}`);
@@ -412,7 +412,7 @@ export default function BrewSessionDetail() {
   const handlePhotoDelete = async () => {
     if (!confirm("Remove this photo?")) return;
     try {
-      const res = await fetch(`/api/brew-sessions/${id}/photo`, { method: "DELETE" });
+      const res = await fetch(`${import.meta.env.BASE_URL}api/brew-sessions/${id}/photo`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
       qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
       toast({ title: "Photo removed" });
@@ -777,14 +777,14 @@ export default function BrewSessionDetail() {
                         title="Click to view full size"
                       >
                         <img
-                          src={`/api/uploads/sessions/${session.photoPath}`}
+                          src={`${import.meta.env.BASE_URL}api/uploads/sessions/${session.photoPath}`}
                           alt="Brew session photo"
                           className="w-full object-cover max-h-64 cursor-zoom-in"
                         />
                       </button>
                       <button
                         onClick={handlePhotoDelete}
-                        className="absolute top-2 right-2 p-1.5 bg-background/80 backdrop-blur-sm rounded-full text-destructive hover:bg-destructive hover:text-white transition-colors opacity-0 group-hover:opacity-100"
+                        className="absolute top-2 right-2 p-1.5 bg-background/80 backdrop-blur-sm rounded-full text-destructive hover:bg-destructive hover:text-white transition-colors sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                         title="Remove photo"
                       >
                         <ImageOff className="w-3.5 h-3.5" />
@@ -891,7 +891,7 @@ export default function BrewSessionDetail() {
                             <button
                               onClick={() => deleteStatusLogMutation.mutate({ id: entry.id })}
                               disabled={deleteStatusLogMutation.isPending}
-                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1543,7 +1543,7 @@ export default function BrewSessionDetail() {
                                     <span className={cn("text-muted-foreground text-xs truncate", src !== "manual" && "font-mono")}>{reading.notes}</span>
                                   )}
                                 </div>
-                                <button onClick={() => deleteReadingMutation.mutate({ id: reading.id })} className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-destructive hover:text-destructive/80 transition-opacity mt-0.5">
+                                <button onClick={() => deleteReadingMutation.mutate({ id: reading.id })} className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-destructive hover:text-destructive/80 transition-opacity mt-0.5">
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
@@ -1597,7 +1597,7 @@ export default function BrewSessionDetail() {
             <X className="w-5 h-5" />
           </button>
           <img
-            src={`/api/uploads/sessions/${session.photoPath}`}
+            src={`${import.meta.env.BASE_URL}api/uploads/sessions/${session.photoPath}`}
             alt="Brew session photo"
             className="max-w-full max-h-full object-contain rounded shadow-2xl"
             onClick={(e) => e.stopPropagation()}

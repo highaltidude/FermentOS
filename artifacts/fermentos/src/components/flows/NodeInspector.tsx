@@ -361,7 +361,8 @@ export function NodeInspector({ id, type, config, onChange, onDelete, kind, unit
             </div>
             <div>
               <label className={label}>Min. off (min)</label>
-              <NumberField value={config.minOffSec ?? (cool ? 300 : 0)} onChange={(v) => set({ minOffSec: v })} {...minutes} />
+              {/* Keyed on the mode: switching to Cool sets a 5-minute rest the field must show. */}
+              <NumberField key={cool ? "cool" : "heat"} value={config.minOffSec ?? (cool ? 300 : 0)} onChange={(v) => set({ minOffSec: v })} {...minutes} />
             </div>
           </div>
           <p className={hint}>A thermostat must be the last step on its branch.</p>

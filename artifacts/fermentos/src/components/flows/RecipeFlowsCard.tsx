@@ -148,6 +148,7 @@ function LinkedFlow({ flow, onUnlink }: { flow: Flow; onUnlink: () => void }) {
       </div>
       <Switch
         checked={flow.enabled}
+        label={flow.name}
         disabled={enable.isPending || disable.isPending}
         title={flow.enabled ? "Turn off" : "Turn on"}
         onChange={() => (flow.enabled ? disable.mutate({ id: flow.id }) : enable.mutate({ id: flow.id }))}

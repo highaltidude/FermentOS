@@ -162,8 +162,8 @@ router.get("/ispindel/devices/:deviceId/readings", async (req, res) => {
   const deviceId = Number(req.params.deviceId);
   if (!deviceId) return res.status(400).json({ error: "Invalid deviceId" });
 
-  const limit = Math.min(Number(req.query.limit ?? 50), 200);
-  const offset = Number(req.query.offset ?? 0);
+  const limit = Math.min(Math.max(Math.floor(Number(req.query.limit)) || 50, 1), 200);
+  const offset = Math.max(Math.floor(Number(req.query.offset)) || 0, 0);
   const sort = req.query.sort === "asc" ? "asc" : "desc";
   const startRaw = req.query.start ? new Date(String(req.query.start)) : null;
   const endRaw = req.query.end ? new Date(String(req.query.end)) : null;

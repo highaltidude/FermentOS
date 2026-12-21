@@ -21,6 +21,7 @@ export interface TapBeer {
   tappedAt: string | null;
   packagedDate: string | null;
   hasPhoto: boolean;
+  rating: number | null;
 }
 
 /** The recipe numbers the board uses, as brewed (snapshot) or as it stands. */
@@ -42,6 +43,7 @@ export interface BoardSession {
   tastingNotes: string | null;
   packagedDate: string | null;
   photoPath: string | null;
+  overallScore: number | null;
 }
 
 /** The server's own calendar date, which is the brewery's. */
@@ -55,7 +57,8 @@ const blank = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null
 /**
  * What a guest sees of a batch. The recipe as brewed (snapshot) wins over
  * the live recipe, which may have been edited since; measured numbers win
- * over the recipe's targets. Nothing private: no ids, notes or scores.
+ * over the recipe's targets. Nothing private: no ids or private notes;
+ * the overall score is the only part of the scorecard shown.
  */
 export function boardBeer(session: BoardSession, recipe: PlannedBeer | null, tappedAt: string | null): TapBeer {
   const planned: PlannedBeer = session.recipeSnapshot?.recipe ?? recipe ?? {};
@@ -71,6 +74,7 @@ export function boardBeer(session: BoardSession, recipe: PlannedBeer | null, tap
     tappedAt,
     packagedDate: session.packagedDate ?? null,
     hasPhoto: !!session.photoPath,
+    rating: session.overallScore ?? null,
   };
 }
 

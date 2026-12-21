@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export function Switch({ checked, onChange, disabled, title }: { checked: boolean; onChange: () => void; disabled?: boolean; title: string }) {
+export function Switch({ checked, onChange, disabled, title, label }: { checked: boolean; onChange: () => void; disabled?: boolean; title: string; label?: string }) {
   return (
     <button
       type="button"
@@ -12,6 +12,7 @@ export function Switch({ checked, onChange, disabled, title }: { checked: boolea
       )}
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       title={title}
     >
       <span className={cn("inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform", checked ? "translate-x-4" : "translate-x-0.5")} />

@@ -289,6 +289,7 @@ function ControlFlow({ flow, devices, sensors }: { flow: Flow; devices: OutputDe
         </div>
         <Switch
           checked={flow.enabled}
+          label={flow.name}
           disabled={enable.isPending || disable.isPending}
           title={flow.enabled ? "Pause" : "Resume"}
           onChange={() => (flow.enabled ? disable.mutate({ id: flow.id }) : enable.mutate({ id: flow.id }))}

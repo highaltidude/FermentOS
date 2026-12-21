@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Trash2,
   RefreshCw,
@@ -14,11 +14,25 @@ import {
   ChevronRight,
   Activity,
 } from "lucide-react";
-import { useGetBackupAudit } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetBackupAudit,
+  useGetBackupConfig,
+  getGetBackupConfigQueryKey,
+  useSetBackupConfig,
+  useTestBackupConnection,
+  useRunBackup,
+  useListLocalBackups,
+  getListLocalBackupsQueryKey,
+  useDeleteLocalBackup,
+  useRestoreLocalBackup,
+  type BackupRunStatus,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
 import { BASE, type BackupBeforeUpdate } from "../shared";
 
 type SftpForm = {
@@ -26,16 +40,7 @@ type SftpForm = {
   remotePath: string; prefix: string;
 };
 
-type BackupStatus = {
-  lastRun: string | null; lastResult: "success" | "error" | null; lastMessage: string | null;
-};
 
-type LocalBackupFile = {
-  name: string;
-  size: number;
-  modifiedAt: string;
-  createdAt: string;
-};
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -49,174 +54,151 @@ export function DatabaseBackupPanel() {
   const [localPath, setLocalPath] = useState<string>("");
   const [retentionDays, setRetentionDays] = useState<number>(0); // 0 = keep forever
   const [backupBeforeUpdate, setBackupBeforeUpdate] = useState<BackupBeforeUpdate>("none");
-  const [status, setStatus] = useState<BackupStatus>({ lastRun: null, lastResult: null, lastMessage: null });
-  const [configLoaded, setConfigLoaded] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [running, setRunning] = useState<null | "sftp" | "local">(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
   const restoreFileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const [localFiles, setLocalFiles] = useState<LocalBackupFile[]>([]);
-  const [localFilesDir, setLocalFilesDir] = useState<string>("");
-  const [localFilesLoading, setLocalFilesLoading] = useState(false);
   const [deletingFile, setDeletingFile] = useState<string | null>(null);
   const [restoringFile, setRestoringFile] = useState<string | null>(null);
   // Generated hook (see the API change workflow); the Updates panel reads the same query, so
   // TanStack Query serves both callers from one request.
-  const { data: audit = null, isFetching: auditLoading, refetch: refetchAudit } = useGetBackupAudit();
+  const { data: audit = null, isFetching: auditLoading, isError: auditFailed, refetch: refetchAudit } = useGetBackupAudit();
 
-  const loadConfig = useCallback(async () => {
-    try {
-      const res = await fetch(`${BASE}api/backup/config`);
-      if (res.ok) {
-        const data = await res.json() as {
-          config: {
-            sftp: Partial<SftpForm>;
-            schedule: string;
-            localPath?: string;
-            retentionDays?: number;
-            backupBeforeUpdate?: BackupBeforeUpdate;
-          };
-          status: BackupStatus;
-        };
-        const s = data.config.sftp;
-        setSftp({ host: s.host ?? "", port: String(s.port ?? 22), username: s.username ?? "", password: s.password ?? "", remotePath: s.remotePath ?? "", prefix: s.prefix ?? "fermentos" });
-        setSchedule((data.config.schedule as "none" | "daily" | "weekly") ?? "none");
-        setLocalPath(data.config.localPath ?? "");
-        setRetentionDays(typeof data.config.retentionDays === "number" ? data.config.retentionDays : 0);
-        setBackupBeforeUpdate(data.config.backupBeforeUpdate ?? "none");
-        setStatus(data.status);
-      }
-    } catch { /* ignore */ } finally {
-      setConfigLoaded(true);
-    }
-  }, []);
+  const qc = useQueryClient();
+  const configQuery = useGetBackupConfig({ query: { queryKey: getGetBackupConfigQueryKey() } });
+  const refreshConfig = () => qc.invalidateQueries({ queryKey: getGetBackupConfigQueryKey() });
+  const status: BackupRunStatus = configQuery.data?.status ?? { lastRun: null, lastResult: null, lastMessage: null };
+  // A failed load still shows the form, empty, as before.
+  const configLoaded = !configQuery.isLoading;
 
-  const fetchLocalFiles = useCallback(async () => {
-    setLocalFilesLoading(true);
-    try {
-      const res = await fetch(`${BASE}api/backup/local-files`);
-      if (res.ok) {
-        const data = await res.json() as { files: LocalBackupFile[]; dir: string };
-        setLocalFiles(data.files);
-        setLocalFilesDir(data.dir);
-      }
-    } catch { /* ignore */ } finally { setLocalFilesLoading(false); }
-  }, []);
+  // The form fills from the first answer only; later refreshes (after a run)
+  // update the status without overwriting details being edited.
+  const filled = useRef(false);
+  useEffect(() => {
+    const cfg = configQuery.data?.config;
+    if (!cfg || filled.current) return;
+    filled.current = true;
+    const s = cfg.sftp;
+    setSftp({ host: s.host ?? "", port: String(s.port ?? 22), username: s.username ?? "", password: s.password ?? "", remotePath: s.remotePath ?? "", prefix: s.prefix ?? "fermentos" });
+    setSchedule(cfg.schedule ?? "none");
+    setLocalPath(cfg.localPath ?? "");
+    setRetentionDays(typeof cfg.retentionDays === "number" ? cfg.retentionDays : 0);
+    setBackupBeforeUpdate(cfg.backupBeforeUpdate ?? "none");
+  }, [configQuery.data]);
+
+  const failedToSave = (err: unknown) =>
+    toast({ title: "Failed to save", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+  const saveMutation = useSetBackupConfig({
+    mutation: {
+      onSuccess: () => { void refreshConfig(); toast({ title: "Backup config saved" }); },
+      onError: failedToSave,
+    },
+  });
+  const partialMutation = useSetBackupConfig({ mutation: { onSuccess: () => void refreshConfig() } });
+  const testMutation = useTestBackupConnection();
+  const runMutation = useRunBackup();
+  const saving = saveMutation.isPending;
+  const testing = testMutation.isPending;
+  const savingPartial = partialMutation.isPending;
+
+  const localFilesQuery = useListLocalBackups({ query: { queryKey: getListLocalBackupsQueryKey() } });
+  const localFiles = localFilesQuery.data?.files ?? [];
+  const localFilesDir = localFilesQuery.data?.dir ?? "";
+  const localFilesLoading = localFilesQuery.isFetching;
+  const fetchLocalFiles = () => void localFilesQuery.refetch();
+  const deleteLocal = useDeleteLocalBackup();
+  const restoreLocal = useRestoreLocalBackup();
 
   const handleDownloadLocalFile = (filename: string) => {
     window.location.href = `${BASE}api/backup/local-files/${encodeURIComponent(filename)}/download`;
   };
 
-  const handleDeleteLocalFile = async (filename: string) => {
+  const handleDeleteLocalFile = (filename: string) => {
     if (!confirm(`Delete backup "${filename}"?\n\nThis will permanently remove the file from disk. This cannot be undone.`)) return;
     setDeletingFile(filename);
-    try {
-      const res = await fetch(`${BASE}api/backup/local-files/${encodeURIComponent(filename)}`, { method: "DELETE" });
-      const data = await res.json() as { ok?: boolean; error?: string };
-      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      toast({ title: "Backup deleted", description: filename });
-      await fetchLocalFiles();
-    } catch (e) {
-      toast({ title: "Delete failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally { setDeletingFile(null); }
+    deleteLocal.mutate({ filename: encodeURIComponent(filename) }, {
+      onSuccess: () => toast({ title: "Backup deleted", description: filename }),
+      onError: (err) => toast({ title: "Delete failed", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" }),
+      onSettled: () => {
+        setDeletingFile(null);
+        void qc.invalidateQueries({ queryKey: getListLocalBackupsQueryKey() });
+      },
+    });
   };
 
-  const handleRestoreLocalFile = async (filename: string) => {
+  const handleRestoreLocalFile = (filename: string) => {
     if (!confirm(
       `Restore from "${filename}"?\n\n` +
       `This will replace all current FermentOS data with the selected backup.\n\n` +
       `This cannot be undone.`,
     )) return;
     setRestoringFile(filename);
-    try {
-      const res = await fetch(`${BASE}api/backup/local-files/${encodeURIComponent(filename)}/restore`, { method: "POST" });
-      const data = await res.json() as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      toast({ title: "Database restored", description: data.message ?? "Restore complete. Restart the app for a fully clean state." });
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (e) {
-      toast({ title: "Restore failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally { setRestoringFile(null); }
+    restoreLocal.mutate({ filename: encodeURIComponent(filename) }, {
+      onSuccess: (data) => {
+        toast({ title: "Database restored", description: data.message ?? "Restore complete. Restart the app for a fully clean state." });
+        setTimeout(() => window.location.reload(), 1500);
+      },
+      onError: (err) => toast({ title: "Restore failed", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" }),
+      onSettled: () => setRestoringFile(null),
+    });
   };
 
-  useEffect(() => { loadConfig(); fetchLocalFiles(); }, [loadConfig, fetchLocalFiles]);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const res = await fetch(`${BASE}api/backup/config`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sftp: { ...sftp, port: Number(sftp.port) || 22 },
-          schedule,
-          localPath: localPath.trim(),
-          retentionDays,
-          backupBeforeUpdate,
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      toast({ title: "Backup config saved" });
-    } catch (e) {
-      toast({ title: "Failed to save", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally { setSaving(false); }
+  const handleSave = () => {
+    saveMutation.mutate({
+      data: {
+        sftp: { ...sftp, port: Number(sftp.port) || 22 },
+        schedule,
+        localPath: localPath.trim(),
+        retentionDays,
+        backupBeforeUpdate,
+      },
+    });
   };
 
   // Schedule, retention and the pre-update backup save as soon as they're
   // picked: they sit outside the collapsed destinations section, away from
   // Save Config. The server merges a partial body with what's stored.
-  const [savingPartial, setSavingPartial] = useState(false);
-  const savePartial = async (patch: { schedule?: "none" | "daily" | "weekly"; retentionDays?: number; backupBeforeUpdate?: BackupBeforeUpdate }, label: string, revert: () => void) => {
-    setSavingPartial(true);
-    try {
-      const res = await fetch(`${BASE}api/backup/config`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      toast({ title: label });
-    } catch (e) {
-      toast({ title: "Failed to save", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-      // Put back what is still stored, leaving any unsaved SFTP edits alone.
-      revert();
-    } finally { setSavingPartial(false); }
+  const savePartial = (patch: { schedule?: "none" | "daily" | "weekly"; retentionDays?: number; backupBeforeUpdate?: BackupBeforeUpdate }, label: string, revert: () => void) => {
+    partialMutation.mutate({ data: patch }, {
+      onSuccess: () => toast({ title: label }),
+      onError: (err) => {
+        failedToSave(err);
+        // Put back what is still stored, leaving any unsaved SFTP edits alone.
+        revert();
+      },
+    });
   };
 
-  const handleTest = async () => {
-    setTesting(true); setTestResult(null);
-    try {
-      // The details as typed, saved or not; a masked password uses the saved one.
-      const res = await fetch(`${BASE}api/backup/test`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sftp: { ...sftp, port: Number(sftp.port) || 22 } }),
-      });
-      const data = await res.json() as { ok: boolean; message: string };
-      setTestResult(data);
-    } catch (e) {
-      setTestResult({ ok: false, message: e instanceof Error ? e.message : String(e) });
-    } finally { setTesting(false); }
+  const handleTest = () => {
+    setTestResult(null);
+    // The details as typed, saved or not; a masked password uses the saved one.
+    testMutation.mutate({ data: { sftp: { ...sftp, port: Number(sftp.port) || 22 } } }, {
+      onSuccess: (data) => setTestResult(data),
+      onError: (err) => setTestResult({ ok: false, message: apiErrorMessage(err) ?? "Couldn't reach FermentOS." }),
+    });
   };
 
-  const handleRunNow = async (target: "sftp" | "local") => {
+  const handleRunNow = (target: "sftp" | "local") => {
     setRunning(target);
-    try {
-      const res = await fetch(`${BASE}api/backup/run`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target }),
-      });
-      const data = await res.json() as { ok: boolean; message: string };
-      toast({ title: data.ok ? "Backup complete" : "Backup failed", description: data.message, variant: data.ok ? "default" : "destructive" });
-      await loadConfig();
-    } catch (e) {
-      toast({ title: "Backup error", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally { setRunning(null); }
+    runMutation.mutate({ data: { target } }, {
+      onSuccess: (data) => toast({ title: "Backup complete", description: data.message }),
+      // A failed backup answers 500 with { ok: false, message }.
+      onError: (err) => {
+        const failure = (err as { data?: { message?: string } }).data?.message;
+        toast({
+          title: failure ? "Backup failed" : "Backup error",
+          description: failure ?? apiErrorMessage(err) ?? "Please try again",
+          variant: "destructive",
+        });
+      },
+      onSettled: () => {
+        setRunning(null);
+        void refreshConfig();
+        void qc.invalidateQueries({ queryKey: getListLocalBackupsQueryKey() });
+      },
+    });
   };
 
   const handleDownload = () => {
@@ -502,7 +484,12 @@ export function DatabaseBackupPanel() {
           </Button>
         </div>
 
-        {audit === null ? (
+        {audit === null && auditFailed && !auditLoading ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <span>Couldn't load the backup audit.</span>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => void refetchAudit()}>Retry</Button>
+          </div>
+        ) : audit === null ? (
           <div className="space-y-1">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-7 rounded-md" />)}</div>
         ) : (
           <div className="space-y-3">

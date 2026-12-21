@@ -4,10 +4,19 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { BASE } from "../shared";
 
+/** How long the host gets to go down after the request, then to come back. */
+const DOWN_TIMEOUT_MS = 60_000;
+const BACK_TIMEOUT_MS = 5 * 60_000;
+
 export function RebootPanel() {
   const { toast } = useToast();
-  const [phase, setPhase] = useState<"idle" | "rebooting" | "back">("idle");
-  const [secondsDown, setSecondsDown] = useState(0);
+  const [phase, setPhase] = useState<"idle" | "rebooting" | "back" | "stuck">("idle");
+  const [secondsDown, setSecondsDown] = useState<number | null>(null);
+  const [stuckMsg, setStuckMsg] = useState<string | null>(null);
+  const setStuck = (msg: string) => {
+    setStuckMsg(msg);
+    setPhase("stuck");
+  };
   const probeRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopProbe = () => {
@@ -23,7 +32,7 @@ export function RebootPanel() {
     )) return;
 
     setPhase("rebooting");
-    setSecondsDown(0);
+    setSecondsDown(null);
     try {
       const res = await fetch(`${BASE}api/admin/reboot`, { method: "POST" });
       if (!res.ok) {
@@ -38,19 +47,35 @@ export function RebootPanel() {
 
     // Wait for the host to drop and come back. We poll every 2 s; once we get
     // a successful response after having seen failures, we know it's back.
-    let sawFailure = false;
+    // If it never drops, or never returns, stop and say so rather than spin.
     const start = Date.now();
+    let downSince: number | null = null;
     probeRef.current = setInterval(async () => {
-      setSecondsDown(Math.floor((Date.now() - start) / 1000));
+      const now = Date.now();
+      let up = false;
       try {
         const res = await fetch(`${BASE}api/admin/version`, { cache: "no-store" });
-        if (!res.ok) throw new Error("not ok");
-        if (sawFailure) {
-          setPhase("back");
+        up = res.ok;
+      } catch { /* down */ }
+      if (!probeRef.current) return; // stopped while this probe was out
+
+      if (!up) {
+        downSince ??= now;
+        setSecondsDown(Math.floor((now - downSince) / 1000));
+        if (now - downSince > BACK_TIMEOUT_MS) {
           stopProbe();
+          setStuck("The host hasn't come back after 5 minutes. Check that it's powered on and connected to the network.");
         }
-      } catch {
-        sawFailure = true;
+        return;
+      }
+      if (downSince !== null) {
+        setPhase("back");
+        stopProbe();
+        return;
+      }
+      if (now - start > DOWN_TIMEOUT_MS) {
+        stopProbe();
+        setStuck("The host didn't restart. Something on the host may have blocked the reboot. Try again, or run `sudo reboot` from a shell on the host.");
       }
     }, 2000);
   };
@@ -63,9 +88,26 @@ export function RebootPanel() {
           <div>
             <div className="font-medium">Reboot in progress</div>
             <div className="text-xs opacity-80">
-              The host is restarting. Server has been unreachable for {secondsDown}s. This page will tell you when it comes back.
+              {secondsDown === null
+                ? "Waiting for the host to go down…"
+                : `The host is restarting. Server has been unreachable for ${secondsDown}s. This page will tell you when it comes back.`}
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "stuck") {
+    return (
+      <div className="flex items-start gap-2 text-sm rounded-md border border-destructive/30 bg-destructive/10 text-destructive p-3">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <div className="font-medium">Reboot didn't finish</div>
+          {stuckMsg && <div className="text-xs opacity-80 break-words mt-0.5">{stuckMsg}</div>}
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => { setPhase("idle"); setStuckMsg(null); }}>
+            Dismiss
+          </Button>
         </div>
       </div>
     );

@@ -6,6 +6,8 @@ import {
   SetNotificationSettingsBody,
   SetUnitSystemBody,
   SetFermentTempUnitBody,
+  SetAutoConditioningBody,
+  SetInventoryEnforcementBody,
   SetBreweryNameBody,
   SetSourceWaterBody,
   SetBrewLayoutBody,
@@ -56,10 +58,9 @@ router.get("/settings/inventory-enforcement", async (_req, res) => {
 });
 
 router.put("/settings/inventory-enforcement", async (req, res) => {
-  const enabled = req.body?.enabled;
-  if (typeof enabled !== "boolean") {
-    return res.status(400).json({ error: "Body must be { enabled: boolean }" });
-  }
+  const body = SetInventoryEnforcementBody.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Body must be { enabled: boolean }" });
+  const { enabled } = body.data;
   await setInventoryEnforcementEnabled(enabled);
   return res.json({ enabled });
 });
@@ -251,8 +252,9 @@ router.get("/settings/auto-conditioning", async (_req, res) => {
 });
 
 router.put("/settings/auto-conditioning", async (req, res) => {
-  const { enabled } = req.body as { enabled: unknown };
-  if (typeof enabled !== "boolean") return res.status(400).json({ error: "Body must be { enabled: boolean }" });
+  const body = SetAutoConditioningBody.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Body must be { enabled: boolean }" });
+  const { enabled } = body.data;
   await setAutoConditioning(enabled);
   return res.json({ enabled });
 });

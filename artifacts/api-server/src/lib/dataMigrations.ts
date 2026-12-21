@@ -103,6 +103,11 @@ export async function migrateLegacyStatuses(): Promise<void> {
   await db.execute(
     sql`CREATE INDEX IF NOT EXISTS sensor_readings_device_received_idx ON sensor_readings (device_id, received_at)`,
   );
+  // A brew's readings are read by brew and time (the dashboard, the brew
+  // page, the tap board), and mirrored sensors add one every few minutes.
+  await db.execute(
+    sql`CREATE INDEX IF NOT EXISTS fermentation_readings_session_reading_idx ON fermentation_readings (brew_session_id, reading_at)`,
+  );
 
   // ── Lifecycle simplification (v2) ─────────────────────────────────────
   // Old stages: planned → scheduled → brewing → fermenting → conditioning

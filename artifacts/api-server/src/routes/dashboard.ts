@@ -48,13 +48,12 @@ router.get("/dashboard/active-brews", async (req, res) => {
 
   const activeBrews = await Promise.all(
     activeSessions.map(async (session) => {
-      const readings = await db
+      const [latestReading] = await db
         .select()
         .from(fermentationReadingsTable)
         .where(eq(fermentationReadingsTable.brewSessionId, session.id))
-        .orderBy(fermentationReadingsTable.readingAt);
-
-      const latestReading = readings[readings.length - 1];
+        .orderBy(desc(fermentationReadingsTable.readingAt))
+        .limit(1);
       const [by, bm, bd] = String(session.brewDate).slice(0, 10).split("-").map(Number);
       const brewLocalMidnight = new Date(by, (bm ?? 1) - 1, bd ?? 1).getTime();
       const todayLocalMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

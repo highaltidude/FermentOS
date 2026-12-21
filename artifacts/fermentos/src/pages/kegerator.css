@@ -277,6 +277,29 @@
   font-weight: 700;
 }
 
+/* The beer's rating: five stars, filled to the overall score. */
+.keg-rating {
+  display: flex;
+  margin-top: calc(var(--u) * 2);
+}
+
+.keg-rating svg {
+  height: calc(var(--u) * 6.5);
+  width: auto;
+  overflow: visible;
+}
+
+.keg-star-fill {
+  fill: var(--keg-star, #f5b83d);
+}
+
+.keg-star-empty {
+  fill: none;
+  stroke: color-mix(in srgb, var(--keg-star, #f5b83d) 45%, transparent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
 .keg-notes {
   font-size: calc(var(--u) * 5.6);
   line-height: 1.35;
@@ -733,4 +756,12 @@
 
 .keg-board[data-theme="modern"] .keg-glass svg {
   filter: drop-shadow(0 0 4cqmin color-mix(in srgb, var(--beer, transparent) 45%, transparent));
+}
+
+.keg-board[data-theme="pub"] .keg-rating {
+  --keg-star: var(--pub-brass);
+}
+
+.keg-board[data-theme="modern"] .keg-rating {
+  --keg-star: color-mix(in srgb, var(--beer, #fcd34d) 35%, #fcd34d);
 }

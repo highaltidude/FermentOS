@@ -29,6 +29,7 @@ import { copyText } from "@/lib/clipboard";
 export function SystemUpdatePanel() {
   const { toast } = useToast();
   const [version, setVersion] = useState<VersionInfo | null>(null);
+  const [versionError, setVersionError] = useState<string | null>(null);
   const [phase, setPhase] = useState<UpdatePhase>("idle");
   const [checking, setChecking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -77,8 +78,16 @@ export function SystemUpdatePanel() {
     setChecking(true);
     try {
       const res = await fetch(`${BASE}api/admin/version`);
-      if (res.ok) setVersion(await res.json() as VersionInfo);
-    } catch { /* ignore */ } finally {
+      if (res.ok) {
+        setVersion(await res.json() as VersionInfo);
+        setVersionError(null);
+      } else {
+        const body = await res.json().catch(() => null) as { error?: string } | null;
+        setVersionError(body?.error || `The server answered ${res.status}.`);
+      }
+    } catch {
+      setVersionError("Can't reach FermentOS.");
+    } finally {
       setChecking(false);
     }
   }, []);
@@ -135,13 +144,15 @@ export function SystemUpdatePanel() {
 
   const startPolling = useCallback(() => {
     stopPolling();
-    pollRef.current = setInterval(async () => {
+    const id: ReturnType<typeof setInterval> = setInterval(async () => {
       // Two parallel probes: log progress and version. Both can fail when the
       // service is mid-restart — that's the signal we use to flip to "restarting".
       const [logRes, verRes] = await Promise.allSettled([
         fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject(new Error(`HTTP ${r.status}`))),
         fetch(`${BASE}api/admin/version`).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject(new Error(`HTTP ${r.status}`))),
       ]);
+      // Polling stopped (or moved on to verifying) while this tick waited.
+      if (pollRef.current !== id) return;
 
       if (logRes.status === "fulfilled" && logRes.value.log) {
         const tail = logRes.value.log.split("\n").slice(-30).join("\n");
@@ -174,6 +185,10 @@ export function SystemUpdatePanel() {
           setStep(5);
           setStepLabel("Verifying server is ready…");
           setPhase("verifying");
+          // From here one verify loop takes over: stop the 2 s ticks so they
+          // can't start another. stopPolling() still aborts the loop.
+          clearInterval(id);
+          pollRef.current = null;
           // Poll until lock is clear before showing Reload now
           verifyAbortRef.current = false;
           (async () => {
@@ -234,6 +249,7 @@ export function SystemUpdatePanel() {
         );
       }
     }, 2000);
+    pollRef.current = id;
   }, []);
 
   const handleReloadNow = () => {
@@ -368,13 +384,14 @@ export function SystemUpdatePanel() {
       setStep(5);
       setStepLabel("Restarting service");
       stopPolling();
-      pollRef.current = setInterval(async () => {
+      const id: ReturnType<typeof setInterval> = setInterval(async () => {
         // Pull the update.log tail too — the restart command now appends its
         // own stderr there, so a missing-sudoers failure shows up live.
         const [logRes, verRes] = await Promise.allSettled([
           fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject(new Error(`HTTP ${r.status}`))),
           fetch(`${BASE}api/admin/version`, { cache: "no-store" }).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject(new Error(`HTTP ${r.status}`))),
         ]);
+        if (pollRef.current !== id) return;
         if (logRes.status === "fulfilled" && logRes.value.log) {
           setLogTail(logRes.value.log.split("\n").slice(-30).join("\n"));
         }
@@ -404,11 +421,27 @@ export function SystemUpdatePanel() {
           );
         }
       }, 2000);
+      pollRef.current = id;
     } catch (e) {
       setPhase("error");
       setErrorMsg(e instanceof Error ? e.message : String(e));
     }
   };
+
+  if (!version && versionError) {
+    return (
+      <div className="flex items-start gap-2 text-sm rounded-md border border-destructive/30 bg-destructive/10 text-destructive p-3">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <div className="font-medium">Couldn't check the installed version</div>
+          <div className="text-xs opacity-80 break-words mt-0.5">{versionError}</div>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchVersion()} disabled={checking}>
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!version) {
     return <div className="space-y-2">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-9 rounded-md" />)}</div>;

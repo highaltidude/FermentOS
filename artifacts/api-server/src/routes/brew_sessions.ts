@@ -34,6 +34,7 @@ import { redoesDeduction, type Deduction } from "../lib/inventoryLedger";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { randomBytes } from "crypto";
 
 function calcAbv(og: number | null | undefined, fg: number | null | undefined): number | null {
   if (og == null || fg == null) return null;
@@ -46,7 +47,7 @@ const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, SESSION_UPLOADS_DIR),
   // The extension comes from the checked type, never the uploaded name.
   filename: (_req, file, cb) => {
-    cb(null, `session-${Date.now()}${photoExtension(file.mimetype)}`);
+    cb(null, `session-${Date.now()}-${randomBytes(4).toString("hex")}${photoExtension(file.mimetype)}`);
   },
 });
 const upload = multer({
@@ -370,15 +371,21 @@ router.delete("/brew-sessions/:id", async (req, res) => {
 
   // A batch deleted on brew day was most likely made by mistake, so the stock
   // it took goes back. Past brew day the ingredients really were used.
-  await db.transaction(async (tx) => {
+  const photoPath = await db.transaction(async (tx) => {
     const [gone] = await tx
       .delete(brewSessionsTable)
       .where(eq(brewSessionsTable.id, id))
-      .returning({ status: brewSessionsTable.status, inventoryDeductions: brewSessionsTable.inventoryDeductions });
+      .returning({
+        status: brewSessionsTable.status,
+        inventoryDeductions: brewSessionsTable.inventoryDeductions,
+        photoPath: brewSessionsTable.photoPath,
+      });
     if (gone?.status === "brew_day" && gone.inventoryDeductions?.length) {
       await restoreDeductionsTx(tx, gone.inventoryDeductions);
     }
+    return gone?.photoPath ?? null;
   });
+  if (photoPath) unlinkSessionPhoto(req, photoPath, "Failed to delete photo file");
   clearBoilAlerts(id);
   return res.status(204).send();
 });
@@ -468,12 +475,17 @@ router.delete("/status-log/:id", async (req, res) => {
 });
 
 router.post("/brew-sessions/:id/photo", uploadPhoto, async (req, res) => {
-  const id = Number(req.params.id);
-  if (!id) return res.status(400).json({ error: "Invalid id" });
   if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+  // The file is already on disk by now, so a refused upload removes it.
+  const refuse = (status: number, error: string) => {
+    unlinkSessionPhoto(req, req.file!.filename, "Failed to delete refused photo");
+    return res.status(status).json({ error });
+  };
+  const id = Number(req.params.id);
+  if (!id) return refuse(400, "Invalid id");
 
   const [existing] = await db.select().from(brewSessionsTable).where(eq(brewSessionsTable.id, id));
-  if (!existing) return res.status(404).json({ error: "Brew session not found" });
+  if (!existing) return refuse(404, "Brew session not found");
 
   if (existing.photoPath) unlinkSessionPhoto(req, existing.photoPath, "Failed to delete previous photo");
 

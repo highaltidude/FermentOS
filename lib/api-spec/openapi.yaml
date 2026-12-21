@@ -431,6 +431,90 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/auth/status:
+    get:
+      operationId: getApiAuthStatus
+      tags: [auth]
+      summary: API lockdown and the API tokens
+      responses:
+        "200":
+          description: Whether external clients need a token, and the tokens (never their secrets)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiAuthStatus"
+    put:
+      operationId: setApiAuthRequired
+      tags: [auth]
+      summary: Turn API lockdown on or off
+      description: >-
+        Turning it on needs sign-in on and at least one token, so the web UI
+        can't be told apart from a program by faked headers and external
+        clients aren't locked out with no way in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetApiAuthRequiredBody"
+      responses:
+        "200":
+          description: The new setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetApiAuthRequiredBody"
+        "400":
+          description: Not a boolean, sign-in is off, or there are no tokens yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/tokens:
+    post:
+      operationId: createApiToken
+      tags: [auth]
+      summary: Create an API token
+      description: The token itself is in this response only; it is stored hashed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApiTokenBody"
+      responses:
+        "201":
+          description: The new token, with its secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedApiToken"
+        "400":
+          description: Missing or over-long name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/tokens/{id}:
+    delete:
+      operationId: deleteApiToken
+      tags: [auth]
+      summary: Revoke an API token
+      description: Revoking the last token also turns API lockdown off.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Revoked
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -1639,6 +1723,80 @@ paths:
               schema:
                 $ref: "#/components/schemas/TempAlertReadingsResponse"
 
+  /settings/auto-conditioning:
+    get:
+      operationId: getAutoConditioning
+      tags: [settings]
+      summary: Get whether fermenting brews move to conditioning on their own
+      responses:
+        "200":
+          description: Current setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+    put:
+      operationId: setAutoConditioning
+      tags: [settings]
+      summary: Set whether fermenting brews move to conditioning on their own
+      description: The global default; each brew can override it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnabledSetting"
+      responses:
+        "200":
+          description: Updated setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+        "400":
+          description: enabled is not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /settings/inventory-enforcement:
+    get:
+      operationId: getInventoryEnforcement
+      tags: [settings]
+      summary: Get whether starting a brew requires its ingredients on hand
+      responses:
+        "200":
+          description: Current setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+    put:
+      operationId: setInventoryEnforcement
+      tags: [settings]
+      summary: Set whether starting a brew requires its ingredients on hand
+      description: When on, starting a brew from a recipe checks stock and deducts it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnabledSetting"
+      responses:
+        "200":
+          description: Updated setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+        "400":
+          description: enabled is not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /settings/notifications:
     get:
       operationId: getNotificationSettings
@@ -1687,6 +1845,175 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotificationTestResult"
+
+  /backup/config:
+    get:
+      operationId: getBackupConfig
+      tags: [backup]
+      summary: Backup settings and the last run
+      description: The SFTP password comes back masked when one is saved.
+      responses:
+        "200":
+          description: Settings and status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupConfigResponse"
+    put:
+      operationId: setBackupConfig
+      tags: [backup]
+      summary: Save backup settings
+      description: >-
+        Any field left out keeps its saved value, so one setting can be saved
+        on its own. A masked password keeps the saved one. Retention is
+        clamped to 0-60 days (0 keeps backups forever).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetBackupConfigBody"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /backup/test:
+    post:
+      operationId: testBackupConnection
+      tags: [backup]
+      summary: Try connecting to the SFTP server
+      description: >-
+        Uses the details in the body over the saved ones, so a form can be
+        checked before it's saved. A failed connection is still a 200, with
+        ok false and the reason.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestBackupConnectionBody"
+      responses:
+        "200":
+          description: Whether it connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+
+  /backup/run:
+    post:
+      operationId: runBackup
+      tags: [backup]
+      summary: Back up the database now
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunBackupBody"
+      responses:
+        "200":
+          description: Backup written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+        "500":
+          description: The backup failed; message says why
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+
+  /backup/local-files:
+    get:
+      operationId: listLocalBackups
+      tags: [backup]
+      summary: The backup files in the local backup folder, newest first
+      responses:
+        "200":
+          description: The files, and the folder they're in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalBackupList"
+        "500":
+          description: The folder couldn't be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/local-files/{filename}:
+    delete:
+      operationId: deleteLocalBackup
+      tags: [backup]
+      summary: Delete a local backup file
+      parameters:
+        - $ref: "#/components/parameters/BackupFilenameParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedLocalBackup"
+        "400":
+          description: Not a backup file name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/local-files/{filename}/restore:
+    post:
+      operationId: restoreLocalBackup
+      tags: [backup]
+      summary: Replace the database with a local backup file
+      description: Destructive. Drops the current data and replays the dump in one transaction.
+      parameters:
+        - $ref: "#/components/parameters/BackupFilenameParam"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+        "400":
+          description: Not a backup file name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A restore or update is already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: The restore failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /backup/audit:
     get:
@@ -2978,6 +3305,13 @@ components:
       required: true
       schema:
         type: integer
+    BackupFilenameParam:
+      name: filename
+      in: path
+      required: true
+      description: A .sql file name in the local backup folder.
+      schema:
+        type: string
   schemas:
     ErrorLogEntry:
       type: object
@@ -3633,7 +3967,11 @@ components:
           nullable: true
         hasPhoto:
           type: boolean
-      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto]
+        rating:
+          type: number
+          nullable: true
+          description: The batch's overall score, 1-10; null if unrated.
+      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto, rating]
 
     TapBoardTap:
       type: object
@@ -3836,6 +4174,74 @@ components:
         required:
           type: boolean
       required: [required]
+
+    ApiTokenScope:
+      type: string
+      enum: [read, write]
+
+    ApiToken:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        prefix:
+          type: string
+          description: The token's first characters, to tell tokens apart.
+        scope:
+          $ref: "#/components/schemas/ApiTokenScope"
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, name, prefix, scope, createdAt, lastUsedAt]
+
+    CreatedApiToken:
+      allOf:
+        - $ref: "#/components/schemas/ApiToken"
+        - type: object
+          properties:
+            token:
+              type: string
+              description: The full token. Shown once; only its hash is kept.
+          required: [token]
+
+    ApiAuthStatus:
+      type: object
+      properties:
+        required:
+          type: boolean
+          description: Whether external clients need a token.
+        signInRequired:
+          type: boolean
+        tokenCount:
+          type: integer
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiToken"
+      required: [required, signInRequired, tokenCount, tokens]
+
+    SetApiAuthRequiredBody:
+      type: object
+      properties:
+        required:
+          type: boolean
+      required: [required]
+
+    CreateApiTokenBody:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        scope:
+          $ref: "#/components/schemas/ApiTokenScope"
+      required: [name]
 
     HttpsStatus:
       type: object
@@ -5580,6 +5986,13 @@ components:
           type: integer
       required: [count]
 
+    EnabledSetting:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required: [enabled]
+
     AlertType:
       type: string
       enum: [temp_out_of_range, gravity_stalled, device_offline, battery_low]
@@ -5689,6 +6102,164 @@ components:
           type: string
           nullable: true
       required: [ok]
+
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
+
+    BackupSchedule:
+      type: string
+      enum: [none, daily, weekly]
+
+    BackupBeforeUpdate:
+      type: string
+      enum: [none, sftp, local]
+      description: Where to back up to right before a software update, if anywhere.
+
+    BackupTarget:
+      type: string
+      enum: [sftp, local]
+
+    SftpSettings:
+      type: object
+      description: Saved SFTP details; any may be missing until first saved.
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        username:
+          type: string
+        password:
+          type: string
+          description: Masked in responses when one is saved.
+        remotePath:
+          type: string
+        prefix:
+          type: string
+          description: Start of each backup file's name.
+
+    BackupSettings:
+      type: object
+      properties:
+        sftp:
+          $ref: "#/components/schemas/SftpSettings"
+        schedule:
+          $ref: "#/components/schemas/BackupSchedule"
+        localPath:
+          type: string
+          description: Folder local backups are written to.
+        retentionDays:
+          type: integer
+          description: Days to keep backups; 0 keeps them forever.
+        backupBeforeUpdate:
+          $ref: "#/components/schemas/BackupBeforeUpdate"
+      required: [sftp, schedule]
+
+    BackupRunStatus:
+      type: object
+      properties:
+        lastRun:
+          type: string
+          format: date-time
+          nullable: true
+        lastResult:
+          type: string
+          enum: [success, error]
+          nullable: true
+        lastMessage:
+          type: string
+          nullable: true
+        lastSuccess:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the last successful backup finished; missing on statuses saved before it was recorded.
+      required: [lastRun, lastResult, lastMessage]
+
+    BackupConfigResponse:
+      type: object
+      properties:
+        config:
+          $ref: "#/components/schemas/BackupSettings"
+        status:
+          $ref: "#/components/schemas/BackupRunStatus"
+      required: [config, status]
+
+    SetBackupConfigBody:
+      type: object
+      properties:
+        sftp:
+          $ref: "#/components/schemas/SftpSettings"
+        schedule:
+          $ref: "#/components/schemas/BackupSchedule"
+        localPath:
+          type: string
+        retentionDays:
+          type: integer
+        backupBeforeUpdate:
+          $ref: "#/components/schemas/BackupBeforeUpdate"
+
+    TestBackupConnectionBody:
+      type: object
+      properties:
+        sftp:
+          $ref: "#/components/schemas/SftpSettings"
+
+    RunBackupBody:
+      type: object
+      properties:
+        target:
+          $ref: "#/components/schemas/BackupTarget"
+
+    LocalBackupFile:
+      type: object
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+          description: Bytes.
+        modifiedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required: [name, size, modifiedAt, createdAt]
+
+    LocalBackupList:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalBackupFile"
+        dir:
+          type: string
+          description: The folder on the server the files are in.
+      required: [files, dir]
+
+    DeletedLocalBackup:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        name:
+          type: string
+      required: [ok, name]
+
+    BackupResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+      required: [ok, message]
 
     BackupAuditResult:
       type: object

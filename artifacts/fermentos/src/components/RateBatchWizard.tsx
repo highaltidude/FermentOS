@@ -82,6 +82,8 @@ const STEPS = [
 ] as const;
 
 const LAST_STEP = STEPS.length - 1;
+const INTERACTIVE =
+  "textarea,button,a,select,[role=option],[role=combobox],[role=radio],[role=checkbox],[role=switch],[role=menuitem]";
 
 interface RateBatchWizardProps {
   session: BrewSession;
@@ -153,11 +155,12 @@ export function RateBatchWizard({ session, open, onOpenChange }: RateBatchWizard
   const busy = saveMutation.isPending || clearMutation.isPending;
   const current = STEPS[step]!;
 
-  // Enter advances, or saves on the last step. Ignored inside the notes
-  // textarea so newlines still work there.
+  // Enter advances, or saves on the last step. Ignored on controls that
+  // Enter already activates (stars, buttons, tags, the Select menu) and in
+  // the notes textarea, so those keep their own Enter behaviour.
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey) return;
-    if ((e.target as HTMLElement).tagName === "TEXTAREA") return;
+    if (e.key !== "Enter" || e.shiftKey || e.defaultPrevented) return;
+    if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
     e.preventDefault();
     if (busy) return;
     if (step === LAST_STEP) handleSave();

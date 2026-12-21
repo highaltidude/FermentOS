@@ -2185,6 +2185,10 @@ export interface TempAlertReadingsResponse {
   count: number;
 }
 
+export interface EnabledSetting {
+  enabled: boolean;
+}
+
 export type AlertType = (typeof AlertType)[keyof typeof AlertType];
 
 export const AlertType = {

@@ -6500,6 +6500,44 @@ export const SetTempAlertReadingsResponse = zod.object({
 });
 
 /**
+ * @summary Get whether fermenting brews move to conditioning on their own
+ */
+export const GetAutoConditioningResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
+ * The global default; each brew can override it.
+ * @summary Set whether fermenting brews move to conditioning on their own
+ */
+export const SetAutoConditioningBody = zod.object({
+  enabled: zod.boolean(),
+});
+
+export const SetAutoConditioningResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
+ * @summary Get whether starting a brew requires its ingredients on hand
+ */
+export const GetInventoryEnforcementResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
+ * When on, starting a brew from a recipe checks stock and deducts it.
+ * @summary Set whether starting a brew requires its ingredients on hand
+ */
+export const SetInventoryEnforcementBody = zod.object({
+  enabled: zod.boolean(),
+});
+
+export const SetInventoryEnforcementResponse = zod.object({
+  enabled: zod.boolean(),
+});
+
+/**
  * @summary Get outbound notification settings
  */
 export const getNotificationSettingsResponseRepeatHoursMin = 1;

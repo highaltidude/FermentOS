@@ -1,49 +1,37 @@
-import { useState, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetInventoryEnforcement,
+  useSetInventoryEnforcement,
+  getGetInventoryEnforcementQueryKey,
+} from "@workspace/api-client-react";
 import { AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { BASE } from "../shared";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
+import { LoadFailed } from "../LoadFailed";
 
 export function InventoryEnforcementPanel() {
   const { toast } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [enabled, setEnabled] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const qc = useQueryClient();
+  const query = useGetInventoryEnforcement({ query: { queryKey: getGetInventoryEnforcementQueryKey() } });
+  const enabled = query.data?.enabled ?? false;
+  const loading = query.isLoading;
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`${BASE}api/settings/inventory-enforcement`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json() as { enabled: boolean };
-      setEnabled(data.enabled);
-    } catch (e) {
-      toast({ title: "Failed to load setting", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const handleToggle = async (next: boolean) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`${BASE}api/settings/inventory-enforcement`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setEnabled(next);
-      toast({ title: next ? "Inventory enforcement enabled" : "Inventory enforcement disabled" });
-    } catch (e) {
-      toast({ title: "Failed to update", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const mutation = useSetInventoryEnforcement({
+    mutation: {
+      onSuccess: (data) => {
+        void qc.invalidateQueries({ queryKey: getGetInventoryEnforcementQueryKey() });
+        toast({ title: data.enabled ? "Inventory enforcement enabled" : "Inventory enforcement disabled" });
+      },
+      onError: (err) =>
+        toast({ title: "Failed to update", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" }),
+    },
+  });
+  const saving = mutation.isPending;
+  const handleToggle = (next: boolean) => mutation.mutate({ data: { enabled: next } });
 
   if (loading) return <Skeleton className="h-16 rounded-md" />;
+  if (query.isError && !query.data) return <LoadFailed what="this setting" onRetry={() => void query.refetch()} />;
 
   return (
     <div className="space-y-3">

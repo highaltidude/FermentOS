@@ -55,6 +55,7 @@ import type {
   DefaultReadingsShownResponse,
   DeleteOutputDeviceParams,
   DryHopScheduleItem,
+  EnabledSetting,
   Equipment,
   EquipmentProfile,
   ErrorLogPage,
@@ -7130,6 +7131,345 @@ export const useSetTempAlertReadings = <
   TContext
 > => {
   return useMutation(getSetTempAlertReadingsMutationOptions(options));
+};
+
+export const getGetAutoConditioningUrl = () => {
+  return `/api/settings/auto-conditioning`;
+};
+
+/**
+ * @summary Get whether fermenting brews move to conditioning on their own
+ */
+export const getAutoConditioning = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getGetAutoConditioningUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAutoConditioningQueryKey = () => {
+  return [`/api/settings/auto-conditioning`] as const;
+};
+
+export const getGetAutoConditioningQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAutoConditioning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAutoConditioning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAutoConditioningQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAutoConditioning>>
+  > = ({ signal }) => getAutoConditioning({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAutoConditioning>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAutoConditioningQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAutoConditioning>>
+>;
+export type GetAutoConditioningQueryError = ErrorType<unknown>;
+
+/** @summary Get whether fermenting brews move to conditioning on their own */
+export function useGetAutoConditioning<
+  TData = Awaited<ReturnType<typeof getAutoConditioning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAutoConditioning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAutoConditioningQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetAutoConditioningUrl = () => {
+  return `/api/settings/auto-conditioning`;
+};
+
+/**
+ * The global default; each brew can override it.
+ * @summary Set whether fermenting brews move to conditioning on their own
+ */
+export const setAutoConditioning = async (
+  enabledSetting: EnabledSetting,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getSetAutoConditioningUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(enabledSetting),
+  });
+};
+
+export const getSetAutoConditioningMutationKey = () =>
+  ["setAutoConditioning"] as const;
+
+export const getSetAutoConditioningMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAutoConditioning>>,
+    TError,
+    SetAutoConditioningMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAutoConditioning>>,
+  TError,
+  SetAutoConditioningMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetAutoConditioningMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAutoConditioning>>,
+    SetAutoConditioningMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setAutoConditioning(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAutoConditioningMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAutoConditioning>>
+>;
+export type SetAutoConditioningMutationBody = BodyType<EnabledSetting>;
+export type SetAutoConditioningMutationError = ErrorType<ErrorResponse>;
+export type SetAutoConditioningMutationVariables = {
+  data: BodyType<EnabledSetting>;
+};
+
+/**
+ * The global default; each brew can override it.
+ * @summary Set whether fermenting brews move to conditioning on their own
+ */
+export const useSetAutoConditioning = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAutoConditioning>>,
+    TError,
+    SetAutoConditioningMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAutoConditioning>>,
+  TError,
+  SetAutoConditioningMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetAutoConditioningMutationOptions(options));
+};
+
+export const getGetInventoryEnforcementUrl = () => {
+  return `/api/settings/inventory-enforcement`;
+};
+
+/**
+ * @summary Get whether starting a brew requires its ingredients on hand
+ */
+export const getInventoryEnforcement = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getGetInventoryEnforcementUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInventoryEnforcementQueryKey = () => {
+  return [`/api/settings/inventory-enforcement`] as const;
+};
+
+export const getGetInventoryEnforcementQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInventoryEnforcement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetInventoryEnforcementQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>
+  > = ({ signal }) => getInventoryEnforcement({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInventoryEnforcementQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInventoryEnforcement>>
+>;
+export type GetInventoryEnforcementQueryError = ErrorType<unknown>;
+
+/** @summary Get whether starting a brew requires its ingredients on hand */
+export function useGetInventoryEnforcement<
+  TData = Awaited<ReturnType<typeof getInventoryEnforcement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getInventoryEnforcement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInventoryEnforcementQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetInventoryEnforcementUrl = () => {
+  return `/api/settings/inventory-enforcement`;
+};
+
+/**
+ * When on, starting a brew from a recipe checks stock and deducts it.
+ * @summary Set whether starting a brew requires its ingredients on hand
+ */
+export const setInventoryEnforcement = async (
+  enabledSetting: EnabledSetting,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<EnabledSetting> => {
+  return customFetch<EnabledSetting>(getSetInventoryEnforcementUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(enabledSetting),
+  });
+};
+
+export const getSetInventoryEnforcementMutationKey = () =>
+  ["setInventoryEnforcement"] as const;
+
+export const getSetInventoryEnforcementMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setInventoryEnforcement>>,
+    TError,
+    SetInventoryEnforcementMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setInventoryEnforcement>>,
+  TError,
+  SetInventoryEnforcementMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetInventoryEnforcementMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setInventoryEnforcement>>,
+    SetInventoryEnforcementMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setInventoryEnforcement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetInventoryEnforcementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setInventoryEnforcement>>
+>;
+export type SetInventoryEnforcementMutationBody = BodyType<EnabledSetting>;
+export type SetInventoryEnforcementMutationError = ErrorType<ErrorResponse>;
+export type SetInventoryEnforcementMutationVariables = {
+  data: BodyType<EnabledSetting>;
+};
+
+/**
+ * When on, starting a brew from a recipe checks stock and deducts it.
+ * @summary Set whether starting a brew requires its ingredients on hand
+ */
+export const useSetInventoryEnforcement = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setInventoryEnforcement>>,
+    TError,
+    SetInventoryEnforcementMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setInventoryEnforcement>>,
+  TError,
+  SetInventoryEnforcementMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetInventoryEnforcementMutationOptions(options));
 };
 
 export const getGetNotificationSettingsUrl = () => {

@@ -1639,6 +1639,80 @@ paths:
               schema:
                 $ref: "#/components/schemas/TempAlertReadingsResponse"
 
+  /settings/auto-conditioning:
+    get:
+      operationId: getAutoConditioning
+      tags: [settings]
+      summary: Get whether fermenting brews move to conditioning on their own
+      responses:
+        "200":
+          description: Current setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+    put:
+      operationId: setAutoConditioning
+      tags: [settings]
+      summary: Set whether fermenting brews move to conditioning on their own
+      description: The global default; each brew can override it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnabledSetting"
+      responses:
+        "200":
+          description: Updated setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+        "400":
+          description: enabled is not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /settings/inventory-enforcement:
+    get:
+      operationId: getInventoryEnforcement
+      tags: [settings]
+      summary: Get whether starting a brew requires its ingredients on hand
+      responses:
+        "200":
+          description: Current setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+    put:
+      operationId: setInventoryEnforcement
+      tags: [settings]
+      summary: Set whether starting a brew requires its ingredients on hand
+      description: When on, starting a brew from a recipe checks stock and deducts it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnabledSetting"
+      responses:
+        "200":
+          description: Updated setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnabledSetting"
+        "400":
+          description: enabled is not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /settings/notifications:
     get:
       operationId: getNotificationSettings
@@ -5583,6 +5657,13 @@ components:
         count:
           type: integer
       required: [count]
+
+    EnabledSetting:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required: [enabled]
 
     AlertType:
       type: string

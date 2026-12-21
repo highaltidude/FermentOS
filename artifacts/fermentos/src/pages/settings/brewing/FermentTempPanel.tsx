@@ -1,86 +1,78 @@
-import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetFermentTempUnit,
+  useSetFermentTempUnit,
+  getGetFermentTempUnitQueryKey,
+  useGetTempAlertReadings,
+  useSetTempAlertReadings,
+  getGetTempAlertReadingsQueryKey,
+  useGetAutoConditioning,
+  useSetAutoConditioning,
+  getGetAutoConditioningQueryKey,
+} from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { BASE } from "../shared";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
+import { LoadFailed } from "../LoadFailed";
 
 export function FermentTempPanel() {
   const { toast } = useToast();
-  const [unit, setUnit] = useState<"F" | "C">("F");
-  const [alertCount, setAlertCount] = useState(2);
-  const [autoConditioning, setAutoConditioning] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const qc = useQueryClient();
+  const unitQuery = useGetFermentTempUnit({ query: { queryKey: getGetFermentTempUnitQueryKey() } });
+  const countQuery = useGetTempAlertReadings({ query: { queryKey: getGetTempAlertReadingsQueryKey() } });
+  const autoQuery = useGetAutoConditioning({ query: { queryKey: getGetAutoConditioningQueryKey() } });
+  const unit: "F" | "C" = unitQuery.data?.unit === "C" ? "C" : "F";
+  const alertCount = countQuery.data?.count ?? 2;
+  const autoConditioning = autoQuery.data?.enabled ?? false;
+  const loading = unitQuery.isLoading || countQuery.isLoading || autoQuery.isLoading;
 
-  useEffect(() => {
-    Promise.all([
-      fetch(`${BASE}api/settings/ferment-temp-unit`).then((r) => r.json() as Promise<{ unit: string }>),
-      fetch(`${BASE}api/settings/temp-alert-readings`).then((r) => r.json() as Promise<{ count: number }>),
-      fetch(`${BASE}api/settings/auto-conditioning`).then((r) => r.json() as Promise<{ enabled: boolean }>),
-    ])
-      .then(([unitData, countData, autoData]) => {
-        setUnit(unitData.unit === "C" ? "C" : "F");
-        setAlertCount(countData.count ?? 2);
-        setAutoConditioning(autoData.enabled ?? false);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  const failed = (err: unknown) =>
+    toast({ title: "Failed to update", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
+  const setUnitMutation = useSetFermentTempUnit({
+    mutation: {
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: getGetFermentTempUnitQueryKey() });
+        toast({ title: "Temperature unit updated" });
+      },
+      onError: failed,
+    },
+  });
+  const setCountMutation = useSetTempAlertReadings({
+    mutation: {
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: getGetTempAlertReadingsQueryKey() });
+        toast({ title: "Alert threshold updated" });
+      },
+      onError: failed,
+    },
+  });
+  const setAutoMutation = useSetAutoConditioning({
+    mutation: {
+      onSuccess: (data) => {
+        void qc.invalidateQueries({ queryKey: getGetAutoConditioningQueryKey() });
+        toast({ title: data.enabled ? "Auto-conditioning enabled" : "Auto-conditioning disabled" });
+      },
+      onError: failed,
+    },
+  });
+  const saving = setUnitMutation.isPending || setCountMutation.isPending || setAutoMutation.isPending;
 
-  const handleUnitChange = async (next: "F" | "C") => {
-    setSaving(true);
-    try {
-      const res = await fetch(`${BASE}api/settings/ferment-temp-unit`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unit: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setUnit(next);
-      toast({ title: "Temperature unit updated" });
-    } catch (e) {
-      toast({ title: "Failed to update", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleAlertCountChange = async (next: number) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`${BASE}api/settings/temp-alert-readings`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ count: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setAlertCount(next);
-      toast({ title: "Alert threshold updated" });
-    } catch (e) {
-      toast({ title: "Failed to update", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleAutoConditioningChange = async (next: boolean) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`${BASE}api/settings/auto-conditioning`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setAutoConditioning(next);
-      toast({ title: next ? "Auto-conditioning enabled" : "Auto-conditioning disabled" });
-    } catch (e) {
-      toast({ title: "Failed to update", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const handleUnitChange = (next: "F" | "C") => setUnitMutation.mutate({ data: { unit: next } });
+  const handleAlertCountChange = (next: number) => setCountMutation.mutate({ data: { count: next } });
+  const handleAutoConditioningChange = (next: boolean) => setAutoMutation.mutate({ data: { enabled: next } });
 
   if (loading) return <Skeleton className="h-24 rounded-md" />;
+  if (unitQuery.isError || countQuery.isError || autoQuery.isError) {
+    return (
+      <LoadFailed
+        onRetry={() => {
+          void unitQuery.refetch();
+          void countQuery.refetch();
+          void autoQuery.refetch();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">

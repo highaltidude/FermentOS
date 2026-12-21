@@ -21,8 +21,12 @@ import { getNotifyConfig, sendNotification } from "./notifications.js";
  */
 
 const timers = new Map<number, NodeJS.Timeout[]>();
+// Bumped on every clear, so a schedule still awaiting the database when a
+// newer schedule or a clear comes in knows to drop its timers.
+const generations = new Map<number, number>();
 
 export function clearBoilAlerts(brewSessionId: number): void {
+  generations.set(brewSessionId, (generations.get(brewSessionId) ?? 0) + 1);
   for (const t of timers.get(brewSessionId) ?? []) clearTimeout(t);
   timers.delete(brewSessionId);
 }
@@ -105,11 +109,13 @@ async function fire(brewSessionId: number, group: BoilAlertGroup): Promise<void>
 /** Rebuild the timeouts for one session from its stored timer state. */
 export async function scheduleBoilAlerts(brewSessionId: number): Promise<void> {
   clearBoilAlerts(brewSessionId);
+  const generation = generations.get(brewSessionId);
 
   const [session] = await db.select().from(brewSessionsTable).where(eq(brewSessionsTable.id, brewSessionId));
   if (!session || boilPhase(session) !== "running") return;
 
   const ingredients = await loadBoilIngredients(session.recipeId, session.recipeVariant, session.batchSizeGallons);
+  if (generations.get(brewSessionId) !== generation) return;
   const now = Date.now();
   const handles = upcomingBoilAlerts(session, ingredients, now).map(({ group, fireAt }) =>
     setTimeout(() => {

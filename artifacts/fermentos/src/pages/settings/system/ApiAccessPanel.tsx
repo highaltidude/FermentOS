@@ -1,52 +1,77 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Loader2, Copy, KeyRound, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { copyText } from "@/lib/clipboard";
-import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
+import {
+  useGetMe,
+  getGetMeQueryKey,
+  useGetApiAuthStatus,
+  getGetApiAuthStatusQueryKey,
+  useSetApiAuthRequired,
+  useCreateApiToken,
+  useDeleteApiToken,
+  type ApiToken,
+} from "@workspace/api-client-react";
 import { BASE } from "../shared";
-
-type ApiToken = {
-  id: number;
-  name: string;
-  prefix: string;
-  scope: "read" | "write";
-  createdAt: string;
-  lastUsedAt: string | null;
-};
+import { LoadFailed } from "../LoadFailed";
 
 export function ApiAccessPanel() {
   const { toast } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [required, setRequired] = useState(false);
-  const [tokens, setTokens] = useState<ApiToken[]>([]);
+  const qc = useQueryClient();
   const [newName, setNewName] = useState("");
   const [newScope, setNewScope] = useState<"read" | "write">("write");
-  const [creating, setCreating] = useState(false);
   const [revealedToken, setRevealedToken] = useState<{ id: number; token: string } | null>(null);
-  const [savingToggle, setSavingToggle] = useState(false);
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const signIn = me.data?.signInRequired ?? false;
+  const status = useGetApiAuthStatus({ query: { queryKey: getGetApiAuthStatusQueryKey() } });
+  const loading = status.isLoading;
+  const required = status.data?.required ?? false;
+  const tokens: ApiToken[] = status.data?.tokens ?? [];
+  const refresh = () => qc.invalidateQueries({ queryKey: getGetApiAuthStatusQueryKey() });
+  const failed = (title: string) => (err: unknown) =>
+    toast({ title, description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`${BASE}api/admin/auth/status`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json() as { required: boolean; tokens: ApiToken[] };
-      setRequired(data.required);
-      setTokens(data.tokens);
-    } catch (e) {
-      toast({ title: "Failed to load API access settings", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  const setRequired = useSetApiAuthRequired({
+    mutation: {
+      onSuccess: (data) => {
+        void refresh();
+        toast({ title: data.required ? "API lockdown enabled" : "API lockdown disabled" });
+      },
+      onError: failed("Failed to update"),
+    },
+  });
+  const createToken = useCreateApiToken({
+    mutation: {
+      onSuccess: (created) => {
+        void refresh();
+        setRevealedToken({ id: created.id, token: created.token });
+        setNewName("");
+        setNewScope("write");
+        toast({ title: "Token created — copy it now!" });
+      },
+      onError: failed("Failed to create token"),
+    },
+  });
+  // The refresh also picks up lockdown switched off when the last token goes.
+  const deleteToken = useDeleteApiToken({
+    mutation: {
+      onSuccess: (_data, { id }) => {
+        if (revealedToken?.id === id) setRevealedToken(null);
+        void refresh();
+        toast({ title: "Token revoked" });
+      },
+      onError: failed("Failed to revoke"),
+    },
+  });
+  const savingToggle = setRequired.isPending;
+  const creating = createToken.isPending;
 
-  useEffect(() => { load(); }, [load]);
-
-  const handleToggle = async (next: boolean) => {
+  const handleToggle = (next: boolean) => {
     if (next && !signIn) {
       toast({ title: "Turn on sign-in first", description: "Lockdown needs sign-in, under Accounts above.", variant: "destructive" });
       return;
@@ -55,67 +80,19 @@ export function ApiAccessPanel() {
       toast({ title: "Create a token first", description: "Add at least one API token before enabling lockdown.", variant: "destructive" });
       return;
     }
-    setSavingToggle(true);
-    try {
-      const res = await fetch(`${BASE}api/admin/auth/status`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ required: next }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body?.error || `HTTP ${res.status}`);
-      }
-      setRequired(next);
-      toast({ title: next ? "API lockdown enabled" : "API lockdown disabled" });
-    } catch (e) {
-      toast({ title: "Failed to update", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setSavingToggle(false);
-    }
+    setRequired.mutate({ data: { required: next } });
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
-    setCreating(true);
-    try {
-      const res = await fetch(`${BASE}api/admin/auth/tokens`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, scope: newScope }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body?.error || `HTTP ${res.status}`);
-      }
-      const created = await res.json() as ApiToken & { token: string };
-      setTokens((t) => [{ id: created.id, name: created.name, prefix: created.prefix, scope: created.scope, createdAt: created.createdAt, lastUsedAt: created.lastUsedAt }, ...t]);
-      setRevealedToken({ id: created.id, token: created.token });
-      setNewName("");
-      setNewScope("write");
-      toast({ title: "Token created — copy it now!" });
-    } catch (e) {
-      toast({ title: "Failed to create token", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setCreating(false);
-    }
+    createToken.mutate({ data: { name, scope: newScope } });
   };
 
-  const handleDelete = async (token: ApiToken) => {
+  const handleDelete = (token: ApiToken) => {
     if (!confirm(`Revoke token "${token.name}"? Any client using it will stop working immediately.`)) return;
-    try {
-      const res = await fetch(`${BASE}api/admin/auth/tokens/${token.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setTokens((t) => t.filter((x) => x.id !== token.id));
-      if (revealedToken?.id === token.id) setRevealedToken(null);
-      // Reload to pick up auto-disabled lockdown if this was the last token.
-      await load();
-      toast({ title: "Token revoked" });
-    } catch (e) {
-      toast({ title: "Failed to revoke", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    }
+    deleteToken.mutate({ id: token.id });
   };
 
   const handleCopy = async (text: string) => {
@@ -132,6 +109,9 @@ export function ApiAccessPanel() {
 
   if (loading) {
     return <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}</div>;
+  }
+  if (status.isError && !status.data) {
+    return <LoadFailed what="API access settings" onRetry={() => void status.refetch()} />;
   }
 
   return (

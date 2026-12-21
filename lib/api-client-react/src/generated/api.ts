@@ -19,6 +19,7 @@ import type {
 import type {
   ActiveBrew,
   AddTapBody,
+  ApiAuthStatus,
   AssignDeviceBody,
   AuthMe,
   AuthUser,
@@ -37,6 +38,7 @@ import type {
   BreweryNameResponse,
   ChangePasswordBody,
   ClearErrorLogResult,
+  CreateApiTokenBody,
   CreateBeerStyleBody,
   CreateBrewSessionBody,
   CreateEquipmentBody,
@@ -50,6 +52,7 @@ import type {
   CreateRecipeStepBody,
   CreateSensorDeviceBody,
   CreateUserBody,
+  CreatedApiToken,
   DashboardSummary,
   DefaultReadingsShownBody,
   DefaultReadingsShownResponse,
@@ -111,6 +114,7 @@ import type {
   SensorDevice,
   SensorDeviceWithStatus,
   SensorReading,
+  SetApiAuthRequiredBody,
   SetBrewTempSensorBody,
   SetOutputDeviceRelayBody,
   SetSensorRoleBody,
@@ -1722,6 +1726,360 @@ export const useSetSignInRequired = <
   TContext
 > => {
   return useMutation(getSetSignInRequiredMutationOptions(options));
+};
+
+export const getGetApiAuthStatusUrl = () => {
+  return `/api/admin/auth/status`;
+};
+
+/**
+ * @summary API lockdown and the API tokens
+ */
+export const getApiAuthStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ApiAuthStatus> => {
+  return customFetch<ApiAuthStatus>(getGetApiAuthStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetApiAuthStatusQueryKey = () => {
+  return [`/api/admin/auth/status`] as const;
+};
+
+export const getGetApiAuthStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getApiAuthStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getApiAuthStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetApiAuthStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getApiAuthStatus>>
+  > = ({ signal }) => getApiAuthStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getApiAuthStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetApiAuthStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getApiAuthStatus>>
+>;
+export type GetApiAuthStatusQueryError = ErrorType<unknown>;
+
+/** @summary API lockdown and the API tokens */
+export function useGetApiAuthStatus<
+  TData = Awaited<ReturnType<typeof getApiAuthStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getApiAuthStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetApiAuthStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetApiAuthRequiredUrl = () => {
+  return `/api/admin/auth/status`;
+};
+
+/**
+ * Turning it on needs sign-in on and at least one token, so the web UI can't be told apart from a program by faked headers and external clients aren't locked out with no way in.
+ * @summary Turn API lockdown on or off
+ */
+export const setApiAuthRequired = async (
+  setApiAuthRequiredBody: SetApiAuthRequiredBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<SetApiAuthRequiredBody> => {
+  return customFetch<SetApiAuthRequiredBody>(getSetApiAuthRequiredUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(setApiAuthRequiredBody),
+  });
+};
+
+export const getSetApiAuthRequiredMutationKey = () =>
+  ["setApiAuthRequired"] as const;
+
+export const getSetApiAuthRequiredMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setApiAuthRequired>>,
+    TError,
+    SetApiAuthRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setApiAuthRequired>>,
+  TError,
+  SetApiAuthRequiredMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetApiAuthRequiredMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setApiAuthRequired>>,
+    SetApiAuthRequiredMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setApiAuthRequired(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetApiAuthRequiredMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setApiAuthRequired>>
+>;
+export type SetApiAuthRequiredMutationBody = BodyType<SetApiAuthRequiredBody>;
+export type SetApiAuthRequiredMutationError = ErrorType<ErrorResponse>;
+export type SetApiAuthRequiredMutationVariables = {
+  data: BodyType<SetApiAuthRequiredBody>;
+};
+
+/**
+ * Turning it on needs sign-in on and at least one token, so the web UI can't be told apart from a program by faked headers and external clients aren't locked out with no way in.
+ * @summary Turn API lockdown on or off
+ */
+export const useSetApiAuthRequired = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setApiAuthRequired>>,
+    TError,
+    SetApiAuthRequiredMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setApiAuthRequired>>,
+  TError,
+  SetApiAuthRequiredMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetApiAuthRequiredMutationOptions(options));
+};
+
+export const getCreateApiTokenUrl = () => {
+  return `/api/admin/auth/tokens`;
+};
+
+/**
+ * The token itself is in this response only; it is stored hashed.
+ * @summary Create an API token
+ */
+export const createApiToken = async (
+  createApiTokenBody: CreateApiTokenBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<CreatedApiToken> => {
+  return customFetch<CreatedApiToken>(getCreateApiTokenUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(createApiTokenBody),
+  });
+};
+
+export const getCreateApiTokenMutationKey = () => ["createApiToken"] as const;
+
+export const getCreateApiTokenMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApiToken>>,
+    TError,
+    CreateApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createApiToken>>,
+  TError,
+  CreateApiTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateApiTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createApiToken>>,
+    CreateApiTokenMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createApiToken(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateApiTokenMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createApiToken>>
+>;
+export type CreateApiTokenMutationBody = BodyType<CreateApiTokenBody>;
+export type CreateApiTokenMutationError = ErrorType<ErrorResponse>;
+export type CreateApiTokenMutationVariables = {
+  data: BodyType<CreateApiTokenBody>;
+};
+
+/**
+ * The token itself is in this response only; it is stored hashed.
+ * @summary Create an API token
+ */
+export const useCreateApiToken = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApiToken>>,
+    TError,
+    CreateApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createApiToken>>,
+  TError,
+  CreateApiTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateApiTokenMutationOptions(options));
+};
+
+export const getDeleteApiTokenUrl = (id: number) => {
+  return `/api/admin/auth/tokens/${id}`;
+};
+
+/**
+ * Revoking the last token also turns API lockdown off.
+ * @summary Revoke an API token
+ */
+export const deleteApiToken = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteApiTokenUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteApiTokenMutationKey = () => ["deleteApiToken"] as const;
+
+export const getDeleteApiTokenMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApiToken>>,
+    TError,
+    DeleteApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteApiToken>>,
+  TError,
+  DeleteApiTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteApiTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteApiToken>>,
+    DeleteApiTokenMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteApiToken(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteApiTokenMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteApiToken>>
+>;
+
+export type DeleteApiTokenMutationError = ErrorType<ErrorResponse>;
+export type DeleteApiTokenMutationVariables = { id: number };
+
+/**
+ * Revoking the last token also turns API lockdown off.
+ * @summary Revoke an API token
+ */
+export const useDeleteApiToken = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteApiToken>>,
+    TError,
+    DeleteApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteApiToken>>,
+  TError,
+  DeleteApiTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteApiTokenMutationOptions(options));
 };
 
 export const getHealthCheckUrl = () => {

@@ -695,6 +695,47 @@ export interface SetSignInBody {
   required: boolean;
 }
 
+export type ApiTokenScope = (typeof ApiTokenScope)[keyof typeof ApiTokenScope];
+
+export const ApiTokenScope = {
+  read: "read",
+  write: "write",
+} as const;
+
+export interface ApiToken {
+  id: number;
+  name: string;
+  /** The token's first characters, to tell tokens apart. */
+  prefix: string;
+  scope: ApiTokenScope;
+  createdAt: string;
+  /** @nullable */
+  lastUsedAt: string | null;
+}
+
+export type CreatedApiToken = ApiToken & {
+  /** The full token. Shown once; only its hash is kept. */
+  token: string;
+};
+
+export interface ApiAuthStatus {
+  /** Whether external clients need a token. */
+  required: boolean;
+  signInRequired: boolean;
+  tokenCount: number;
+  tokens: ApiToken[];
+}
+
+export interface SetApiAuthRequiredBody {
+  required: boolean;
+}
+
+export interface CreateApiTokenBody {
+  /** @maxLength 80 */
+  name: string;
+  scope?: ApiTokenScope;
+}
+
 export type HttpsStatusInstallType =
   (typeof HttpsStatusInstallType)[keyof typeof HttpsStatusInstallType];
 

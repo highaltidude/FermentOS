@@ -431,6 +431,90 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/auth/status:
+    get:
+      operationId: getApiAuthStatus
+      tags: [auth]
+      summary: API lockdown and the API tokens
+      responses:
+        "200":
+          description: Whether external clients need a token, and the tokens (never their secrets)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiAuthStatus"
+    put:
+      operationId: setApiAuthRequired
+      tags: [auth]
+      summary: Turn API lockdown on or off
+      description: >-
+        Turning it on needs sign-in on and at least one token, so the web UI
+        can't be told apart from a program by faked headers and external
+        clients aren't locked out with no way in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetApiAuthRequiredBody"
+      responses:
+        "200":
+          description: The new setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetApiAuthRequiredBody"
+        "400":
+          description: Not a boolean, sign-in is off, or there are no tokens yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/tokens:
+    post:
+      operationId: createApiToken
+      tags: [auth]
+      summary: Create an API token
+      description: The token itself is in this response only; it is stored hashed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApiTokenBody"
+      responses:
+        "201":
+          description: The new token, with its secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedApiToken"
+        "400":
+          description: Missing or over-long name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/auth/tokens/{id}:
+    delete:
+      operationId: deleteApiToken
+      tags: [auth]
+      summary: Revoke an API token
+      description: Revoking the last token also turns API lockdown off.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Revoked
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -3914,6 +3998,74 @@ components:
         required:
           type: boolean
       required: [required]
+
+    ApiTokenScope:
+      type: string
+      enum: [read, write]
+
+    ApiToken:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        prefix:
+          type: string
+          description: The token's first characters, to tell tokens apart.
+        scope:
+          $ref: "#/components/schemas/ApiTokenScope"
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, name, prefix, scope, createdAt, lastUsedAt]
+
+    CreatedApiToken:
+      allOf:
+        - $ref: "#/components/schemas/ApiToken"
+        - type: object
+          properties:
+            token:
+              type: string
+              description: The full token. Shown once; only its hash is kept.
+          required: [token]
+
+    ApiAuthStatus:
+      type: object
+      properties:
+        required:
+          type: boolean
+          description: Whether external clients need a token.
+        signInRequired:
+          type: boolean
+        tokenCount:
+          type: integer
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiToken"
+      required: [required, signInRequired, tokenCount, tokens]
+
+    SetApiAuthRequiredBody:
+      type: object
+      properties:
+        required:
+          type: boolean
+      required: [required]
+
+    CreateApiTokenBody:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        scope:
+          $ref: "#/components/schemas/ApiTokenScope"
+      required: [name]
 
     HttpsStatus:
       type: object

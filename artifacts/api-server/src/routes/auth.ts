@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { eq, desc, asc, sql } from "drizzle-orm";
 import { db, apiTokensTable, usersTable } from "@workspace/db";
-import { CreateUserBody, ResetUserPasswordBody, SetSignInRequiredBody } from "@workspace/api-zod";
+import { CreateUserBody, ResetUserPasswordBody, SetApiAuthRequiredBody, SetSignInRequiredBody } from "@workspace/api-zod";
 import {
   isAuthRequired,
   setAuthRequired,
@@ -37,11 +37,12 @@ router.get("/status", async (_req, res) => {
 // PUT /api/admin/auth/status   { required: boolean }
 router.put("/status", async (req, res): Promise<void> => {
   // Boolean("false") is true, so a string would have done the opposite.
-  if (typeof req.body?.required !== "boolean") {
+  const body = SetApiAuthRequiredBody.safeParse(req.body);
+  if (!body.success) {
     res.status(400).json({ error: "required must be true or false" });
     return;
   }
-  const required: boolean = req.body.required;
+  const { required } = body.data;
   if (required) {
     // Without sign-in the web UI has no credential, so lockdown could only
     // trust browser headers, which any program can fake.

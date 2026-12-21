@@ -397,6 +397,79 @@ export const SetSignInRequiredResponse = zod.object({
 });
 
 /**
+ * @summary API lockdown and the API tokens
+ */
+export const GetApiAuthStatusResponse = zod.object({
+  required: zod.boolean().describe("Whether external clients need a token."),
+  signInRequired: zod.boolean(),
+  tokenCount: zod.int(),
+  tokens: zod.array(
+    zod.object({
+      id: zod.int(),
+      name: zod.string(),
+      prefix: zod
+        .string()
+        .describe("The token's first characters, to tell tokens apart."),
+      scope: zod.enum(["read", "write"]),
+      createdAt: zod.iso.datetime({ offset: true }),
+      lastUsedAt: zod.iso.datetime({ offset: true }).nullable(),
+    }),
+  ),
+});
+
+/**
+ * Turning it on needs sign-in on and at least one token, so the web UI can't be told apart from a program by faked headers and external clients aren't locked out with no way in.
+ * @summary Turn API lockdown on or off
+ */
+export const SetApiAuthRequiredBody = zod.object({
+  required: zod.boolean(),
+});
+
+export const SetApiAuthRequiredResponse = zod.object({
+  required: zod.boolean(),
+});
+
+/**
+ * The token itself is in this response only; it is stored hashed.
+ * @summary Create an API token
+ */
+export const createApiTokenBodyNameMax = 80;
+
+export const CreateApiTokenBody = zod.object({
+  name: zod.string().max(createApiTokenBodyNameMax),
+  scope: zod.enum(["read", "write"]).optional(),
+});
+
+export const CreateApiTokenResponse = zod
+  .object({
+    id: zod.int(),
+    name: zod.string(),
+    prefix: zod
+      .string()
+      .describe("The token's first characters, to tell tokens apart."),
+    scope: zod.enum(["read", "write"]),
+    createdAt: zod.iso.datetime({ offset: true }),
+    lastUsedAt: zod.iso.datetime({ offset: true }).nullable(),
+  })
+  .and(
+    zod.object({
+      token: zod
+        .string()
+        .describe("The full token. Shown once; only its hash is kept."),
+    }),
+  );
+
+/**
+ * Revoking the last token also turns API lockdown off.
+ * @summary Revoke an API token
+ */
+export const DeleteApiTokenParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteApiTokenResponse = zod.void();
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

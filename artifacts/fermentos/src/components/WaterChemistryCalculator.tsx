@@ -123,11 +123,14 @@ export function WaterChemistryCalculator({ initial, defaultLitres, onChange, emb
     if (saved?.profile && !sourceEdited) setSource(toFields(saved.profile));
   }, [saved, sourceEdited]);
 
+  // Follow the unit setting until the brewer types a volume or picks a unit:
+  // a number typed while the setting loads keeps the unit it was typed in.
   const system = unitData?.system;
   useEffect(() => {
+    if (volumeEdited) return;
     if (system === "metric") setUnit("L");
     if (system === "imperial") setUnit("gal");
-  }, [system]);
+  }, [system, volumeEdited]);
 
   // A starting volume is shown in whichever unit the settings settle on.
   const startLitres = initial?.volumeLitres ?? defaultLitres;

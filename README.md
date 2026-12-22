@@ -87,6 +87,7 @@ install to a tracked first batch.
 - **Brew temperature control** *(Experimental)* — On a brew's page, pick a probe (such as The Pill) and a heater and/or cooler relay, and FermentOS holds the brew at its ideal fermentation, then conditioning, temperature. See [Control a brew's temperature](#6-control-a-brews-temperature)
 - **Brew Flows** *(Experimental)* — Automations that switch your Shelly relays: hold a fermenter at temperature from an iSpindel or a Shelly probe, or run a relay on a schedule, and cold crash automatically a set number of days into conditioning. A flow can also just alert you when a temperature goes too high or low, say an ice bath warming up, with a re-arm margin and optional reminders. Flows can follow each brew's own temperatures and be linked to recipes, so they only run while a batch of that recipe is on their sensor. Start from a template or build your own from triggers, conditions and actions on a drag-and-drop canvas that shows each step's live state. Relays fail off if a reading goes stale, a relay drops off the network or FermentOS itself stops, and you are notified when that happens. Times of day follow the **Timezone** you set under Settings → Brewing. See [Automate with Brew Flows](#automate-with-brew-flows)
 - **Home Assistant integration** — A REST endpoint plus a settings panel that writes the `configuration.yaml` block and Lovelace card for you
+- **Brew event webhooks** — A JSON POST to n8n, Make, Node-RED or your own scripts whenever a batch changes stage or is packaged. See [Send brew events to an automation tool](#send-brew-events-to-an-automation-tool)
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
@@ -532,6 +533,25 @@ an hourly nudge is useful where an hourly battery warning would just be noise.
 The stall alert is the exception: it is sent once per batch and never repeats,
 and it stops being checked when you move the batch to Conditioning, where flat
 gravity is exactly what you want.
+
+#### Send brew events to an automation tool
+
+Alerts are for you. To let an automation tool react to your brews — log a batch
+to a spreadsheet when it's packaged, or start a cold-crash routine when it moves
+to Conditioning — use **Settings → System → Integrations → Webhooks** instead.
+It has its own URL, separate from the alert channel, so it works whether your
+alerts go to ntfy, Discord or nowhere.
+
+1. Paste the URL your tool gives you (an n8n or Make webhook trigger, a
+   Node-RED HTTP-in node, or your own script)
+2. Choose the events: **Stage changes** (any move between stages, including
+   auto-advance) and **Batch packaged** (sent with the batch's gravities and ABV)
+3. Turn on **Send brew events**, click **Save**, then **Send test**
+
+Each event is one JSON POST; the fields are under
+[Brew event webhooks](#brew-event-webhooks). The same address rules as the alert
+webhook apply. A failed delivery is logged and not retried, and never holds up
+saving the brew.
 
 ---
 

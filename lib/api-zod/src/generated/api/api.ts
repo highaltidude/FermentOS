@@ -8590,6 +8590,51 @@ export const UpdateISpindelSettingsResponse = zod.object({
 });
 
 /**
+ * The URL often carries a secret, so a read-scope token is refused.
+ * @summary Get the brew event webhook settings
+ */
+export const GetBrewWebhookSettingsResponse = zod
+  .object({
+    enabled: zod.boolean(),
+    url: zod.string().describe("Where events are POSTed. Treat as a secret."),
+    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+  })
+  .describe(
+    "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
+  );
+
+/**
+ * @summary Update the brew event webhook settings
+ */
+export const SetBrewWebhookSettingsBody = zod
+  .object({
+    enabled: zod.boolean(),
+    url: zod.string().describe("Where events are POSTed. Treat as a secret."),
+    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+  })
+  .describe(
+    "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
+  );
+
+export const SetBrewWebhookSettingsResponse = zod
+  .object({
+    enabled: zod.boolean(),
+    url: zod.string().describe("Where events are POSTed. Treat as a secret."),
+    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+  })
+  .describe(
+    "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
+  );
+
+/**
+ * @summary Send a test brew event to the saved webhook URL
+ */
+export const SendBrewWebhookTestResponse = zod.object({
+  ok: zod.boolean(),
+  error: zod.string().nullish(),
+});
+
+/**
  * @summary Simulate an iSpindel reading for developer testing
  */
 export const SimulateISpindelReadingBody = zod.object({

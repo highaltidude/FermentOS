@@ -39,6 +39,7 @@ import type {
   BrewSessionPhotoUpload,
   BrewSessionRecipeSnapshot,
   BrewSessionWithReadings,
+  BrewWebhookSettings,
   BreweryNameBody,
   BreweryNameResponse,
   ChangePasswordBody,
@@ -11647,6 +11648,258 @@ export const useUpdateISpindelSettings = <
   TContext
 > => {
   return useMutation(getUpdateISpindelSettingsMutationOptions(options));
+};
+
+export const getGetBrewWebhookSettingsUrl = () => {
+  return `/api/integrations/webhooks`;
+};
+
+/**
+ * The URL often carries a secret, so a read-scope token is refused.
+ * @summary Get the brew event webhook settings
+ */
+export const getBrewWebhookSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BrewWebhookSettings> => {
+  return customFetch<BrewWebhookSettings>(getGetBrewWebhookSettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBrewWebhookSettingsQueryKey = () => {
+  return [`/api/integrations/webhooks`] as const;
+};
+
+export const getGetBrewWebhookSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBrewWebhookSettingsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>
+  > = ({ signal }) => getBrewWebhookSettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBrewWebhookSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBrewWebhookSettings>>
+>;
+export type GetBrewWebhookSettingsQueryError = ErrorType<unknown>;
+
+/**
+ * The URL often carries a secret, so a read-scope token is refused.
+ * @summary Get the brew event webhook settings
+ */
+export function useGetBrewWebhookSettings<
+  TData = Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBrewWebhookSettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetBrewWebhookSettingsUrl = () => {
+  return `/api/integrations/webhooks`;
+};
+
+/**
+ * @summary Update the brew event webhook settings
+ */
+export const setBrewWebhookSettings = async (
+  brewWebhookSettings: BrewWebhookSettings,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BrewWebhookSettings> => {
+  return customFetch<BrewWebhookSettings>(getSetBrewWebhookSettingsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(brewWebhookSettings),
+  });
+};
+
+export const getSetBrewWebhookSettingsMutationKey = () =>
+  ["setBrewWebhookSettings"] as const;
+
+export const getSetBrewWebhookSettingsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+    TError,
+    SetBrewWebhookSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+  TError,
+  SetBrewWebhookSettingsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetBrewWebhookSettingsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+    SetBrewWebhookSettingsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setBrewWebhookSettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetBrewWebhookSettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setBrewWebhookSettings>>
+>;
+export type SetBrewWebhookSettingsMutationBody = BodyType<BrewWebhookSettings>;
+export type SetBrewWebhookSettingsMutationError = ErrorType<ErrorResponse>;
+export type SetBrewWebhookSettingsMutationVariables = {
+  data: BodyType<BrewWebhookSettings>;
+};
+
+/** @summary Update the brew event webhook settings */
+export const useSetBrewWebhookSettings = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+    TError,
+    SetBrewWebhookSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+  TError,
+  SetBrewWebhookSettingsMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetBrewWebhookSettingsMutationOptions(options));
+};
+
+export const getSendBrewWebhookTestUrl = () => {
+  return `/api/integrations/webhooks/test`;
+};
+
+/**
+ * @summary Send a test brew event to the saved webhook URL
+ */
+export const sendBrewWebhookTest = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<NotificationTestResult> => {
+  return customFetch<NotificationTestResult>(getSendBrewWebhookTestUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSendBrewWebhookTestMutationKey = () =>
+  ["sendBrewWebhookTest"] as const;
+
+export const getSendBrewWebhookTestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getSendBrewWebhookTestMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+    void
+  > = () => {
+    return sendBrewWebhookTest(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendBrewWebhookTestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendBrewWebhookTest>>
+>;
+
+export type SendBrewWebhookTestMutationError = ErrorType<unknown>;
+
+/** @summary Send a test brew event to the saved webhook URL */
+export const useSendBrewWebhookTest = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSendBrewWebhookTestMutationOptions(options));
 };
 
 export const getSimulateISpindelReadingUrl = () => {

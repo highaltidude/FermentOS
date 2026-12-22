@@ -1332,6 +1332,74 @@ relay was unreachable or the flow failed), plus `flowId` and `flowName`:
   "flowName": "Fermenter 1 heat"
 }
 ```
+
+### Brew event webhooks
+
+Separate from alert notifications: a webhook of its own that is called when a
+batch changes stage, for n8n, Make, Node-RED or your own scripts. It fires on
+every stage change, whether made in the web UI, through the API (Home Assistant,
+scripts) or by auto-advance.
+
+**GET/PUT `/api/integrations/webhooks`**
+
+```json
+{
+  "enabled": false,
+  "url": "",
+  "events": ["stage_changed", "session_completed"]
+}
+```
+
+`events` picks which moves are sent: `stage_changed` for any move between
+stages, `session_completed` for a move to Packaged. An empty array sends
+nothing. `PUT` returns `400` when `enabled` is true with no `url`, or when the
+URL isn't `http(s)` or is link-local. Events are sent in the background, so a
+slow or unreachable endpoint never delays saving the brew; a failed delivery is
+logged on the server and not retried.
+
+**POST `/api/integrations/webhooks/test`** → `{ "ok": boolean, "error": string | null }`
+
+Sends `{ "source": "fermentos", "event": "test", "triggeredAt": "…" }` to the
+saved URL, whether or not the webhook is enabled. Like the notification test, a
+failed delivery returns `200` with `ok: false`.
+
+A stage change:
+
+```json
+{
+  "source": "fermentos",
+  "event": "stage_changed",
+  "triggeredAt": "2026-12-22T18:04:11.512Z",
+  "brewSessionId": 7,
+  "recipeName": "Pacific Haze IPA",
+  "recipeId": 3,
+  "fromStatus": "fermenting",
+  "toStatus": "conditioning",
+  "automatic": false
+}
+```
+
+`automatic` is `true` when auto-advance made the move. A move to Packaged sends
+`session_completed` instead, with the batch's numbers (`null` for any that
+weren't recorded):
+
+```json
+{
+  "source": "fermentos",
+  "event": "session_completed",
+  "triggeredAt": "2026-12-29T20:31:47.003Z",
+  "brewSessionId": 7,
+  "recipeName": "Pacific Haze IPA",
+  "recipeId": 3,
+  "fromStatus": "conditioning",
+  "toStatus": "packaged",
+  "automatic": false,
+  "originalGravity": 1.062,
+  "finalGravity": 1.012,
+  "abv": 6.6,
+  "batchSizeGallons": 5
+}
+```
 ---
 
 ## Security & API tokens
@@ -1402,7 +1470,7 @@ Earlier versions had a separate lockdown switch that worked without sign-in. Wit
 
 **Generating a token:** Settings → System → Integrations → API Access → enter a name → choose a scope → **Generate**. Copy the token immediately — it is only shown once.
 
-- **Scope**: tokens are `read` or `write` (default `write`). A `read`-scoped token gets `403` on any `POST`/`PUT`/`PATCH`/`DELETE` request, and on the few reads that hand over the whole database or a stored secret: `GET /api/backup/download`, `GET /api/backup/local-files/:filename/download`, `GET /api/integrations/ispindel/settings` (the ingest token), `GET /api/settings/notifications` (the webhook URL and ntfy topic) and `GET /api/admin/auth/status` / `users`. Give Home Assistant and dashboards a `read` token; those need `write`.
+- **Scope**: tokens are `read` or `write` (default `write`). A `read`-scoped token gets `403` on any `POST`/`PUT`/`PATCH`/`DELETE` request, and on the few reads that hand over the whole database or a stored secret: `GET /api/backup/download`, `GET /api/backup/local-files/:filename/download`, `GET /api/integrations/ispindel/settings` (the ingest token), `GET /api/settings/notifications` (the webhook URL and ntfy topic), `GET /api/integrations/webhooks` (the brew event webhook URL) and `GET /api/admin/auth/status` / `users`. Give Home Assistant and dashboards a `read` token; those need `write`.
 
 **Using a token:**
 ```
@@ -2076,7 +2144,9 @@ Each of these follows the same `GET`/`PUT` pattern, returning and accepting the 
 | `/api/settings/auto-conditioning` | `{ "enabled": boolean }` | Global default for auto-advancing a session to Conditioning. A batch's own `autoAdvanceToConditioning` overrides it. The server checks every five minutes and moves a finished batch on |
 
 `GET`/`PUT /api/settings/notifications` and `POST /api/settings/notifications/test`
-are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
+are described under [Webhooks & alert payloads](#webhooks--alert-payloads), as
+are `GET`/`PUT /api/integrations/webhooks` and `POST /api/integrations/webhooks/test`
+([Brew event webhooks](#brew-event-webhooks)).
 
 ---
 

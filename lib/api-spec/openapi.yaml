@@ -2716,6 +2716,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/ISpindelSettings"
 
+  /integrations/webhooks:
+    get:
+      operationId: getBrewWebhookSettings
+      tags: [integrations]
+      summary: Get the brew event webhook settings
+      description: The URL often carries a secret, so a read-scope token is refused.
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrewWebhookSettings"
+    put:
+      operationId: setBrewWebhookSettings
+      tags: [integrations]
+      summary: Update the brew event webhook settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrewWebhookSettings"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrewWebhookSettings"
+        "400":
+          description: Enabled without a usable URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /integrations/webhooks/test:
+    post:
+      operationId: sendBrewWebhookTest
+      tags: [integrations]
+      summary: Send a test brew event to the saved webhook URL
+      responses:
+        "200":
+          description: Delivery result. ok=false carries the reason in error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationTestResult"
+
   /integrations/ispindel/simulate:
     post:
       operationId: simulateISpindelReading
@@ -6653,6 +6703,27 @@ components:
         status:
           $ref: "#/components/schemas/DryHopStatus"
       required: [ingredientId, name, amount, unit, day, dueAt, status]
+
+    BrewWebhookEvent:
+      type: string
+      enum: [stage_changed, session_completed]
+
+    BrewWebhookSettings:
+      type: object
+      description: >-
+        Brew event callbacks, separate from alert notifications. A stage change
+        POSTs stage_changed; moving a batch to packaged POSTs session_completed.
+      properties:
+        enabled:
+          type: boolean
+        url:
+          type: string
+          description: Where events are POSTed. Treat as a secret.
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrewWebhookEvent"
+      required: [enabled, url, events]
 
     NotificationTestResult:
       type: object

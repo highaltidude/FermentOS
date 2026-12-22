@@ -2429,6 +2429,24 @@ export interface DryHopScheduleItem {
   status: DryHopStatus;
 }
 
+export type BrewWebhookEvent =
+  (typeof BrewWebhookEvent)[keyof typeof BrewWebhookEvent];
+
+export const BrewWebhookEvent = {
+  stage_changed: "stage_changed",
+  session_completed: "session_completed",
+} as const;
+
+/**
+ * Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.
+ */
+export interface BrewWebhookSettings {
+  enabled: boolean;
+  /** Where events are POSTed. Treat as a secret. */
+  url: string;
+  events: BrewWebhookEvent[];
+}
+
 export interface NotificationTestResult {
   ok: boolean;
   /** @nullable */

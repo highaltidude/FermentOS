@@ -4,6 +4,9 @@ import { eq, desc, and, count, gte, lte } from "drizzle-orm";
 import { getConfigValue, setConfigValue, deleteConfigValue } from "../services/appConfig";
 import { buildDeviceSnapshot } from "../services/sensorDevices";
 import { ingestReading } from "../services/sensorIngest";
+import { SetBrewWebhookSettingsBody } from "@workspace/api-zod";
+import { notifyTargetProblem } from "../lib/notifyTarget";
+import { getBrewWebhookConfig, setBrewWebhookConfig, sendBrewWebhookTest } from "../services/brewEvents";
 
 const router = Router();
 
@@ -189,6 +192,33 @@ router.get("/ispindel/devices/:deviceId/readings", async (req, res) => {
     .offset(offset);
 
   return res.json({ readings, total: Number(total), limit, offset });
+});
+
+// ── Brew event webhook (#150) ──────────────────────────────────────────────
+// Separate from alert notifications; see services/brewEvents.ts.
+
+router.get("/webhooks", async (_req, res) => {
+  return res.json(await getBrewWebhookConfig());
+});
+
+router.put("/webhooks", async (req, res) => {
+  const body = SetBrewWebhookSettingsBody.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Invalid request body" });
+  const url = body.data.url.trim();
+  if (body.data.enabled && !url) return res.status(400).json({ error: "Enter the address to send events to" });
+  // Refused on save rather than only when an event fails, as for alerts (#277).
+  if (url) {
+    const problem = await notifyTargetProblem(url);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  await setBrewWebhookConfig({ enabled: body.data.enabled, url, events: body.data.events });
+  return res.json(await getBrewWebhookConfig());
+});
+
+// 200 with ok:false on a failed delivery, like the notification test.
+router.post("/webhooks/test", async (_req, res) => {
+  const result = await sendBrewWebhookTest();
+  return res.json({ ok: result.ok, error: result.error ?? null });
 });
 
 export default router;

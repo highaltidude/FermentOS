@@ -2439,6 +2439,21 @@ export interface OkResponse {
   ok: boolean;
 }
 
+export interface BrewSessionPhotoUpload {
+  /** An image, at most 20 MB */
+  photo: Blob | File;
+}
+
+export interface BrewSessionPhoto {
+  /** File name of the stored photo */
+  photoPath: string;
+}
+
+export interface BackupUpload {
+  /** A .sql backup file */
+  backup: Blob | File;
+}
+
 export type BackupSchedule =
   (typeof BackupSchedule)[keyof typeof BackupSchedule];
 

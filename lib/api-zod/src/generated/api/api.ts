@@ -5407,6 +5407,30 @@ export const GetBrewSessionRecipeSnapshotResponse = zod.object({
 });
 
 /**
+ * @summary Set the brew session's photo, replacing any earlier one
+ */
+export const UploadBrewSessionPhotoParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const UploadBrewSessionPhotoBody = zod.object({
+  photo: zod.instanceof(Blob),
+});
+
+export const UploadBrewSessionPhotoResponse = zod.object({
+  photoPath: zod.string().describe("File name of the stored photo"),
+});
+
+/**
+ * @summary Remove the brew session's photo
+ */
+export const DeleteBrewSessionPhotoParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteBrewSessionPhotoResponse = zod.void();
+
+/**
  * @summary Save the tasting scorecard for a brew session
  */
 export const UpsertBrewRatingParams = zod.object({
@@ -7047,6 +7071,37 @@ export const RestoreLocalBackupResponse = zod.object({
   ok: zod.boolean(),
   message: zod.string(),
 });
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+ * @summary Replace the database with an uploaded backup file
+ */
+export const RestoreBackupUploadBody = zod.object({
+  backup: zod.instanceof(Blob),
+});
+
+export const RestoreBackupUploadResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Take a fresh backup and download it
+ */
+export const DownloadBackupResponse = zod.unknown();
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Download a local backup file
+ */
+export const DownloadLocalBackupParams = zod.object({
+  filename: zod.coerce
+    .string()
+    .describe("A .sql file name in the local backup folder."),
+});
+
+export const DownloadLocalBackupResponse = zod.unknown();
 
 /**
  * Reports whether every table in the database is classified in backup-registry.ts. Coverage below 100% means a table is unaccounted for, and POST /admin/update refuses to run in that state. Note that excluded tables are still present in the dump file - excluded means "not required to be registered", not "kept out of backups".

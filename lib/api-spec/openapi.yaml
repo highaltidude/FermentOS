@@ -1189,6 +1189,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /brew-sessions/{id}/photo:
+    post:
+      operationId: uploadBrewSessionPhoto
+      tags: [brew-sessions]
+      summary: Set the brew session's photo, replacing any earlier one
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BrewSessionPhotoUpload"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrewSessionPhoto"
+        "400":
+          description: No file, not an image, or an invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Brew session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: The photo is over 20 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteBrewSessionPhoto
+      tags: [brew-sessions]
+      summary: Remove the brew session's photo
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Removed
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Brew session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /brew-sessions/{id}/rating:
     put:
       operationId: upsertBrewRating
@@ -2010,6 +2070,94 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: The restore failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/restore:
+    post:
+      operationId: restoreBackupUpload
+      tags: [backup]
+      summary: Replace the database with an uploaded backup file
+      description: Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BackupUpload"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+        "400":
+          description: No file uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A restore or update is already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: The restore failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/download:
+    get:
+      operationId: downloadBackup
+      tags: [backup]
+      summary: Take a fresh backup and download it
+      description: Opened as a link so the browser saves the file.
+      responses:
+        "200":
+          description: The pg_dump output, as an attachment
+          content:
+            application/sql:
+              schema:
+                type: string
+                format: binary
+        "500":
+          description: The dump failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/local-files/{filename}/download:
+    get:
+      operationId: downloadLocalBackup
+      tags: [backup]
+      summary: Download a local backup file
+      description: Opened as a link so the browser saves the file.
+      parameters:
+        - $ref: "#/components/parameters/BackupFilenameParam"
+      responses:
+        "200":
+          description: The backup file, as an attachment
+          content:
+            application/sql:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Not a backup file name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such file
           content:
             application/json:
               schema:
@@ -6522,6 +6670,32 @@ components:
         ok:
           type: boolean
       required: [ok]
+
+    BrewSessionPhotoUpload:
+      type: object
+      properties:
+        photo:
+          type: string
+          format: binary
+          description: An image, at most 20 MB
+      required: [photo]
+
+    BrewSessionPhoto:
+      type: object
+      properties:
+        photoPath:
+          type: string
+          description: File name of the stored photo
+      required: [photoPath]
+
+    BackupUpload:
+      type: object
+      properties:
+        backup:
+          type: string
+          format: binary
+          description: A .sql backup file
+      required: [backup]
 
     BackupSchedule:
       type: string

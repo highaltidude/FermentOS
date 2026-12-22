@@ -26,6 +26,7 @@ import type {
   BackupAuditResult,
   BackupConfigResponse,
   BackupResult,
+  BackupUpload,
   BeerStyle,
   BeerXmlParseError,
   BeerXmlParseResult,
@@ -34,6 +35,8 @@ import type {
   BrewRelayRuns,
   BrewSensorTelemetry,
   BrewSession,
+  BrewSessionPhoto,
+  BrewSessionPhotoUpload,
   BrewSessionRecipeSnapshot,
   BrewSessionWithReadings,
   BreweryNameBody,
@@ -4859,6 +4862,187 @@ export function useGetBrewSessionRecipeSnapshot<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export const getUploadBrewSessionPhotoUrl = (id: number) => {
+  return `/api/brew-sessions/${id}/photo`;
+};
+
+/**
+ * @summary Set the brew session's photo, replacing any earlier one
+ */
+export const uploadBrewSessionPhoto = async (
+  id: number,
+  brewSessionPhotoUpload: BrewSessionPhotoUpload,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BrewSessionPhoto> => {
+  const formData = new FormData();
+  formData.append(`photo`, brewSessionPhotoUpload.photo);
+
+  return customFetch<BrewSessionPhoto>(getUploadBrewSessionPhotoUrl(id), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadBrewSessionPhotoMutationKey = () =>
+  ["uploadBrewSessionPhoto"] as const;
+
+export const getUploadBrewSessionPhotoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+    TError,
+    UploadBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+  TError,
+  UploadBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUploadBrewSessionPhotoMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+    UploadBrewSessionPhotoMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return uploadBrewSessionPhoto(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadBrewSessionPhotoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadBrewSessionPhoto>>
+>;
+export type UploadBrewSessionPhotoMutationBody =
+  BodyType<BrewSessionPhotoUpload>;
+export type UploadBrewSessionPhotoMutationError = ErrorType<ErrorResponse>;
+export type UploadBrewSessionPhotoMutationVariables = {
+  id: number;
+  data: BodyType<BrewSessionPhotoUpload>;
+};
+
+/** @summary Set the brew session's photo, replacing any earlier one */
+export const useUploadBrewSessionPhoto = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+    TError,
+    UploadBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+  TError,
+  UploadBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  return useMutation(getUploadBrewSessionPhotoMutationOptions(options));
+};
+
+export const getDeleteBrewSessionPhotoUrl = (id: number) => {
+  return `/api/brew-sessions/${id}/photo`;
+};
+
+/**
+ * @summary Remove the brew session's photo
+ */
+export const deleteBrewSessionPhoto = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteBrewSessionPhotoUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBrewSessionPhotoMutationKey = () =>
+  ["deleteBrewSessionPhoto"] as const;
+
+export const getDeleteBrewSessionPhotoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+    TError,
+    DeleteBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+  TError,
+  DeleteBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteBrewSessionPhotoMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+    DeleteBrewSessionPhotoMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteBrewSessionPhoto(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBrewSessionPhotoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteBrewSessionPhoto>>
+>;
+
+export type DeleteBrewSessionPhotoMutationError = ErrorType<ErrorResponse>;
+export type DeleteBrewSessionPhotoMutationVariables = { id: number };
+
+/** @summary Remove the brew session's photo */
+export const useDeleteBrewSessionPhoto = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+    TError,
+    DeleteBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+  TError,
+  DeleteBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteBrewSessionPhotoMutationOptions(options));
+};
+
 export const getUpsertBrewRatingUrl = (id: number) => {
   return `/api/brew-sessions/${id}/rating`;
 };
@@ -8701,6 +8885,268 @@ export const useRestoreLocalBackup = <
 > => {
   return useMutation(getRestoreLocalBackupMutationOptions(options));
 };
+
+export const getRestoreBackupUploadUrl = () => {
+  return `/api/backup/restore`;
+};
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+ * @summary Replace the database with an uploaded backup file
+ */
+export const restoreBackupUpload = async (
+  backupUpload: BackupUpload,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  const formData = new FormData();
+  formData.append(`backup`, backupUpload.backup);
+
+  return customFetch<BackupResult>(getRestoreBackupUploadUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getRestoreBackupUploadMutationKey = () =>
+  ["restoreBackupUpload"] as const;
+
+export const getRestoreBackupUploadMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreBackupUpload>>,
+    TError,
+    RestoreBackupUploadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreBackupUpload>>,
+  TError,
+  RestoreBackupUploadMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRestoreBackupUploadMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreBackupUpload>>,
+    RestoreBackupUploadMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return restoreBackupUpload(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreBackupUploadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreBackupUpload>>
+>;
+export type RestoreBackupUploadMutationBody = BodyType<BackupUpload>;
+export type RestoreBackupUploadMutationError = ErrorType<ErrorResponse>;
+export type RestoreBackupUploadMutationVariables = {
+  data: BodyType<BackupUpload>;
+};
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+ * @summary Replace the database with an uploaded backup file
+ */
+export const useRestoreBackupUpload = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreBackupUpload>>,
+    TError,
+    RestoreBackupUploadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreBackupUpload>>,
+  TError,
+  RestoreBackupUploadMutationVariables,
+  TContext
+> => {
+  return useMutation(getRestoreBackupUploadMutationOptions(options));
+};
+
+export const getDownloadBackupUrl = () => {
+  return `/api/backup/download`;
+};
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Take a fresh backup and download it
+ */
+export const downloadBackup = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadBackupUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadBackupQueryKey = () => {
+  return [`/api/backup/download`] as const;
+};
+
+export const getDownloadBackupQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getDownloadBackupQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadBackup>>> = ({
+    signal,
+  }) => downloadBackup({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadBackupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadBackup>>
+>;
+export type DownloadBackupQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Take a fresh backup and download it
+ */
+export function useDownloadBackup<
+  TData = Awaited<ReturnType<typeof downloadBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadBackupQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getDownloadLocalBackupUrl = (filename: string) => {
+  return `/api/backup/local-files/${filename}/download`;
+};
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Download a local backup file
+ */
+export const downloadLocalBackup = async (
+  filename: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadLocalBackupUrl(filename), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadLocalBackupQueryKey = (filename: string) => {
+  return [`/api/backup/local-files/${filename}/download`] as const;
+};
+
+export const getDownloadLocalBackupQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadLocalBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  filename: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadLocalBackup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getDownloadLocalBackupQueryKey(filename);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof downloadLocalBackup>>
+  > = ({ signal }) =>
+    downloadLocalBackup(filename, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: filename !== null && filename !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadLocalBackup>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadLocalBackupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadLocalBackup>>
+>;
+export type DownloadLocalBackupQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Download a local backup file
+ */
+export function useDownloadLocalBackup<
+  TData = Awaited<ReturnType<typeof downloadLocalBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  filename: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadLocalBackup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadLocalBackupQueryOptions(filename, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getGetBackupAuditUrl = () => {
   return `/api/backup/audit`;

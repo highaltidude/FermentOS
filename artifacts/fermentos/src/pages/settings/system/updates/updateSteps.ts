@@ -1,21 +1,4 @@
-export type ReleaseNote = {
-  tag: string;
-  name: string | null;
-  body: string | null;
-  url: string;
-  publishedAt: string | null;
-  prerelease: boolean;
-  isNewerThanCurrent: boolean;
-};
-
-export type HistoryEntry = {
-  hash: string;
-  message: string | null;
-  commitDate: string | null;
-  deployedAt: string;
-  branch: string | null;
-  isCurrent: boolean;
-};
+export type { ReleaseNote, UpdateHistoryEntry as HistoryEntry } from "@workspace/api-client-react";
 
 // Update lifecycle:
 //   idle      — nothing happening

@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   RefreshCw,
   Database,
@@ -17,30 +18,66 @@ import {
   Info,
   Tag,
 } from "lucide-react";
-import { useGetBackupAudit } from "@workspace/api-client-react";
+import {
+  clearUpdateLock,
+  getGetBackupConfigQueryKey,
+  getGetReleaseNotesQueryKey,
+  getGetUpdateHistoryQueryKey,
+  getGetVersionQueryKey,
+  getUpdateLog,
+  getVersion,
+  restartService,
+  rollbackToCommit,
+  startUpdate,
+  useGetBackupAudit,
+  useGetBackupConfig,
+  useGetReleaseNotes,
+  useGetUpdateHistory,
+  useGetVersion,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { BASE, RESTART_TIMEOUT_MS, type BackupBeforeUpdate, type VersionInfo } from "../../shared";
+import { BASE, RESTART_TIMEOUT_MS, errorText, type VersionInfo } from "../../shared";
 import { renderReleaseMarkdown } from "./releaseMarkdown";
-import { parseLastStep, updateFailure, timeAgo, type HistoryEntry, type ReleaseNote, type UpdatePhase } from "./updateSteps";
+import { parseLastStep, updateFailure, timeAgo, type HistoryEntry, type UpdatePhase } from "./updateSteps";
 import { copyText } from "@/lib/clipboard";
+import { apiErrorMessage } from "@/lib/inventoryShortage";
+
+/** Why the installed version couldn't be read: the server's message, its status, or no answer. */
+function versionLoadError(err: unknown): string {
+  const status = (err as { status?: unknown }).status;
+  if (typeof status !== "number") return "Can't reach FermentOS.";
+  return apiErrorMessage(err) ?? `The server answered ${status}.`;
+}
 
 export function SystemUpdatePanel() {
   const { toast } = useToast();
-  const [version, setVersion] = useState<VersionInfo | null>(null);
-  const [versionError, setVersionError] = useState<string | null>(null);
+  const qc = useQueryClient();
+  // These loads aren't retried or refetched on focus: while an update runs the
+  // server is expected to drop out, and the pollers below handle that.
+  const quiet = { retry: false, refetchOnWindowFocus: false } as const;
+  const versionQuery = useGetVersion({ query: { queryKey: getGetVersionQueryKey(), ...quiet } });
+  const version = versionQuery.data ?? null;
+  const setVersion = (v: VersionInfo) => qc.setQueryData(getGetVersionQueryKey(), v);
+  const versionError = versionQuery.error ? versionLoadError(versionQuery.error) : null;
+  const checking = versionQuery.isFetching;
+  const fetchVersion = () => void versionQuery.refetch();
   const [phase, setPhase] = useState<UpdatePhase>("idle");
-  const [checking, setChecking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [preBackup, setPreBackup] = useState<BackupBeforeUpdate>("none");
+  // Shares the backup panel's query.
+  const { data: backupConfig } = useGetBackupConfig({ query: { queryKey: getGetBackupConfigQueryKey() } });
+  const preBackup = backupConfig?.config.backupBeforeUpdate ?? "none";
   const [step, setStep] = useState(0); // 0..5
   const [stepLabel, setStepLabel] = useState<string>("");
   const [logTail, setLogTail] = useState<string>("");
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const historyQuery = useGetUpdateHistory({ query: { queryKey: getGetUpdateHistoryQueryKey(), ...quiet } });
+  const history = useMemo(() => historyQuery.data?.entries ?? [], [historyQuery.data]);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [releases, setReleases] = useState<ReleaseNote[]>([]);
-  const [releasesError, setReleasesError] = useState<string | null>(null);
+  // A failed load leaves the release notes hidden.
+  const releasesQuery = useGetReleaseNotes({ query: { queryKey: getGetReleaseNotesQueryKey(), ...quiet } });
+  const releases = useMemo(() => releasesQuery.data?.entries ?? [], [releasesQuery.data]);
+  const releasesError = releasesQuery.data?.error ?? null;
   const [releasesOpen, setReleasesOpen] = useState(false);
   // Only the newest release auto-expands; older ones start collapsed to a
   // summary row so opening "Release notes" doesn't dump every changelog at
@@ -74,56 +111,6 @@ export function SystemUpdatePanel() {
     verifyAbortRef.current = true;
   };
 
-  const fetchVersion = useCallback(async () => {
-    setChecking(true);
-    try {
-      const res = await fetch(`${BASE}api/admin/version`);
-      if (res.ok) {
-        setVersion(await res.json() as VersionInfo);
-        setVersionError(null);
-      } else {
-        const body = await res.json().catch(() => null) as { error?: string } | null;
-        setVersionError(body?.error || `The server answered ${res.status}.`);
-      }
-    } catch {
-      setVersionError("Can't reach FermentOS.");
-    } finally {
-      setChecking(false);
-    }
-  }, []);
-
-  const fetchPreBackup = useCallback(async () => {
-    try {
-      const res = await fetch(`${BASE}api/backup/config`);
-      if (res.ok) {
-        const data = await res.json() as { config: { backupBeforeUpdate?: BackupBeforeUpdate } };
-        setPreBackup(data.config.backupBeforeUpdate ?? "none");
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const fetchReleases = useCallback(async () => {
-    try {
-      const res = await fetch(`${BASE}api/admin/release-notes`);
-      if (res.ok) {
-        const data = await res.json() as { entries: ReleaseNote[]; error: string | null };
-        setReleases(Array.isArray(data.entries) ? data.entries : []);
-        setReleasesError(data.error);
-      }
-    } catch { /* offline / network — leave the panel hidden */ }
-  }, []);
-
-  const fetchHistory = useCallback(async () => {
-    try {
-      const res = await fetch(`${BASE}api/admin/update-history`);
-      if (res.ok) {
-        const data = await res.json() as { entries: HistoryEntry[] };
-        setHistory(Array.isArray(data.entries) ? data.entries : []);
-      }
-    } catch { /* ignore — history is non-critical */ }
-  }, []);
-
-  useEffect(() => { fetchVersion(); fetchPreBackup(); fetchHistory(); fetchReleases(); }, [fetchVersion, fetchPreBackup, fetchHistory, fetchReleases]);
   // Auto-expand release notes the first time we learn there's an update
   // available — saves a click for the most useful moment.
   useEffect(() => {
@@ -133,7 +120,9 @@ export function SystemUpdatePanel() {
   }, [version?.updateAvailable, releases]);
   // Re-fetch history once an update or rollback finishes — the api-server
   // will have appended a new entry on its next boot.
-  useEffect(() => { if (phase === "complete") fetchHistory(); }, [phase, fetchHistory]);
+  useEffect(() => {
+    if (phase === "complete") void qc.invalidateQueries({ queryKey: getGetUpdateHistoryQueryKey() });
+  }, [phase, qc]);
   // Tear down polling if the user navigates away mid-update.
   useEffect(() => () => stopPolling(), []);
   useEffect(() => {
@@ -148,8 +137,8 @@ export function SystemUpdatePanel() {
       // Two parallel probes: log progress and version. Both can fail when the
       // service is mid-restart — that's the signal we use to flip to "restarting".
       const [logRes, verRes] = await Promise.allSettled([
-        fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject(new Error(`HTTP ${r.status}`))),
-        fetch(`${BASE}api/admin/version`).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject(new Error(`HTTP ${r.status}`))),
+        getUpdateLog(),
+        getVersion(),
       ]);
       // Polling stopped (or moved on to verifying) while this tick waited.
       if (pollRef.current !== id) return;
@@ -195,15 +184,12 @@ export function SystemUpdatePanel() {
             for (let i = 0; i < 120; i++) {
               if (verifyAbortRef.current) return;
               try {
-                const res = await fetch(`${BASE}api/admin/version`);
-                if (res.ok) {
-                  const data = await res.json() as VersionInfo;
-                  if (!data.lock && !verifyAbortRef.current) {
-                    setStepLabel("Update complete");
-                    setPhase("complete");
-                    stopPolling();
-                    return;
-                  }
+                const data = await getVersion();
+                if (!data.lock && !verifyAbortRef.current) {
+                  setStepLabel("Update complete");
+                  setPhase("complete");
+                  stopPolling();
+                  return;
                 }
               } catch { /* server still starting */ }
               await new Promise((r) => setTimeout(r, 1000));
@@ -280,15 +266,13 @@ export function SystemUpdatePanel() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`${BASE}api/admin/update`, { method: "POST" });
-      const body = await res.json().catch(() => ({} as { error?: string }));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      await startUpdate();
       setPhase("running");
       setStepLabel("Update started");
       startPolling();
     } catch (e) {
       setPhase("error");
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      setErrorMsg(errorText(e));
     }
   };
 
@@ -339,19 +323,13 @@ export function SystemUpdatePanel() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`${BASE}api/admin/rollback`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hash: entry.hash }),
-      });
-      const body = await res.json().catch(() => ({} as { error?: string }));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      await rollbackToCommit({ hash: entry.hash });
       setPhase("running");
       setStepLabel(`Rolling back to ${shortHash}`);
       startPolling();
     } catch (e) {
       setPhase("error");
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      setErrorMsg(errorText(e));
     }
   };
 
@@ -377,9 +355,7 @@ export function SystemUpdatePanel() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`${BASE}api/admin/restart-service`, { method: "POST" });
-      const body = await res.json().catch(() => ({} as { error?: string }));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      await restartService();
       setPhase("running");
       setStep(5);
       setStepLabel("Restarting service");
@@ -388,8 +364,8 @@ export function SystemUpdatePanel() {
         // Pull the update.log tail too — the restart command now appends its
         // own stderr there, so a missing-sudoers failure shows up live.
         const [logRes, verRes] = await Promise.allSettled([
-          fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject(new Error(`HTTP ${r.status}`))),
-          fetch(`${BASE}api/admin/version`, { cache: "no-store" }).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject(new Error(`HTTP ${r.status}`))),
+          getUpdateLog(),
+          getVersion({ cache: "no-store" }),
         ]);
         if (pollRef.current !== id) return;
         if (logRes.status === "fulfilled" && logRes.value.log) {
@@ -424,7 +400,7 @@ export function SystemUpdatePanel() {
       pollRef.current = id;
     } catch (e) {
       setPhase("error");
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      setErrorMsg(errorText(e));
     }
   };
 
@@ -435,7 +411,7 @@ export function SystemUpdatePanel() {
         <div className="flex-1">
           <div className="font-medium">Couldn't check the installed version</div>
           <div className="text-xs opacity-80 break-words mt-0.5">{versionError}</div>
-          <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchVersion()} disabled={checking}>
+          <Button size="sm" variant="outline" className="mt-2" onClick={fetchVersion} disabled={checking}>
             Retry
           </Button>
         </div>
@@ -461,12 +437,10 @@ export function SystemUpdatePanel() {
   const handleClearStaleLock = async () => {
     if (!confirm("Force-clear the stuck update lock?\n\nOnly do this if you're sure no update or rollback is actually still running.")) return;
     try {
-      const res = await fetch(`${BASE}api/admin/update-lock/clear`, { method: "POST" });
-      const body = await res.json().catch(() => ({} as { error?: string }));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      await clearUpdateLock();
       fetchVersion();
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      setErrorMsg(errorText(e));
     }
   };
 

@@ -48,7 +48,7 @@ export default function useUpdateChecker() {
         action: {
           label: "View Update",
           onClick: () => {
-            window.location.href = "/settings?tab=system&section=updates";
+            window.location.href = `${import.meta.env.BASE_URL}settings?tab=system&section=updates`;
           },
         },
         cancel: {

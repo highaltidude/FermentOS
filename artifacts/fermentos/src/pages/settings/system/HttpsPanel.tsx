@@ -101,7 +101,7 @@ function NativeSetup({ s, refresh }: { s: HttpsStatus; refresh: () => void }) {
   const busy = running || enable.isPending || disable.isPending;
 
   if (s.helper !== "ok") {
-    const cmd = `curl -sSL ${window.location.origin}/api/admin/repair-script | sudo bash`;
+    const cmd = `curl -sSL ${window.location.origin}${import.meta.env.BASE_URL}api/admin/repair-script | sudo bash`;
     return (
       <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
         <p className="text-sm font-medium text-foreground">

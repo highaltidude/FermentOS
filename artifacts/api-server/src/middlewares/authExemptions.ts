@@ -69,6 +69,8 @@ const WRITE_SCOPE_READS: ReadonlyArray<RegExp> = [
   /^\/integrations\/ispindel\/settings$/,
   // The webhook URL and ntfy topic, which are themselves the secret.
   /^\/settings\/notifications$/,
+  // The brew event webhook URL, for the same reason.
+  /^\/integrations\/webhooks$/,
   // Token and account management.
   /^\/admin\/auth\/(status|users)$/,
 ];

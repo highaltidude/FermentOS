@@ -11,7 +11,7 @@ import { LOCK_STALE_MS, clearLock, getLockState, lockBusyBody, readLock, writeLo
 import { httpsJobBusyBody } from "../services/httpsSetup.js";
 import { buildDiagnostics, clearErrorLog, listErrorLog } from "../services/errorLog.js";
 import { diagnosticsFileName } from "../lib/diagnostics.js";
-import { ListErrorLogQueryParams } from "@workspace/api-zod";
+import { ListErrorLogQueryParams, RollbackToCommitBody } from "@workspace/api-zod";
 
 const router = Router();
 
@@ -860,8 +860,6 @@ router.get("/update-history", (_req, res) => {
 // fail-fast sudo preflight as /restart-service — without NOPASSWD, the
 // rollback script's final `sudo systemctl restart fermentos` would hang.
 router.post("/rollback", (req, res) => {
-  const body = (req.body ?? {}) as { hash?: unknown };
-  const hash = typeof body.hash === "string" ? body.hash.trim() : "";
   // Docker has no .git or rollback.sh, so say why up front rather than "commit not found".
   if (IS_DOCKER) {
     res.status(409).json({ error: "Rollback is not available in Docker. The source code is baked into the image — to roll back, rebuild from an earlier commit." });
@@ -870,10 +868,13 @@ router.post("/rollback", (req, res) => {
   // Strict whitelist — git short/full SHAs are 7–40 hex chars. Anything else
   // could try to inject shell metachars or git refspecs that escape the
   // intended commit (e.g. `master --` or `HEAD; rm -rf /`).
-  if (!/^[0-9a-fA-F]{7,40}$/.test(hash)) {
+  const raw = (req.body ?? {}) as { hash?: unknown };
+  const parsed = RollbackToCommitBody.safeParse({ hash: typeof raw.hash === "string" ? raw.hash.trim() : raw.hash });
+  if (!parsed.success) {
     res.status(400).json({ error: "Invalid hash. Must be a 7–40 character hex git SHA." });
     return;
   }
+  const { hash } = parsed.data;
   if (hash === RUNNING_HASH) {
     res.status(400).json({ error: "Already running that version — nothing to roll back." });
     return;

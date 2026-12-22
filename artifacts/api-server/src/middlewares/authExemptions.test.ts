@@ -79,6 +79,7 @@ describe("needsWriteScope", () => {
     ["GET", "/backup/local-files/fermentos_2026.sql/download"],
     ["GET", "/integrations/ispindel/settings"],
     ["GET", "/settings/notifications"],
+    ["GET", "/integrations/webhooks"],
     ["GET", "/admin/auth/status"],
     ["GET", "/admin/auth/users"],
   ])("keeps %s %s from read tokens", (method, path) => {

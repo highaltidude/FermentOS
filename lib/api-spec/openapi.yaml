@@ -1189,6 +1189,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /brew-sessions/{id}/photo:
+    post:
+      operationId: uploadBrewSessionPhoto
+      tags: [brew-sessions]
+      summary: Set the brew session's photo, replacing any earlier one
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BrewSessionPhotoUpload"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrewSessionPhoto"
+        "400":
+          description: No file, not an image, or an invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Brew session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: The photo is over 20 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteBrewSessionPhoto
+      tags: [brew-sessions]
+      summary: Remove the brew session's photo
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Removed
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Brew session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /brew-sessions/{id}/rating:
     put:
       operationId: upsertBrewRating
@@ -2015,6 +2075,94 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /backup/restore:
+    post:
+      operationId: restoreBackupUpload
+      tags: [backup]
+      summary: Replace the database with an uploaded backup file
+      description: Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BackupUpload"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupResult"
+        "400":
+          description: No file uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A restore or update is already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: The restore failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/download:
+    get:
+      operationId: downloadBackup
+      tags: [backup]
+      summary: Take a fresh backup and download it
+      description: Opened as a link so the browser saves the file.
+      responses:
+        "200":
+          description: The pg_dump output, as an attachment
+          content:
+            application/sql:
+              schema:
+                type: string
+                format: binary
+        "500":
+          description: The dump failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /backup/local-files/{filename}/download:
+    get:
+      operationId: downloadLocalBackup
+      tags: [backup]
+      summary: Download a local backup file
+      description: Opened as a link so the browser saves the file.
+      parameters:
+        - $ref: "#/components/parameters/BackupFilenameParam"
+      responses:
+        "200":
+          description: The backup file, as an attachment
+          content:
+            application/sql:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Not a backup file name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No such file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /backup/audit:
     get:
       operationId: getBackupAudit
@@ -2568,6 +2716,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/ISpindelSettings"
 
+  /integrations/webhooks:
+    get:
+      operationId: getBrewWebhookSettings
+      tags: [integrations]
+      summary: Get the brew event webhook settings
+      description: The URL often carries a secret, so a read-scope token is refused.
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrewWebhookSettings"
+    put:
+      operationId: setBrewWebhookSettings
+      tags: [integrations]
+      summary: Update the brew event webhook settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrewWebhookSettings"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrewWebhookSettings"
+        "400":
+          description: Enabled without a usable URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /integrations/webhooks/test:
+    post:
+      operationId: sendBrewWebhookTest
+      tags: [integrations]
+      summary: Send a test brew event to the saved webhook URL
+      responses:
+        "200":
+          description: Delivery result. ok=false carries the reason in error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationTestResult"
+
   /integrations/ispindel/simulate:
     post:
       operationId: simulateISpindelReading
@@ -2857,6 +3055,251 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/version:
+    get:
+      operationId: getVersion
+      tags: [system]
+      summary: The installed version, whether an update is available, and any running update
+      description: >-
+        Polled while an update, rollback or restart runs: startedAt changes
+        when the server process restarts, and lock is set while an update or
+        rollback holds the single-flight lock.
+      responses:
+        "200":
+          description: Version and update state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionInfo"
+
+  /admin/update-log:
+    get:
+      operationId: getUpdateLog
+      tags: [system]
+      summary: The last 200 lines of the update log
+      responses:
+        "200":
+          description: Log tail, or null when there is no log yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateLog"
+
+  /admin/update-history:
+    get:
+      operationId: getUpdateHistory
+      tags: [system]
+      summary: Recent deploys, newest first, for picking a rollback target
+      responses:
+        "200":
+          description: Deploy history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateHistory"
+
+  /admin/release-notes:
+    get:
+      operationId: getReleaseNotes
+      tags: [system]
+      summary: Recent GitHub releases, cached
+      description: >-
+        Beta prereleases are included only when this install runs the beta
+        branch. error is set when GitHub couldn't be reached.
+      responses:
+        "200":
+          description: Release notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseNotes"
+
+  /admin/update:
+    post:
+      operationId: startUpdate
+      tags: [system]
+      summary: Pull, build and restart onto the latest commit (native installs)
+      description: >-
+        Refused while the backup audit has unclassified tables, while another
+        update, rollback or HTTPS job runs, or when the pre-update backup
+        fails. Poll /admin/version and /admin/update-log for progress.
+      responses:
+        "200":
+          description: Update started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "404":
+          description: update.sh is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Busy, or backup coverage is incomplete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the update needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: The pre-update backup failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/rollback:
+    post:
+      operationId: rollbackToCommit
+      tags: [system]
+      summary: Roll back to an earlier deployed commit and rebuild (native installs)
+      description: Database schema changes are not reverted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RollbackBody"
+      responses:
+        "200":
+          description: Rollback started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "400":
+          description: Invalid hash, or already running that commit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: rollback.sh or the commit is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Not available on Docker, or another job is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the rollback needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/restart-service:
+    post:
+      operationId: restartService
+      tags: [system]
+      summary: Restart the FermentOS service (on Docker, exit and let the container restart)
+      responses:
+        "200":
+          description: Restart scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "409":
+          description: An update, rollback or HTTPS job is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the restart needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/reboot:
+    post:
+      operationId: rebootHost
+      tags: [system]
+      summary: Reboot the host (native installs)
+      responses:
+        "200":
+          description: Reboot scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "409":
+          description: Not available on Docker, or a job is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the reboot needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/update-lock/clear:
+    post:
+      operationId: clearUpdateLock
+      tags: [system]
+      summary: Force-clear a stale update or rollback lock
+      responses:
+        "200":
+          description: Whether a lock was cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearUpdateLockResult"
+        "409":
+          description: The lock is too new to be stale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/repair-script:
+    get:
+      operationId: getRepairScript
+      tags: [system]
+      summary: A bash script that reinstalls the sudoers entry, for curl | sudo bash
+      responses:
+        "200":
+          description: The script
+          content:
+            text/plain:
+              schema:
+                type: string
+        "500":
+          description: The script couldn't be built
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /admin/sudoers-line:
+    get:
+      operationId: getSudoersLine
+      tags: [system]
+      summary: The sudoers line the in-app update, restart and reboot need
+      responses:
+        "200":
+          description: The sudoers line
+          content:
+            text/plain:
+              schema:
+                type: string
 
   /devices:
     get:
@@ -4242,6 +4685,174 @@ components:
         scope:
           $ref: "#/components/schemas/ApiTokenScope"
       required: [name]
+
+    UpdateLock:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [update, rollback]
+        startedAt:
+          type: string
+          format: date-time
+        hash:
+          type: string
+        ageMs:
+          type: number
+        stale:
+          type: boolean
+          description: Past the stale threshold, so it may be force-cleared
+      required: [kind, startedAt, ageMs, stale]
+
+    VersionInfo:
+      type: object
+      properties:
+        hash:
+          type: string
+          description: Commit on disk, or "unknown"
+        date:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        branch:
+          type: string
+        version:
+          type: string
+          nullable: true
+          description: Installed release version, from package.json
+        updateAvailable:
+          type: boolean
+        runningHash:
+          type: string
+          description: Commit the running process started from
+        restartPending:
+          type: boolean
+          description: New code is on disk but the running process is older
+        startedAt:
+          type: string
+          format: date-time
+          description: When the server process started; changes on every restart
+        sudoOk:
+          type: boolean
+          nullable: true
+          description: Whether the sudoers entry is in place; null on Docker
+        isDocker:
+          type: boolean
+        lock:
+          allOf:
+            - $ref: "#/components/schemas/UpdateLock"
+          nullable: true
+      required: [hash, date, message, branch, updateAvailable]
+
+    UpdateLog:
+      type: object
+      properties:
+        log:
+          type: string
+          nullable: true
+      required: [log]
+
+    UpdateHistoryEntry:
+      type: object
+      properties:
+        hash:
+          type: string
+        message:
+          type: string
+          nullable: true
+        commitDate:
+          type: string
+          nullable: true
+        deployedAt:
+          type: string
+          format: date-time
+        branch:
+          type: string
+          nullable: true
+        isCurrent:
+          type: boolean
+      required: [hash, message, commitDate, deployedAt, branch, isCurrent]
+
+    UpdateHistory:
+      type: object
+      properties:
+        current:
+          type: string
+          description: Commit the running process started from
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateHistoryEntry"
+      required: [current, entries]
+
+    ReleaseNote:
+      type: object
+      properties:
+        tag:
+          type: string
+        name:
+          type: string
+          nullable: true
+        body:
+          type: string
+          nullable: true
+          description: Markdown
+        url:
+          type: string
+        publishedAt:
+          type: string
+          nullable: true
+        prerelease:
+          type: boolean
+        isNewerThanCurrent:
+          type: boolean
+      required: [tag, name, body, url, publishedAt, prerelease, isNewerThanCurrent]
+
+    ReleaseNotes:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseNote"
+        error:
+          type: string
+          nullable: true
+        cachedAt:
+          type: number
+          description: When the list was fetched from GitHub (ms since epoch)
+        repo:
+          type: string
+      required: [entries, error, cachedAt, repo]
+
+    StartedResponse:
+      type: object
+      properties:
+        started:
+          type: boolean
+        message:
+          type: string
+      required: [started, message]
+
+    RollbackBody:
+      type: object
+      properties:
+        hash:
+          type: string
+          pattern: "^[0-9a-fA-F]{7,40}$"
+          description: A 7–40 character git commit hash from the update history
+      required: [hash]
+
+    ClearUpdateLockResult:
+      type: object
+      properties:
+        cleared:
+          type: boolean
+        message:
+          type: string
+      required: [cleared, message]
 
     HttpsStatus:
       type: object
@@ -6093,6 +6704,27 @@ components:
           $ref: "#/components/schemas/DryHopStatus"
       required: [ingredientId, name, amount, unit, day, dueAt, status]
 
+    BrewWebhookEvent:
+      type: string
+      enum: [stage_changed, session_completed]
+
+    BrewWebhookSettings:
+      type: object
+      description: >-
+        Brew event callbacks, separate from alert notifications. A stage change
+        POSTs stage_changed; moving a batch to packaged POSTs session_completed.
+      properties:
+        enabled:
+          type: boolean
+        url:
+          type: string
+          description: Where events are POSTed. Treat as a secret.
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/BrewWebhookEvent"
+      required: [enabled, url, events]
+
     NotificationTestResult:
       type: object
       properties:
@@ -6109,6 +6741,32 @@ components:
         ok:
           type: boolean
       required: [ok]
+
+    BrewSessionPhotoUpload:
+      type: object
+      properties:
+        photo:
+          type: string
+          format: binary
+          description: An image, at most 20 MB
+      required: [photo]
+
+    BrewSessionPhoto:
+      type: object
+      properties:
+        photoPath:
+          type: string
+          description: File name of the stored photo
+      required: [photoPath]
+
+    BackupUpload:
+      type: object
+      properties:
+        backup:
+          type: string
+          format: binary
+          description: A .sql backup file
+      required: [backup]
 
     BackupSchedule:
       type: string

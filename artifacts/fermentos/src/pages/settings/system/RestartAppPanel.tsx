@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { RefreshCw, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BASE, RESTART_TIMEOUT_MS, type VersionInfo } from "../shared";
+import { getUpdateLog, getVersion, restartService } from "@workspace/api-client-react";
+import { RESTART_TIMEOUT_MS, errorText } from "../shared";
 
 export function RestartAppPanel() {
   const [phase, setPhase] = useState<"idle" | "restarting" | "complete" | "error">("idle");
@@ -34,20 +35,15 @@ export function RestartAppPanel() {
     startedAtRef.current = null;
 
     try {
-      const vr = await fetch(`${BASE}api/admin/version`, { cache: "no-store" });
-      if (vr.ok) {
-        const v = await vr.json() as VersionInfo;
-        startedAtRef.current = v.startedAt ?? null;
-      }
+      const v = await getVersion({ cache: "no-store" });
+      startedAtRef.current = v.startedAt ?? null;
     } catch { /* ignore */ }
 
     try {
-      const res = await fetch(`${BASE}api/admin/restart-service`, { method: "POST" });
-      const body = await res.json().catch(() => ({} as { error?: string }));
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      await restartService();
     } catch (e) {
       setPhase("error");
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      setErrorMsg(errorText(e));
       return;
     }
 
@@ -58,8 +54,8 @@ export function RestartAppPanel() {
     const SKEW_MS = 5_000;
     probeRef.current = setInterval(async () => {
       const [logRes, verRes] = await Promise.allSettled([
-        fetch(`${BASE}api/admin/update-log`).then((r) => r.ok ? r.json() as Promise<{ log: string | null }> : Promise.reject()),
-        fetch(`${BASE}api/admin/version`, { cache: "no-store" }).then((r) => r.ok ? r.json() as Promise<VersionInfo> : Promise.reject()),
+        getUpdateLog(),
+        getVersion({ cache: "no-store" }),
       ]);
 
       if (logRes.status === "fulfilled" && logRes.value.log) {

@@ -26,6 +26,7 @@ import type {
   BackupAuditResult,
   BackupConfigResponse,
   BackupResult,
+  BackupUpload,
   BeerStyle,
   BeerXmlParseError,
   BeerXmlParseResult,
@@ -34,12 +35,16 @@ import type {
   BrewRelayRuns,
   BrewSensorTelemetry,
   BrewSession,
+  BrewSessionPhoto,
+  BrewSessionPhotoUpload,
   BrewSessionRecipeSnapshot,
   BrewSessionWithReadings,
+  BrewWebhookSettings,
   BreweryNameBody,
   BreweryNameResponse,
   ChangePasswordBody,
   ClearErrorLogResult,
+  ClearUpdateLockResult,
   CreateApiTokenBody,
   CreateBeerStyleBody,
   CreateBrewSessionBody,
@@ -113,8 +118,10 @@ import type {
   RecipeIngredient,
   RecipeStep,
   RecipeWithIngredients,
+  ReleaseNotes,
   ReorderRecipeStepsBody,
   ResetPasswordBody,
+  RollbackBody,
   RunBackupBody,
   RunFlowResult,
   SensorDevice,
@@ -129,6 +136,7 @@ import type {
   SimulateISpindelReading200,
   SimulateReadingBody,
   SourceWater,
+  StartedResponse,
   StyleCount,
   SystemHealthSample,
   SystemStats,
@@ -147,7 +155,9 @@ import type {
   UpdateEquipmentBody,
   UpdateEquipmentProfileBody,
   UpdateFlowBody,
+  UpdateHistory,
   UpdateInventoryItemBody,
+  UpdateLog,
   UpdateOutputDeviceBody,
   UpdateRecipeBody,
   UpdateRecipeIngredientBody,
@@ -156,6 +166,7 @@ import type {
   UpdateTapBody,
   UpdateTapSettingsBody,
   UpsertBrewRatingBody,
+  VersionInfo,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -4852,6 +4863,187 @@ export function useGetBrewSessionRecipeSnapshot<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export const getUploadBrewSessionPhotoUrl = (id: number) => {
+  return `/api/brew-sessions/${id}/photo`;
+};
+
+/**
+ * @summary Set the brew session's photo, replacing any earlier one
+ */
+export const uploadBrewSessionPhoto = async (
+  id: number,
+  brewSessionPhotoUpload: BrewSessionPhotoUpload,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BrewSessionPhoto> => {
+  const formData = new FormData();
+  formData.append(`photo`, brewSessionPhotoUpload.photo);
+
+  return customFetch<BrewSessionPhoto>(getUploadBrewSessionPhotoUrl(id), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadBrewSessionPhotoMutationKey = () =>
+  ["uploadBrewSessionPhoto"] as const;
+
+export const getUploadBrewSessionPhotoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+    TError,
+    UploadBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+  TError,
+  UploadBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUploadBrewSessionPhotoMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+    UploadBrewSessionPhotoMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return uploadBrewSessionPhoto(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadBrewSessionPhotoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadBrewSessionPhoto>>
+>;
+export type UploadBrewSessionPhotoMutationBody =
+  BodyType<BrewSessionPhotoUpload>;
+export type UploadBrewSessionPhotoMutationError = ErrorType<ErrorResponse>;
+export type UploadBrewSessionPhotoMutationVariables = {
+  id: number;
+  data: BodyType<BrewSessionPhotoUpload>;
+};
+
+/** @summary Set the brew session's photo, replacing any earlier one */
+export const useUploadBrewSessionPhoto = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+    TError,
+    UploadBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadBrewSessionPhoto>>,
+  TError,
+  UploadBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  return useMutation(getUploadBrewSessionPhotoMutationOptions(options));
+};
+
+export const getDeleteBrewSessionPhotoUrl = (id: number) => {
+  return `/api/brew-sessions/${id}/photo`;
+};
+
+/**
+ * @summary Remove the brew session's photo
+ */
+export const deleteBrewSessionPhoto = async (
+  id: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<void> => {
+  return customFetch<void>(getDeleteBrewSessionPhotoUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBrewSessionPhotoMutationKey = () =>
+  ["deleteBrewSessionPhoto"] as const;
+
+export const getDeleteBrewSessionPhotoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+    TError,
+    DeleteBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+  TError,
+  DeleteBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteBrewSessionPhotoMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+    DeleteBrewSessionPhotoMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteBrewSessionPhoto(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBrewSessionPhotoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteBrewSessionPhoto>>
+>;
+
+export type DeleteBrewSessionPhotoMutationError = ErrorType<ErrorResponse>;
+export type DeleteBrewSessionPhotoMutationVariables = { id: number };
+
+/** @summary Remove the brew session's photo */
+export const useDeleteBrewSessionPhoto = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+    TError,
+    DeleteBrewSessionPhotoMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteBrewSessionPhoto>>,
+  TError,
+  DeleteBrewSessionPhotoMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteBrewSessionPhotoMutationOptions(options));
+};
+
 export const getUpsertBrewRatingUrl = (id: number) => {
   return `/api/brew-sessions/${id}/rating`;
 };
@@ -8695,6 +8887,268 @@ export const useRestoreLocalBackup = <
   return useMutation(getRestoreLocalBackupMutationOptions(options));
 };
 
+export const getRestoreBackupUploadUrl = () => {
+  return `/api/backup/restore`;
+};
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+ * @summary Replace the database with an uploaded backup file
+ */
+export const restoreBackupUpload = async (
+  backupUpload: BackupUpload,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BackupResult> => {
+  const formData = new FormData();
+  formData.append(`backup`, backupUpload.backup);
+
+  return customFetch<BackupResult>(getRestoreBackupUploadUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getRestoreBackupUploadMutationKey = () =>
+  ["restoreBackupUpload"] as const;
+
+export const getRestoreBackupUploadMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreBackupUpload>>,
+    TError,
+    RestoreBackupUploadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreBackupUpload>>,
+  TError,
+  RestoreBackupUploadMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRestoreBackupUploadMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreBackupUpload>>,
+    RestoreBackupUploadMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return restoreBackupUpload(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreBackupUploadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreBackupUpload>>
+>;
+export type RestoreBackupUploadMutationBody = BodyType<BackupUpload>;
+export type RestoreBackupUploadMutationError = ErrorType<ErrorResponse>;
+export type RestoreBackupUploadMutationVariables = {
+  data: BodyType<BackupUpload>;
+};
+
+/**
+ * Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+ * @summary Replace the database with an uploaded backup file
+ */
+export const useRestoreBackupUpload = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreBackupUpload>>,
+    TError,
+    RestoreBackupUploadMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreBackupUpload>>,
+  TError,
+  RestoreBackupUploadMutationVariables,
+  TContext
+> => {
+  return useMutation(getRestoreBackupUploadMutationOptions(options));
+};
+
+export const getDownloadBackupUrl = () => {
+  return `/api/backup/download`;
+};
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Take a fresh backup and download it
+ */
+export const downloadBackup = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadBackupUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadBackupQueryKey = () => {
+  return [`/api/backup/download`] as const;
+};
+
+export const getDownloadBackupQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getDownloadBackupQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadBackup>>> = ({
+    signal,
+  }) => downloadBackup({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadBackupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadBackup>>
+>;
+export type DownloadBackupQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Take a fresh backup and download it
+ */
+export function useDownloadBackup<
+  TData = Awaited<ReturnType<typeof downloadBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof downloadBackup>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadBackupQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getDownloadLocalBackupUrl = (filename: string) => {
+  return `/api/backup/local-files/${filename}/download`;
+};
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Download a local backup file
+ */
+export const downloadLocalBackup = async (
+  filename: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadLocalBackupUrl(filename), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadLocalBackupQueryKey = (filename: string) => {
+  return [`/api/backup/local-files/${filename}/download`] as const;
+};
+
+export const getDownloadLocalBackupQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadLocalBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  filename: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadLocalBackup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getDownloadLocalBackupQueryKey(filename);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof downloadLocalBackup>>
+  > = ({ signal }) =>
+    downloadLocalBackup(filename, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: filename !== null && filename !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadLocalBackup>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadLocalBackupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadLocalBackup>>
+>;
+export type DownloadLocalBackupQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Download a local backup file
+ */
+export function useDownloadLocalBackup<
+  TData = Awaited<ReturnType<typeof downloadLocalBackup>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  filename: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadLocalBackup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadLocalBackupQueryOptions(filename, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const getGetBackupAuditUrl = () => {
   return `/api/backup/audit`;
 };
@@ -11196,6 +11650,258 @@ export const useUpdateISpindelSettings = <
   return useMutation(getUpdateISpindelSettingsMutationOptions(options));
 };
 
+export const getGetBrewWebhookSettingsUrl = () => {
+  return `/api/integrations/webhooks`;
+};
+
+/**
+ * The URL often carries a secret, so a read-scope token is refused.
+ * @summary Get the brew event webhook settings
+ */
+export const getBrewWebhookSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BrewWebhookSettings> => {
+  return customFetch<BrewWebhookSettings>(getGetBrewWebhookSettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBrewWebhookSettingsQueryKey = () => {
+  return [`/api/integrations/webhooks`] as const;
+};
+
+export const getGetBrewWebhookSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBrewWebhookSettingsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>
+  > = ({ signal }) => getBrewWebhookSettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBrewWebhookSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBrewWebhookSettings>>
+>;
+export type GetBrewWebhookSettingsQueryError = ErrorType<unknown>;
+
+/**
+ * The URL often carries a secret, so a read-scope token is refused.
+ * @summary Get the brew event webhook settings
+ */
+export function useGetBrewWebhookSettings<
+  TData = Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getBrewWebhookSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBrewWebhookSettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetBrewWebhookSettingsUrl = () => {
+  return `/api/integrations/webhooks`;
+};
+
+/**
+ * @summary Update the brew event webhook settings
+ */
+export const setBrewWebhookSettings = async (
+  brewWebhookSettings: BrewWebhookSettings,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<BrewWebhookSettings> => {
+  return customFetch<BrewWebhookSettings>(getSetBrewWebhookSettingsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(brewWebhookSettings),
+  });
+};
+
+export const getSetBrewWebhookSettingsMutationKey = () =>
+  ["setBrewWebhookSettings"] as const;
+
+export const getSetBrewWebhookSettingsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+    TError,
+    SetBrewWebhookSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+  TError,
+  SetBrewWebhookSettingsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetBrewWebhookSettingsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+    SetBrewWebhookSettingsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setBrewWebhookSettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetBrewWebhookSettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setBrewWebhookSettings>>
+>;
+export type SetBrewWebhookSettingsMutationBody = BodyType<BrewWebhookSettings>;
+export type SetBrewWebhookSettingsMutationError = ErrorType<ErrorResponse>;
+export type SetBrewWebhookSettingsMutationVariables = {
+  data: BodyType<BrewWebhookSettings>;
+};
+
+/** @summary Update the brew event webhook settings */
+export const useSetBrewWebhookSettings = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+    TError,
+    SetBrewWebhookSettingsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setBrewWebhookSettings>>,
+  TError,
+  SetBrewWebhookSettingsMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetBrewWebhookSettingsMutationOptions(options));
+};
+
+export const getSendBrewWebhookTestUrl = () => {
+  return `/api/integrations/webhooks/test`;
+};
+
+/**
+ * @summary Send a test brew event to the saved webhook URL
+ */
+export const sendBrewWebhookTest = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<NotificationTestResult> => {
+  return customFetch<NotificationTestResult>(getSendBrewWebhookTestUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSendBrewWebhookTestMutationKey = () =>
+  ["sendBrewWebhookTest"] as const;
+
+export const getSendBrewWebhookTestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getSendBrewWebhookTestMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+    void
+  > = () => {
+    return sendBrewWebhookTest(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendBrewWebhookTestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendBrewWebhookTest>>
+>;
+
+export type SendBrewWebhookTestMutationError = ErrorType<unknown>;
+
+/** @summary Send a test brew event to the saved webhook URL */
+export const useSendBrewWebhookTest = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendBrewWebhookTest>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSendBrewWebhookTestMutationOptions(options));
+};
+
 export const getSimulateISpindelReadingUrl = () => {
   return `/api/integrations/ispindel/simulate`;
 };
@@ -12224,6 +12930,871 @@ export const useDisableHttps = <
 > => {
   return useMutation(getDisableHttpsMutationOptions(options));
 };
+
+export const getGetVersionUrl = () => {
+  return `/api/admin/version`;
+};
+
+/**
+ * Polled while an update, rollback or restart runs: startedAt changes when the server process restarts, and lock is set while an update or rollback holds the single-flight lock.
+ * @summary The installed version, whether an update is available, and any running update
+ */
+export const getVersion = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<VersionInfo> => {
+  return customFetch<VersionInfo>(getGetVersionUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetVersionQueryKey = () => {
+  return [`/api/admin/version`] as const;
+};
+
+export const getGetVersionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVersion>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVersion>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVersionQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVersion>>> = ({
+    signal,
+  }) => getVersion({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVersion>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVersionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVersion>>
+>;
+export type GetVersionQueryError = ErrorType<unknown>;
+
+/**
+ * Polled while an update, rollback or restart runs: startedAt changes when the server process restarts, and lock is set while an update or rollback holds the single-flight lock.
+ * @summary The installed version, whether an update is available, and any running update
+ */
+export function useGetVersion<
+  TData = Awaited<ReturnType<typeof getVersion>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVersion>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVersionQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetUpdateLogUrl = () => {
+  return `/api/admin/update-log`;
+};
+
+/**
+ * @summary The last 200 lines of the update log
+ */
+export const getUpdateLog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<UpdateLog> => {
+  return customFetch<UpdateLog>(getGetUpdateLogUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUpdateLogQueryKey = () => {
+  return [`/api/admin/update-log`] as const;
+};
+
+export const getGetUpdateLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUpdateLog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateLog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUpdateLogQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUpdateLog>>> = ({
+    signal,
+  }) => getUpdateLog({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUpdateLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUpdateLog>>
+>;
+export type GetUpdateLogQueryError = ErrorType<unknown>;
+
+/** @summary The last 200 lines of the update log */
+export function useGetUpdateLog<
+  TData = Awaited<ReturnType<typeof getUpdateLog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateLog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUpdateLogQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetUpdateHistoryUrl = () => {
+  return `/api/admin/update-history`;
+};
+
+/**
+ * @summary Recent deploys, newest first, for picking a rollback target
+ */
+export const getUpdateHistory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<UpdateHistory> => {
+  return customFetch<UpdateHistory>(getGetUpdateHistoryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUpdateHistoryQueryKey = () => {
+  return [`/api/admin/update-history`] as const;
+};
+
+export const getGetUpdateHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUpdateHistory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUpdateHistoryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getUpdateHistory>>
+  > = ({ signal }) => getUpdateHistory({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUpdateHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUpdateHistory>>
+>;
+export type GetUpdateHistoryQueryError = ErrorType<unknown>;
+
+/** @summary Recent deploys, newest first, for picking a rollback target */
+export function useGetUpdateHistory<
+  TData = Awaited<ReturnType<typeof getUpdateHistory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUpdateHistoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetReleaseNotesUrl = () => {
+  return `/api/admin/release-notes`;
+};
+
+/**
+ * Beta prereleases are included only when this install runs the beta branch. error is set when GitHub couldn't be reached.
+ * @summary Recent GitHub releases, cached
+ */
+export const getReleaseNotes = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ReleaseNotes> => {
+  return customFetch<ReleaseNotes>(getGetReleaseNotesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReleaseNotesQueryKey = () => {
+  return [`/api/admin/release-notes`] as const;
+};
+
+export const getGetReleaseNotesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReleaseNotes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getReleaseNotes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetReleaseNotesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getReleaseNotes>>> = ({
+    signal,
+  }) => getReleaseNotes({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReleaseNotes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReleaseNotesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReleaseNotes>>
+>;
+export type GetReleaseNotesQueryError = ErrorType<unknown>;
+
+/**
+ * Beta prereleases are included only when this install runs the beta branch. error is set when GitHub couldn't be reached.
+ * @summary Recent GitHub releases, cached
+ */
+export function useGetReleaseNotes<
+  TData = Awaited<ReturnType<typeof getReleaseNotes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getReleaseNotes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReleaseNotesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getStartUpdateUrl = () => {
+  return `/api/admin/update`;
+};
+
+/**
+ * Refused while the backup audit has unclassified tables, while another update, rollback or HTTPS job runs, or when the pre-update backup fails. Poll /admin/version and /admin/update-log for progress.
+ * @summary Pull, build and restart onto the latest commit (native installs)
+ */
+export const startUpdate = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<StartedResponse> => {
+  return customFetch<StartedResponse>(getStartUpdateUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getStartUpdateMutationKey = () => ["startUpdate"] as const;
+
+export const getStartUpdateMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startUpdate>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startUpdate>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getStartUpdateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startUpdate>>,
+    void
+  > = () => {
+    return startUpdate(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartUpdateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startUpdate>>
+>;
+
+export type StartUpdateMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * Refused while the backup audit has unclassified tables, while another update, rollback or HTTPS job runs, or when the pre-update backup fails. Poll /admin/version and /admin/update-log for progress.
+ * @summary Pull, build and restart onto the latest commit (native installs)
+ */
+export const useStartUpdate = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startUpdate>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof startUpdate>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getStartUpdateMutationOptions(options));
+};
+
+export const getRollbackToCommitUrl = () => {
+  return `/api/admin/rollback`;
+};
+
+/**
+ * Database schema changes are not reverted.
+ * @summary Roll back to an earlier deployed commit and rebuild (native installs)
+ */
+export const rollbackToCommit = async (
+  rollbackBody: RollbackBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<StartedResponse> => {
+  return customFetch<StartedResponse>(getRollbackToCommitUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(rollbackBody),
+  });
+};
+
+export const getRollbackToCommitMutationKey = () =>
+  ["rollbackToCommit"] as const;
+
+export const getRollbackToCommitMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rollbackToCommit>>,
+    TError,
+    RollbackToCommitMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rollbackToCommit>>,
+  TError,
+  RollbackToCommitMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRollbackToCommitMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rollbackToCommit>>,
+    RollbackToCommitMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return rollbackToCommit(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RollbackToCommitMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rollbackToCommit>>
+>;
+export type RollbackToCommitMutationBody = BodyType<RollbackBody>;
+export type RollbackToCommitMutationError = ErrorType<ErrorResponse>;
+export type RollbackToCommitMutationVariables = {
+  data: BodyType<RollbackBody>;
+};
+
+/**
+ * Database schema changes are not reverted.
+ * @summary Roll back to an earlier deployed commit and rebuild (native installs)
+ */
+export const useRollbackToCommit = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rollbackToCommit>>,
+    TError,
+    RollbackToCommitMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rollbackToCommit>>,
+  TError,
+  RollbackToCommitMutationVariables,
+  TContext
+> => {
+  return useMutation(getRollbackToCommitMutationOptions(options));
+};
+
+export const getRestartServiceUrl = () => {
+  return `/api/admin/restart-service`;
+};
+
+/**
+ * @summary Restart the FermentOS service (on Docker, exit and let the container restart)
+ */
+export const restartService = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<StartedResponse> => {
+  return customFetch<StartedResponse>(getRestartServiceUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestartServiceMutationKey = () => ["restartService"] as const;
+
+export const getRestartServiceMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restartService>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restartService>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getRestartServiceMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restartService>>,
+    void
+  > = () => {
+    return restartService(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestartServiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restartService>>
+>;
+
+export type RestartServiceMutationError = ErrorType<ErrorResponse>;
+
+/** @summary Restart the FermentOS service (on Docker, exit and let the container restart) */
+export const useRestartService = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restartService>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restartService>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRestartServiceMutationOptions(options));
+};
+
+export const getRebootHostUrl = () => {
+  return `/api/admin/reboot`;
+};
+
+/**
+ * @summary Reboot the host (native installs)
+ */
+export const rebootHost = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<StartedResponse> => {
+  return customFetch<StartedResponse>(getRebootHostUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRebootHostMutationKey = () => ["rebootHost"] as const;
+
+export const getRebootHostMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rebootHost>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rebootHost>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getRebootHostMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rebootHost>>,
+    void
+  > = () => {
+    return rebootHost(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RebootHostMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rebootHost>>
+>;
+
+export type RebootHostMutationError = ErrorType<ErrorResponse>;
+
+/** @summary Reboot the host (native installs) */
+export const useRebootHost = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rebootHost>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rebootHost>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRebootHostMutationOptions(options));
+};
+
+export const getClearUpdateLockUrl = () => {
+  return `/api/admin/update-lock/clear`;
+};
+
+/**
+ * @summary Force-clear a stale update or rollback lock
+ */
+export const clearUpdateLock = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ClearUpdateLockResult> => {
+  return customFetch<ClearUpdateLockResult>(getClearUpdateLockUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getClearUpdateLockMutationKey = () => ["clearUpdateLock"] as const;
+
+export const getClearUpdateLockMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearUpdateLock>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof clearUpdateLock>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getClearUpdateLockMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof clearUpdateLock>>,
+    void
+  > = () => {
+    return clearUpdateLock(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClearUpdateLockMutationResult = NonNullable<
+  Awaited<ReturnType<typeof clearUpdateLock>>
+>;
+
+export type ClearUpdateLockMutationError = ErrorType<ErrorResponse>;
+
+/** @summary Force-clear a stale update or rollback lock */
+export const useClearUpdateLock = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearUpdateLock>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof clearUpdateLock>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getClearUpdateLockMutationOptions(options));
+};
+
+export const getGetRepairScriptUrl = () => {
+  return `/api/admin/repair-script`;
+};
+
+/**
+ * @summary A bash script that reinstalls the sudoers entry, for curl | sudo bash
+ */
+export const getRepairScript = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<string> => {
+  return customFetch<string>(getGetRepairScriptUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRepairScriptQueryKey = () => {
+  return [`/api/admin/repair-script`] as const;
+};
+
+export const getGetRepairScriptQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRepairScript>>,
+  TError = ErrorType<string>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRepairScript>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRepairScriptQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRepairScript>>> = ({
+    signal,
+  }) => getRepairScript({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRepairScript>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRepairScriptQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRepairScript>>
+>;
+export type GetRepairScriptQueryError = ErrorType<string>;
+
+/** @summary A bash script that reinstalls the sudoers entry, for curl | sudo bash */
+export function useGetRepairScript<
+  TData = Awaited<ReturnType<typeof getRepairScript>>,
+  TError = ErrorType<string>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRepairScript>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRepairScriptQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetSudoersLineUrl = () => {
+  return `/api/admin/sudoers-line`;
+};
+
+/**
+ * @summary The sudoers line the in-app update, restart and reboot need
+ */
+export const getSudoersLine = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<string> => {
+  return customFetch<string>(getGetSudoersLineUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSudoersLineQueryKey = () => {
+  return [`/api/admin/sudoers-line`] as const;
+};
+
+export const getGetSudoersLineQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSudoersLine>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSudoersLine>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSudoersLineQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSudoersLine>>> = ({
+    signal,
+  }) => getSudoersLine({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSudoersLine>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSudoersLineQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSudoersLine>>
+>;
+export type GetSudoersLineQueryError = ErrorType<unknown>;
+
+/** @summary The sudoers line the in-app update, restart and reboot need */
+export function useGetSudoersLine<
+  TData = Awaited<ReturnType<typeof getSudoersLine>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSudoersLine>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSudoersLineQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getListOutputDevicesUrl = () => {
   return `/api/devices`;

@@ -5407,6 +5407,30 @@ export const GetBrewSessionRecipeSnapshotResponse = zod.object({
 });
 
 /**
+ * @summary Set the brew session's photo, replacing any earlier one
+ */
+export const UploadBrewSessionPhotoParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const UploadBrewSessionPhotoBody = zod.object({
+  photo: zod.instanceof(Blob),
+});
+
+export const UploadBrewSessionPhotoResponse = zod.object({
+  photoPath: zod.string().describe("File name of the stored photo"),
+});
+
+/**
+ * @summary Remove the brew session's photo
+ */
+export const DeleteBrewSessionPhotoParams = zod.object({
+  id: zod.coerce.number().int(),
+});
+
+export const DeleteBrewSessionPhotoResponse = zod.void();
+
+/**
  * @summary Save the tasting scorecard for a brew session
  */
 export const UpsertBrewRatingParams = zod.object({
@@ -7049,6 +7073,37 @@ export const RestoreLocalBackupResponse = zod.object({
 });
 
 /**
+ * Destructive. Drops the current data and replays the dump in one transaction. At most 200 MB.
+ * @summary Replace the database with an uploaded backup file
+ */
+export const RestoreBackupUploadBody = zod.object({
+  backup: zod.instanceof(Blob),
+});
+
+export const RestoreBackupUploadResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Take a fresh backup and download it
+ */
+export const DownloadBackupResponse = zod.unknown();
+
+/**
+ * Opened as a link so the browser saves the file.
+ * @summary Download a local backup file
+ */
+export const DownloadLocalBackupParams = zod.object({
+  filename: zod.coerce
+    .string()
+    .describe("A .sql file name in the local backup folder."),
+});
+
+export const DownloadLocalBackupResponse = zod.unknown();
+
+/**
  * Reports whether every table in the database is classified in backup-registry.ts. Coverage below 100% means a table is unaccounted for, and POST /admin/update refuses to run in that state. Note that excluded tables are still present in the dump file - excluded means "not required to be registered", not "kept out of backups".
  * @summary Backup coverage audit
  */
@@ -8535,6 +8590,51 @@ export const UpdateISpindelSettingsResponse = zod.object({
 });
 
 /**
+ * The URL often carries a secret, so a read-scope token is refused.
+ * @summary Get the brew event webhook settings
+ */
+export const GetBrewWebhookSettingsResponse = zod
+  .object({
+    enabled: zod.boolean(),
+    url: zod.string().describe("Where events are POSTed. Treat as a secret."),
+    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+  })
+  .describe(
+    "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
+  );
+
+/**
+ * @summary Update the brew event webhook settings
+ */
+export const SetBrewWebhookSettingsBody = zod
+  .object({
+    enabled: zod.boolean(),
+    url: zod.string().describe("Where events are POSTed. Treat as a secret."),
+    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+  })
+  .describe(
+    "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
+  );
+
+export const SetBrewWebhookSettingsResponse = zod
+  .object({
+    enabled: zod.boolean(),
+    url: zod.string().describe("Where events are POSTed. Treat as a secret."),
+    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+  })
+  .describe(
+    "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
+  );
+
+/**
+ * @summary Send a test brew event to the saved webhook URL
+ */
+export const SendBrewWebhookTestResponse = zod.object({
+  ok: zod.boolean(),
+  error: zod.string().nullish(),
+});
+
+/**
  * @summary Simulate an iSpindel reading for developer testing
  */
 export const SimulateISpindelReadingBody = zod.object({
@@ -8964,6 +9064,161 @@ export const EnableHttpsResponse = zod.object({
 export const DisableHttpsResponse = zod.object({
   started: zod.boolean(),
 });
+
+/**
+ * Polled while an update, rollback or restart runs: startedAt changes when the server process restarts, and lock is set while an update or rollback holds the single-flight lock.
+ * @summary The installed version, whether an update is available, and any running update
+ */
+export const GetVersionResponse = zod.object({
+  hash: zod.string().describe('Commit on disk, or "unknown"'),
+  date: zod.string().nullable(),
+  message: zod.string().nullable(),
+  branch: zod.string(),
+  version: zod
+    .string()
+    .nullish()
+    .describe("Installed release version, from package.json"),
+  updateAvailable: zod.boolean(),
+  runningHash: zod
+    .string()
+    .optional()
+    .describe("Commit the running process started from"),
+  restartPending: zod
+    .boolean()
+    .optional()
+    .describe("New code is on disk but the running process is older"),
+  startedAt: zod.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("When the server process started; changes on every restart"),
+  sudoOk: zod
+    .boolean()
+    .nullish()
+    .describe("Whether the sudoers entry is in place; null on Docker"),
+  isDocker: zod.boolean().optional(),
+  lock: zod
+    .union([
+      zod.object({
+        kind: zod.enum(["update", "rollback"]),
+        startedAt: zod.iso.datetime({ offset: true }),
+        hash: zod.string().optional(),
+        ageMs: zod.number(),
+        stale: zod
+          .boolean()
+          .describe("Past the stale threshold, so it may be force-cleared"),
+      }),
+      zod.null(),
+    ])
+    .optional(),
+});
+
+/**
+ * @summary The last 200 lines of the update log
+ */
+export const GetUpdateLogResponse = zod.object({
+  log: zod.string().nullable(),
+});
+
+/**
+ * @summary Recent deploys, newest first, for picking a rollback target
+ */
+export const GetUpdateHistoryResponse = zod.object({
+  current: zod.string().describe("Commit the running process started from"),
+  entries: zod.array(
+    zod.object({
+      hash: zod.string(),
+      message: zod.string().nullable(),
+      commitDate: zod.string().nullable(),
+      deployedAt: zod.iso.datetime({ offset: true }),
+      branch: zod.string().nullable(),
+      isCurrent: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * Beta prereleases are included only when this install runs the beta branch. error is set when GitHub couldn't be reached.
+ * @summary Recent GitHub releases, cached
+ */
+export const GetReleaseNotesResponse = zod.object({
+  entries: zod.array(
+    zod.object({
+      tag: zod.string(),
+      name: zod.string().nullable(),
+      body: zod.string().nullable().describe("Markdown"),
+      url: zod.string(),
+      publishedAt: zod.string().nullable(),
+      prerelease: zod.boolean(),
+      isNewerThanCurrent: zod.boolean(),
+    }),
+  ),
+  error: zod.string().nullable(),
+  cachedAt: zod
+    .number()
+    .describe("When the list was fetched from GitHub (ms since epoch)"),
+  repo: zod.string(),
+});
+
+/**
+ * Refused while the backup audit has unclassified tables, while another update, rollback or HTTPS job runs, or when the pre-update backup fails. Poll /admin/version and /admin/update-log for progress.
+ * @summary Pull, build and restart onto the latest commit (native installs)
+ */
+export const StartUpdateResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * Database schema changes are not reverted.
+ * @summary Roll back to an earlier deployed commit and rebuild (native installs)
+ */
+export const rollbackToCommitBodyHashRegExp = new RegExp("^[0-9a-fA-F]{7,40}$");
+
+export const RollbackToCommitBody = zod.object({
+  hash: zod
+    .string()
+    .regex(rollbackToCommitBodyHashRegExp)
+    .describe("A 7–40 character git commit hash from the update history"),
+});
+
+export const RollbackToCommitResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Restart the FermentOS service (on Docker, exit and let the container restart)
+ */
+export const RestartServiceResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Reboot the host (native installs)
+ */
+export const RebootHostResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Force-clear a stale update or rollback lock
+ */
+export const ClearUpdateLockResponse = zod.object({
+  cleared: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary A bash script that reinstalls the sudoers entry, for curl | sudo bash
+ */
+export const GetRepairScriptResponse = zod.string();
+
+/**
+ * @summary The sudoers line the in-app update, restart and reboot need
+ */
+export const GetSudoersLineResponse = zod.string();
 
 /**
  * @summary List relay devices with their live state

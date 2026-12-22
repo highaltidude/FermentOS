@@ -10,6 +10,7 @@ import { effectiveAutoAdvance, shouldAutoAdvance } from "../lib/autoAdvance.js";
 import { getConfigValue, setConfigValue } from "./appConfig.js";
 import { computeBrewAlerts } from "./brewAlerts.js";
 import { getNotifyConfig, sendNotification } from "./notifications.js";
+import { emitBrewStageChange } from "./brewEvents.js";
 
 const KEY = "auto_advance_to_conditioning";
 
@@ -86,6 +87,7 @@ export async function runAutoAdvanceCheck(): Promise<void> {
       if (!moved) continue;
 
       logger.info({ brewSessionId: session.id }, "Auto-advanced brew session to conditioning");
+      void emitBrewStageChange(session.id, "fermenting", "conditioning", { automatic: true });
 
       const config = await getNotifyConfig();
       if (config.channel === "none" || !config.autoAdvanceAlerts) continue;

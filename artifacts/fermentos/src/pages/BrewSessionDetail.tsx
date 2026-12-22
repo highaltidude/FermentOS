@@ -5,6 +5,8 @@ import {
   useGetBrewSession,
   useUpdateBrewSession,
   useDeleteBrewSession,
+  useUploadBrewSessionPhoto,
+  useDeleteBrewSessionPhoto,
   useAddFermentationReading,
   useDeleteFermentationReading,
   useDeleteStatusLogEntry,
@@ -220,6 +222,8 @@ export default function BrewSessionDetail() {
     toast({ title: "Failed to update session", description: apiErrorMessage(err) ?? "Please try again", variant: "destructive" });
   };
 
+  const uploadPhotoMutation = useUploadBrewSessionPhoto();
+  const deletePhotoMutation = useDeleteBrewSessionPhoto();
   const updateMutation = useUpdateBrewSession({
     mutation: {
       onSuccess: (data) => {
@@ -392,17 +396,12 @@ export default function BrewSessionDetail() {
     setPhotoUploading(true);
     try {
       const compressed = await compressImage(file);
-      const formData = new FormData();
-      formData.append("photo", compressed, "photo.jpg");
-      const res = await fetch(`${import.meta.env.BASE_URL}api/brew-sessions/${id}/photo`, { method: "POST", body: formData });
-      if (!res.ok) {
-        const msg = await res.text().catch(() => "");
-        throw new Error(`Server returned ${res.status}${msg ? `: ${msg}` : ""}`);
-      }
+      const photo = new File([compressed], "photo.jpg", { type: compressed.type });
+      await uploadPhotoMutation.mutateAsync({ id, data: { photo } });
       qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
       toast({ title: "Photo uploaded" });
     } catch (err) {
-      toast({ title: "Photo upload failed", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: "Photo upload failed", description: apiErrorMessage(err) ?? getErrorMessage(err), variant: "destructive" });
     } finally {
       setPhotoUploading(false);
       if (photoInputRef.current) photoInputRef.current.value = "";
@@ -412,12 +411,11 @@ export default function BrewSessionDetail() {
   const handlePhotoDelete = async () => {
     if (!confirm("Remove this photo?")) return;
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/brew-sessions/${id}/photo`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Delete failed");
+      await deletePhotoMutation.mutateAsync({ id });
       qc.invalidateQueries({ queryKey: getGetBrewSessionQueryKey(id) });
       toast({ title: "Photo removed" });
-    } catch {
-      toast({ title: "Failed to remove photo", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Failed to remove photo", description: apiErrorMessage(err), variant: "destructive" });
     }
   };
 

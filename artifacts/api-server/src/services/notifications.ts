@@ -155,8 +155,11 @@ const REQUEST_TIMEOUT_MS = 10_000;
 export const DELIVERY_FAILED_MESSAGE =
   "Couldn't deliver the notification (check the address and that the service is reachable). The server log has the details";
 
-/** POST to a notification target, refusing reserved addresses and never following a redirect. */
-async function postTo(channel: string, url: string, init: { headers: Record<string, string>; body: string }): Promise<SendResult> {
+/**
+ * POST to a notification or brew-event target, refusing reserved addresses and
+ * never following a redirect. Throws on a network error; callers catch.
+ */
+export async function postToTarget(channel: string, url: string, init: { headers: Record<string, string>; body: string }): Promise<SendResult> {
   const problem = await notifyTargetProblem(url);
   if (problem) return { ok: false, error: problem };
   const res = await fetch(url, {
@@ -207,7 +210,7 @@ export async function sendNotification(
     if (config.channel === "ntfy") {
       if (!config.ntfyTopic) return { ok: false, error: "ntfy topic is not set" };
       const base = config.ntfyServer.replace(/\/+$/, "");
-      return await postTo("ntfy", `${base}/${encodeURIComponent(config.ntfyTopic)}`, {
+      return await postToTarget("ntfy", `${base}/${encodeURIComponent(config.ntfyTopic)}`, {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           Title: encodeHeaderValue(payload.title),
@@ -219,7 +222,7 @@ export async function sendNotification(
     }
 
     if (!config.webhookUrl) return { ok: false, error: "Webhook URL is not set" };
-    return await postTo("webhook", config.webhookUrl, {
+    return await postToTarget("webhook", config.webhookUrl, {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         source: "fermentos",

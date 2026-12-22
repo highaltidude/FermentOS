@@ -26,6 +26,7 @@ import {
   getListLocalBackupsQueryKey,
   useDeleteLocalBackup,
   useRestoreLocalBackup,
+  useRestoreBackupUpload,
   type BackupRunStatus,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiErrorMessage } from "@/lib/inventoryShortage";
-import { BASE, type BackupBeforeUpdate } from "../shared";
+import { BASE, errorText, type BackupBeforeUpdate } from "../shared";
 
 type SftpForm = {
   host: string; port: string; username: string; password: string;
@@ -110,6 +111,7 @@ export function DatabaseBackupPanel() {
   const fetchLocalFiles = () => void localFilesQuery.refetch();
   const deleteLocal = useDeleteLocalBackup();
   const restoreLocal = useRestoreLocalBackup();
+  const restoreUpload = useRestoreBackupUpload();
 
   const handleDownloadLocalFile = (filename: string) => {
     window.location.href = `${BASE}api/backup/local-files/${encodeURIComponent(filename)}/download`;
@@ -217,11 +219,7 @@ export function DatabaseBackupPanel() {
     }
     setRestoring(true);
     try {
-      const fd = new FormData();
-      fd.append("backup", file);
-      const res = await fetch(`${BASE}api/backup/restore`, { method: "POST", body: fd });
-      const data = await res.json() as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const data = await restoreUpload.mutateAsync({ data: { backup: file } });
       toast({
         title: "Database restored",
         description: data.message ?? "Restore complete. Restart the app for a fully clean state.",
@@ -232,7 +230,7 @@ export function DatabaseBackupPanel() {
     } catch (e) {
       toast({
         title: "Restore failed",
-        description: e instanceof Error ? e.message : String(e),
+        description: errorText(e),
         variant: "destructive",
       });
     } finally {

@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { RefreshCw, CheckCircle, Loader2, AlertTriangle, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { BASE } from "../shared";
+import { getVersion, rebootHost } from "@workspace/api-client-react";
+import { errorText } from "../shared";
 
 /** How long the host gets to go down after the request, then to come back. */
 const DOWN_TIMEOUT_MS = 60_000;
@@ -34,14 +35,10 @@ export function RebootPanel() {
     setPhase("rebooting");
     setSecondsDown(null);
     try {
-      const res = await fetch(`${BASE}api/admin/reboot`, { method: "POST" });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({} as { error?: string }));
-        throw new Error(body?.error || `HTTP ${res.status}`);
-      }
+      await rebootHost();
     } catch (e) {
       setPhase("idle");
-      toast({ title: "Reboot failed to start", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: "Reboot failed to start", description: errorText(e), variant: "destructive" });
       return;
     }
 
@@ -54,8 +51,8 @@ export function RebootPanel() {
       const now = Date.now();
       let up = false;
       try {
-        const res = await fetch(`${BASE}api/admin/version`, { cache: "no-store" });
-        up = res.ok;
+        await getVersion({ cache: "no-store" });
+        up = true;
       } catch { /* down */ }
       if (!probeRef.current) return; // stopped while this probe was out
 

@@ -42,6 +42,7 @@ import { HttpsPanel } from "./settings/system/HttpsPanel";
 import { ISpindelPanel } from "./settings/system/integrations/ISpindelPanel";
 import { HomeAssistantPanel } from "./settings/system/integrations/HomeAssistantPanel";
 import { ShellyPanel } from "./settings/system/integrations/ShellyPanel";
+import { WebhooksPanel } from "./settings/system/integrations/WebhooksPanel";
 import { DatabaseBackupPanel } from "./settings/system/DatabaseBackupPanel";
 import { RestartAppPanel } from "./settings/system/RestartAppPanel";
 import { RebootPanel } from "./settings/system/RebootPanel";
@@ -355,23 +356,18 @@ export default function Settings() {
                 </div>
               </div>
 
-              {/* Webhooks — partially delivered: alert delivery ships in
-                  Brewing → Notifications; generic brew-event callbacks do not
-                  exist yet, so this stays a placeholder for that half only. */}
-              <div className="bg-card border border-card-border rounded-lg opacity-60 pointer-events-none select-none">
-                <div className="px-4 py-3 border-b border-card-border flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Webhook className="w-4 h-4 text-muted-foreground" />
-                    <div>
-                      <h2 className="text-sm font-semibold text-foreground">Webhooks</h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">Push brew events to any HTTP endpoint.</p>
-                    </div>
+              {/* Webhooks — brew event callbacks. Alert delivery is separate,
+                  in Brewing → Notifications. */}
+              <div className="bg-card border border-card-border rounded-lg">
+                <div className="px-4 py-3 border-b border-card-border flex items-center gap-2">
+                  <Webhook className="w-4 h-4 text-muted-foreground" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">Webhooks</h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">Push brew events to any HTTP endpoint when a batch changes stage or is packaged.</p>
                   </div>
-                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground border border-border rounded px-1.5 py-0.5">Planned</span>
                 </div>
-                <div className="px-4 py-3">
-                  <p className="text-xs text-muted-foreground">Fire HTTP callbacks when a stage changes or a session completes. Integrate with n8n, Make, Zapier, or your own automation scripts.</p>
-                  <p className="text-xs text-muted-foreground mt-2">Alert notifications already deliver over webhooks today — configure them under Brewing → Notifications.</p>
+                <div className="p-4">
+                  <WebhooksPanel />
                 </div>
               </div>
 

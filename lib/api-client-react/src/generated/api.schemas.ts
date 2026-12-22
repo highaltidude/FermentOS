@@ -736,6 +736,118 @@ export interface CreateApiTokenBody {
   scope?: ApiTokenScope;
 }
 
+export type UpdateLockKind =
+  (typeof UpdateLockKind)[keyof typeof UpdateLockKind];
+
+export const UpdateLockKind = {
+  update: "update",
+  rollback: "rollback",
+} as const;
+
+export interface UpdateLock {
+  kind: UpdateLockKind;
+  startedAt: string;
+  hash?: string;
+  ageMs: number;
+  /** Past the stale threshold, so it may be force-cleared */
+  stale: boolean;
+}
+
+export interface VersionInfo {
+  /** Commit on disk, or "unknown" */
+  hash: string;
+  /** @nullable */
+  date: string | null;
+  /** @nullable */
+  message: string | null;
+  branch: string;
+  /**
+   * Installed release version, from package.json
+   * @nullable
+   */
+  version?: string | null;
+  updateAvailable: boolean;
+  /** Commit the running process started from */
+  runningHash?: string;
+  /** New code is on disk but the running process is older */
+  restartPending?: boolean;
+  /** When the server process started; changes on every restart */
+  startedAt?: string;
+  /**
+   * Whether the sudoers entry is in place; null on Docker
+   * @nullable
+   */
+  sudoOk?: boolean | null;
+  isDocker?: boolean;
+  lock?: UpdateLock | null;
+}
+
+export interface UpdateLog {
+  /** @nullable */
+  log: string | null;
+}
+
+export interface UpdateHistoryEntry {
+  hash: string;
+  /** @nullable */
+  message: string | null;
+  /** @nullable */
+  commitDate: string | null;
+  deployedAt: string;
+  /** @nullable */
+  branch: string | null;
+  isCurrent: boolean;
+}
+
+export interface UpdateHistory {
+  /** Commit the running process started from */
+  current: string;
+  entries: UpdateHistoryEntry[];
+}
+
+export interface ReleaseNote {
+  tag: string;
+  /** @nullable */
+  name: string | null;
+  /**
+   * Markdown
+   * @nullable
+   */
+  body: string | null;
+  url: string;
+  /** @nullable */
+  publishedAt: string | null;
+  prerelease: boolean;
+  isNewerThanCurrent: boolean;
+}
+
+export interface ReleaseNotes {
+  entries: ReleaseNote[];
+  /** @nullable */
+  error: string | null;
+  /** When the list was fetched from GitHub (ms since epoch) */
+  cachedAt: number;
+  repo: string;
+}
+
+export interface StartedResponse {
+  started: boolean;
+  message: string;
+}
+
+export interface RollbackBody {
+  /**
+   * A 7–40 character git commit hash from the update history
+   * @pattern ^[0-9a-fA-F]{7,40}$
+   */
+  hash: string;
+}
+
+export interface ClearUpdateLockResult {
+  cleared: boolean;
+  message: string;
+}
+
 export type HttpsStatusInstallType =
   (typeof HttpsStatusInstallType)[keyof typeof HttpsStatusInstallType];
 
@@ -2317,6 +2429,24 @@ export interface DryHopScheduleItem {
   status: DryHopStatus;
 }
 
+export type BrewWebhookEvent =
+  (typeof BrewWebhookEvent)[keyof typeof BrewWebhookEvent];
+
+export const BrewWebhookEvent = {
+  stage_changed: "stage_changed",
+  session_completed: "session_completed",
+} as const;
+
+/**
+ * Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.
+ */
+export interface BrewWebhookSettings {
+  enabled: boolean;
+  /** Where events are POSTed. Treat as a secret. */
+  url: string;
+  events: BrewWebhookEvent[];
+}
+
 export interface NotificationTestResult {
   ok: boolean;
   /** @nullable */
@@ -2325,6 +2455,21 @@ export interface NotificationTestResult {
 
 export interface OkResponse {
   ok: boolean;
+}
+
+export interface BrewSessionPhotoUpload {
+  /** An image, at most 20 MB */
+  photo: Blob | File;
+}
+
+export interface BrewSessionPhoto {
+  /** File name of the stored photo */
+  photoPath: string;
+}
+
+export interface BackupUpload {
+  /** A .sql backup file */
+  backup: Blob | File;
 }
 
 export type BackupSchedule =

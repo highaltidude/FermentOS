@@ -87,6 +87,7 @@ install to a tracked first batch.
 - **Brew temperature control** *(Experimental)* — On a brew's page, pick a probe (such as The Pill) and a heater and/or cooler relay, and FermentOS holds the brew at its ideal fermentation, then conditioning, temperature. See [Control a brew's temperature](#6-control-a-brews-temperature)
 - **Brew Flows** *(Experimental)* — Automations that switch your Shelly relays: hold a fermenter at temperature from an iSpindel or a Shelly probe, or run a relay on a schedule, and cold crash automatically a set number of days into conditioning. A flow can also just alert you when a temperature goes too high or low, say an ice bath warming up, with a re-arm margin and optional reminders. Flows can follow each brew's own temperatures and be linked to recipes, so they only run while a batch of that recipe is on their sensor. Start from a template or build your own from triggers, conditions and actions on a drag-and-drop canvas that shows each step's live state. Relays fail off if a reading goes stale, a relay drops off the network or FermentOS itself stops, and you are notified when that happens. Times of day follow the **Timezone** you set under Settings → Brewing. See [Automate with Brew Flows](#automate-with-brew-flows)
 - **Home Assistant integration** — A REST endpoint plus a settings panel that writes the `configuration.yaml` block and Lovelace card for you
+- **Brew event webhooks** — A JSON POST to n8n, Make, Node-RED or your own scripts whenever a batch changes stage or is packaged. See [Send brew events to an automation tool](#send-brew-events-to-an-automation-tool)
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
@@ -532,6 +533,25 @@ an hourly nudge is useful where an hourly battery warning would just be noise.
 The stall alert is the exception: it is sent once per batch and never repeats,
 and it stops being checked when you move the batch to Conditioning, where flat
 gravity is exactly what you want.
+
+#### Send brew events to an automation tool
+
+Alerts are for you. To let an automation tool react to your brews — log a batch
+to a spreadsheet when it's packaged, or start a cold-crash routine when it moves
+to Conditioning — use **Settings → System → Integrations → Webhooks** instead.
+It has its own URL, separate from the alert channel, so it works whether your
+alerts go to ntfy, Discord or nowhere.
+
+1. Paste the URL your tool gives you (an n8n or Make webhook trigger, a
+   Node-RED HTTP-in node, or your own script)
+2. Choose the events: **Stage changes** (any move between stages, including
+   auto-advance) and **Batch packaged** (sent with the batch's gravities and ABV)
+3. Turn on **Send brew events**, click **Save**, then **Send test**
+
+Each event is one JSON POST; the fields are under
+[Brew event webhooks](#brew-event-webhooks). The same address rules as the alert
+webhook apply. A failed delivery is logged and not retried, and never holds up
+saving the brew.
 
 ---
 
@@ -1332,6 +1352,74 @@ relay was unreachable or the flow failed), plus `flowId` and `flowName`:
   "flowName": "Fermenter 1 heat"
 }
 ```
+
+### Brew event webhooks
+
+Separate from alert notifications: a webhook of its own that is called when a
+batch changes stage, for n8n, Make, Node-RED or your own scripts. It fires on
+every stage change, whether made in the web UI, through the API (Home Assistant,
+scripts) or by auto-advance.
+
+**GET/PUT `/api/integrations/webhooks`**
+
+```json
+{
+  "enabled": false,
+  "url": "",
+  "events": ["stage_changed", "session_completed"]
+}
+```
+
+`events` picks which moves are sent: `stage_changed` for any move between
+stages, `session_completed` for a move to Packaged. An empty array sends
+nothing. `PUT` returns `400` when `enabled` is true with no `url`, or when the
+URL isn't `http(s)` or is link-local. Events are sent in the background, so a
+slow or unreachable endpoint never delays saving the brew; a failed delivery is
+logged on the server and not retried.
+
+**POST `/api/integrations/webhooks/test`** → `{ "ok": boolean, "error": string | null }`
+
+Sends `{ "source": "fermentos", "event": "test", "triggeredAt": "…" }` to the
+saved URL, whether or not the webhook is enabled. Like the notification test, a
+failed delivery returns `200` with `ok: false`.
+
+A stage change:
+
+```json
+{
+  "source": "fermentos",
+  "event": "stage_changed",
+  "triggeredAt": "2026-12-22T18:04:11.512Z",
+  "brewSessionId": 7,
+  "recipeName": "Pacific Haze IPA",
+  "recipeId": 3,
+  "fromStatus": "fermenting",
+  "toStatus": "conditioning",
+  "automatic": false
+}
+```
+
+`automatic` is `true` when auto-advance made the move. A move to Packaged sends
+`session_completed` instead, with the batch's numbers (`null` for any that
+weren't recorded):
+
+```json
+{
+  "source": "fermentos",
+  "event": "session_completed",
+  "triggeredAt": "2026-12-29T20:31:47.003Z",
+  "brewSessionId": 7,
+  "recipeName": "Pacific Haze IPA",
+  "recipeId": 3,
+  "fromStatus": "conditioning",
+  "toStatus": "packaged",
+  "automatic": false,
+  "originalGravity": 1.062,
+  "finalGravity": 1.012,
+  "abv": 6.6,
+  "batchSizeGallons": 5
+}
+```
 ---
 
 ## Security & API tokens
@@ -1402,7 +1490,7 @@ Earlier versions had a separate lockdown switch that worked without sign-in. Wit
 
 **Generating a token:** Settings → System → Integrations → API Access → enter a name → choose a scope → **Generate**. Copy the token immediately — it is only shown once.
 
-- **Scope**: tokens are `read` or `write` (default `write`). A `read`-scoped token gets `403` on any `POST`/`PUT`/`PATCH`/`DELETE` request, and on the few reads that hand over the whole database or a stored secret: `GET /api/backup/download`, `GET /api/backup/local-files/:filename/download`, `GET /api/integrations/ispindel/settings` (the ingest token), `GET /api/settings/notifications` (the webhook URL and ntfy topic) and `GET /api/admin/auth/status` / `users`. Give Home Assistant and dashboards a `read` token; those need `write`.
+- **Scope**: tokens are `read` or `write` (default `write`). A `read`-scoped token gets `403` on any `POST`/`PUT`/`PATCH`/`DELETE` request, and on the few reads that hand over the whole database or a stored secret: `GET /api/backup/download`, `GET /api/backup/local-files/:filename/download`, `GET /api/integrations/ispindel/settings` (the ingest token), `GET /api/settings/notifications` (the webhook URL and ntfy topic), `GET /api/integrations/webhooks` (the brew event webhook URL) and `GET /api/admin/auth/status` / `users`. Give Home Assistant and dashboards a `read` token; those need `write`.
 
 **Using a token:**
 ```
@@ -2076,7 +2164,9 @@ Each of these follows the same `GET`/`PUT` pattern, returning and accepting the 
 | `/api/settings/auto-conditioning` | `{ "enabled": boolean }` | Global default for auto-advancing a session to Conditioning. A batch's own `autoAdvanceToConditioning` overrides it. The server checks every five minutes and moves a finished batch on |
 
 `GET`/`PUT /api/settings/notifications` and `POST /api/settings/notifications/test`
-are described under [Webhooks & alert payloads](#webhooks--alert-payloads).
+are described under [Webhooks & alert payloads](#webhooks--alert-payloads), as
+are `GET`/`PUT /api/integrations/webhooks` and `POST /api/integrations/webhooks/test`
+([Brew event webhooks](#brew-event-webhooks)).
 
 ---
 

@@ -21,6 +21,7 @@ import { createBrewSession, recipeVariantsOf } from "../services/brewSessionCrea
 import { captureRecipeSnapshot, withoutSnapshot } from "../services/recipeSnapshot";
 import { loadDryHopSchedule, scheduleForSession } from "../services/dryHops";
 import { getAutoConditioning } from "../services/autoConditioning";
+import { emitBrewStageChange } from "../services/brewEvents";
 import { overrulesAutoAdvance } from "../lib/autoAdvance";
 import { diffRecipeSnapshots } from "../lib/recipeHistory";
 import { brewRelayRuns, anyRelays } from "../services/relayRuns";
@@ -344,6 +345,8 @@ router.put("/brew-sessions/:id", async (req, res) => {
       status: body.data.status,
       changedAt: new Date(),
     });
+    // Not awaited: a slow webhook must not hold up the save.
+    void emitBrewStageChange(id, existing[0].status, body.data.status, { automatic: false });
   }
 
   // Auto-unassign any active sensor devices when a session is marked packaged

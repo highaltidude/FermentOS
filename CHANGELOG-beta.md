@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.23.0-beta2](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.23.0-beta1...fermentos-v1.23.0-beta2) (2026-12-22)
+
+
+### Features
+
+* **ui:** the Webhooks card sets up brew event callbacks ([2be1bc1](https://github.com/highaltidude/FermentOS/commit/2be1bc18e868814ea07a1dd5d2fc53b3d9f3bf3e)), refs [#150](https://github.com/highaltidude/FermentOS/issues/150)
+* **webhooks:** brew stage changes and finished batches POST to a webhook ([45f3a2c](https://github.com/highaltidude/FermentOS/commit/45f3a2c62e2558d2ff884ab2427150a42bb3bffa)), refs [#150](https://github.com/highaltidude/FermentOS/issues/150)
+
+
+### Bug Fixes
+
+* **ui:** API calls work when FermentOS is served under a base path ([b100fc7](https://github.com/highaltidude/FermentOS/commit/b100fc7c0245f9a4e1d382b21576a75623580345))
+
 ## [1.6.0-beta1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.5.1-beta1...fermentos-v1.6.0-beta1) (2026-09-21)
 
 

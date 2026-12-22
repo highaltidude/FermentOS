@@ -2858,6 +2858,251 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/version:
+    get:
+      operationId: getVersion
+      tags: [system]
+      summary: The installed version, whether an update is available, and any running update
+      description: >-
+        Polled while an update, rollback or restart runs: startedAt changes
+        when the server process restarts, and lock is set while an update or
+        rollback holds the single-flight lock.
+      responses:
+        "200":
+          description: Version and update state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionInfo"
+
+  /admin/update-log:
+    get:
+      operationId: getUpdateLog
+      tags: [system]
+      summary: The last 200 lines of the update log
+      responses:
+        "200":
+          description: Log tail, or null when there is no log yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateLog"
+
+  /admin/update-history:
+    get:
+      operationId: getUpdateHistory
+      tags: [system]
+      summary: Recent deploys, newest first, for picking a rollback target
+      responses:
+        "200":
+          description: Deploy history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateHistory"
+
+  /admin/release-notes:
+    get:
+      operationId: getReleaseNotes
+      tags: [system]
+      summary: Recent GitHub releases, cached
+      description: >-
+        Beta prereleases are included only when this install runs the beta
+        branch. error is set when GitHub couldn't be reached.
+      responses:
+        "200":
+          description: Release notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseNotes"
+
+  /admin/update:
+    post:
+      operationId: startUpdate
+      tags: [system]
+      summary: Pull, build and restart onto the latest commit (native installs)
+      description: >-
+        Refused while the backup audit has unclassified tables, while another
+        update, rollback or HTTPS job runs, or when the pre-update backup
+        fails. Poll /admin/version and /admin/update-log for progress.
+      responses:
+        "200":
+          description: Update started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "404":
+          description: update.sh is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Busy, or backup coverage is incomplete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the update needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: The pre-update backup failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/rollback:
+    post:
+      operationId: rollbackToCommit
+      tags: [system]
+      summary: Roll back to an earlier deployed commit and rebuild (native installs)
+      description: Database schema changes are not reverted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RollbackBody"
+      responses:
+        "200":
+          description: Rollback started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "400":
+          description: Invalid hash, or already running that commit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: rollback.sh or the commit is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Not available on Docker, or another job is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the rollback needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/restart-service:
+    post:
+      operationId: restartService
+      tags: [system]
+      summary: Restart the FermentOS service (on Docker, exit and let the container restart)
+      responses:
+        "200":
+          description: Restart scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "409":
+          description: An update, rollback or HTTPS job is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the restart needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/reboot:
+    post:
+      operationId: rebootHost
+      tags: [system]
+      summary: Reboot the host (native installs)
+      responses:
+        "200":
+          description: Reboot scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedResponse"
+        "409":
+          description: Not available on Docker, or a job is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: The sudoers entry the reboot needs is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/update-lock/clear:
+    post:
+      operationId: clearUpdateLock
+      tags: [system]
+      summary: Force-clear a stale update or rollback lock
+      responses:
+        "200":
+          description: Whether a lock was cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearUpdateLockResult"
+        "409":
+          description: The lock is too new to be stale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/repair-script:
+    get:
+      operationId: getRepairScript
+      tags: [system]
+      summary: A bash script that reinstalls the sudoers entry, for curl | sudo bash
+      responses:
+        "200":
+          description: The script
+          content:
+            text/plain:
+              schema:
+                type: string
+        "500":
+          description: The script couldn't be built
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /admin/sudoers-line:
+    get:
+      operationId: getSudoersLine
+      tags: [system]
+      summary: The sudoers line the in-app update, restart and reboot need
+      responses:
+        "200":
+          description: The sudoers line
+          content:
+            text/plain:
+              schema:
+                type: string
+
   /devices:
     get:
       operationId: listOutputDevices
@@ -4242,6 +4487,174 @@ components:
         scope:
           $ref: "#/components/schemas/ApiTokenScope"
       required: [name]
+
+    UpdateLock:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [update, rollback]
+        startedAt:
+          type: string
+          format: date-time
+        hash:
+          type: string
+        ageMs:
+          type: number
+        stale:
+          type: boolean
+          description: Past the stale threshold, so it may be force-cleared
+      required: [kind, startedAt, ageMs, stale]
+
+    VersionInfo:
+      type: object
+      properties:
+        hash:
+          type: string
+          description: Commit on disk, or "unknown"
+        date:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        branch:
+          type: string
+        version:
+          type: string
+          nullable: true
+          description: Installed release version, from package.json
+        updateAvailable:
+          type: boolean
+        runningHash:
+          type: string
+          description: Commit the running process started from
+        restartPending:
+          type: boolean
+          description: New code is on disk but the running process is older
+        startedAt:
+          type: string
+          format: date-time
+          description: When the server process started; changes on every restart
+        sudoOk:
+          type: boolean
+          nullable: true
+          description: Whether the sudoers entry is in place; null on Docker
+        isDocker:
+          type: boolean
+        lock:
+          allOf:
+            - $ref: "#/components/schemas/UpdateLock"
+          nullable: true
+      required: [hash, date, message, branch, updateAvailable]
+
+    UpdateLog:
+      type: object
+      properties:
+        log:
+          type: string
+          nullable: true
+      required: [log]
+
+    UpdateHistoryEntry:
+      type: object
+      properties:
+        hash:
+          type: string
+        message:
+          type: string
+          nullable: true
+        commitDate:
+          type: string
+          nullable: true
+        deployedAt:
+          type: string
+          format: date-time
+        branch:
+          type: string
+          nullable: true
+        isCurrent:
+          type: boolean
+      required: [hash, message, commitDate, deployedAt, branch, isCurrent]
+
+    UpdateHistory:
+      type: object
+      properties:
+        current:
+          type: string
+          description: Commit the running process started from
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateHistoryEntry"
+      required: [current, entries]
+
+    ReleaseNote:
+      type: object
+      properties:
+        tag:
+          type: string
+        name:
+          type: string
+          nullable: true
+        body:
+          type: string
+          nullable: true
+          description: Markdown
+        url:
+          type: string
+        publishedAt:
+          type: string
+          nullable: true
+        prerelease:
+          type: boolean
+        isNewerThanCurrent:
+          type: boolean
+      required: [tag, name, body, url, publishedAt, prerelease, isNewerThanCurrent]
+
+    ReleaseNotes:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseNote"
+        error:
+          type: string
+          nullable: true
+        cachedAt:
+          type: number
+          description: When the list was fetched from GitHub (ms since epoch)
+        repo:
+          type: string
+      required: [entries, error, cachedAt, repo]
+
+    StartedResponse:
+      type: object
+      properties:
+        started:
+          type: boolean
+        message:
+          type: string
+      required: [started, message]
+
+    RollbackBody:
+      type: object
+      properties:
+        hash:
+          type: string
+          pattern: "^[0-9a-fA-F]{7,40}$"
+          description: A 7–40 character git commit hash from the update history
+      required: [hash]
+
+    ClearUpdateLockResult:
+      type: object
+      properties:
+        cleared:
+          type: boolean
+        message:
+          type: string
+      required: [cleared, message]
 
     HttpsStatus:
       type: object

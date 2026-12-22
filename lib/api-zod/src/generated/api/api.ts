@@ -8966,6 +8966,161 @@ export const DisableHttpsResponse = zod.object({
 });
 
 /**
+ * Polled while an update, rollback or restart runs: startedAt changes when the server process restarts, and lock is set while an update or rollback holds the single-flight lock.
+ * @summary The installed version, whether an update is available, and any running update
+ */
+export const GetVersionResponse = zod.object({
+  hash: zod.string().describe('Commit on disk, or "unknown"'),
+  date: zod.string().nullable(),
+  message: zod.string().nullable(),
+  branch: zod.string(),
+  version: zod
+    .string()
+    .nullish()
+    .describe("Installed release version, from package.json"),
+  updateAvailable: zod.boolean(),
+  runningHash: zod
+    .string()
+    .optional()
+    .describe("Commit the running process started from"),
+  restartPending: zod
+    .boolean()
+    .optional()
+    .describe("New code is on disk but the running process is older"),
+  startedAt: zod.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("When the server process started; changes on every restart"),
+  sudoOk: zod
+    .boolean()
+    .nullish()
+    .describe("Whether the sudoers entry is in place; null on Docker"),
+  isDocker: zod.boolean().optional(),
+  lock: zod
+    .union([
+      zod.object({
+        kind: zod.enum(["update", "rollback"]),
+        startedAt: zod.iso.datetime({ offset: true }),
+        hash: zod.string().optional(),
+        ageMs: zod.number(),
+        stale: zod
+          .boolean()
+          .describe("Past the stale threshold, so it may be force-cleared"),
+      }),
+      zod.null(),
+    ])
+    .optional(),
+});
+
+/**
+ * @summary The last 200 lines of the update log
+ */
+export const GetUpdateLogResponse = zod.object({
+  log: zod.string().nullable(),
+});
+
+/**
+ * @summary Recent deploys, newest first, for picking a rollback target
+ */
+export const GetUpdateHistoryResponse = zod.object({
+  current: zod.string().describe("Commit the running process started from"),
+  entries: zod.array(
+    zod.object({
+      hash: zod.string(),
+      message: zod.string().nullable(),
+      commitDate: zod.string().nullable(),
+      deployedAt: zod.iso.datetime({ offset: true }),
+      branch: zod.string().nullable(),
+      isCurrent: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * Beta prereleases are included only when this install runs the beta branch. error is set when GitHub couldn't be reached.
+ * @summary Recent GitHub releases, cached
+ */
+export const GetReleaseNotesResponse = zod.object({
+  entries: zod.array(
+    zod.object({
+      tag: zod.string(),
+      name: zod.string().nullable(),
+      body: zod.string().nullable().describe("Markdown"),
+      url: zod.string(),
+      publishedAt: zod.string().nullable(),
+      prerelease: zod.boolean(),
+      isNewerThanCurrent: zod.boolean(),
+    }),
+  ),
+  error: zod.string().nullable(),
+  cachedAt: zod
+    .number()
+    .describe("When the list was fetched from GitHub (ms since epoch)"),
+  repo: zod.string(),
+});
+
+/**
+ * Refused while the backup audit has unclassified tables, while another update, rollback or HTTPS job runs, or when the pre-update backup fails. Poll /admin/version and /admin/update-log for progress.
+ * @summary Pull, build and restart onto the latest commit (native installs)
+ */
+export const StartUpdateResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * Database schema changes are not reverted.
+ * @summary Roll back to an earlier deployed commit and rebuild (native installs)
+ */
+export const rollbackToCommitBodyHashRegExp = new RegExp("^[0-9a-fA-F]{7,40}$");
+
+export const RollbackToCommitBody = zod.object({
+  hash: zod
+    .string()
+    .regex(rollbackToCommitBodyHashRegExp)
+    .describe("A 7–40 character git commit hash from the update history"),
+});
+
+export const RollbackToCommitResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Restart the FermentOS service (on Docker, exit and let the container restart)
+ */
+export const RestartServiceResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Reboot the host (native installs)
+ */
+export const RebootHostResponse = zod.object({
+  started: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Force-clear a stale update or rollback lock
+ */
+export const ClearUpdateLockResponse = zod.object({
+  cleared: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary A bash script that reinstalls the sudoers entry, for curl | sudo bash
+ */
+export const GetRepairScriptResponse = zod.string();
+
+/**
+ * @summary The sudoers line the in-app update, restart and reboot need
+ */
+export const GetSudoersLineResponse = zod.string();
+
+/**
  * @summary List relay devices with their live state
  */
 export const ListOutputDevicesResponseItem = zod.object({

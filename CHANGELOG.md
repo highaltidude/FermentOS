@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.24.1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.24.0...fermentos-v1.24.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump es-toolkit from 1.52.0 to 1.54.0 ([9da5c5f](https://github.com/highaltidude/FermentOS/commit/9da5c5f8ebc3aeecd320c3f4f79d8d473d347ca6))
+* **import:** a MoreBeer kit sheet that uses Northern Brewer hops is no longer read as a Northern Brewer sheet ([4807a6d](https://github.com/highaltidude/FermentOS/commit/4807a6d5aa94e63439f891d439e618c500078fd6))
+
 ## [1.24.0](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.23.0...fermentos-v1.24.0) (2026-12-22)
 
 

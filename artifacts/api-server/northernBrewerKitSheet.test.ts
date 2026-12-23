@@ -9,6 +9,8 @@ import type { KitSheetDraft, PdfPage } from "./src/lib/morebeerKitSheet.js";
 const fixture = (path: string): PdfPage[] => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const bluegrass = () => fixture("./fixtures/northernbrewer/bluegrass-benchmark.items.json");
 const pliny = () => fixture("./fixtures/morebeer/pliny-the-elder.items.json");
+// MoreBeer's Malty Brown Ale (KIT451), which uses Northern Brewer hops.
+const maltyBrown = () => fixture("./fixtures/morebeer/malty-brown-ale.items.json");
 
 function parsed(pages: PdfPage[]): KitSheetDraft {
   const result = parseNorthernBrewerKitSheet(pages);
@@ -105,6 +107,18 @@ describe("telling the suppliers apart", () => {
     const mb = parseKitSheet(pliny());
     expect(nb.ok && nb.draft.source).toBe("northern_brewer");
     expect(mb.ok && mb.draft.source).toBe("morebeer");
+  });
+
+  it("doesn't take a MoreBeer sheet with Northern Brewer hops for a Northern Brewer sheet", () => {
+    expect(isNorthernBrewerSheet(maltyBrown())).toBe(false);
+    // Page one alone carries no MoreBeer address, only the hop line.
+    expect(isNorthernBrewerSheet(maltyBrown().slice(0, 1))).toBe(false);
+    const result = parseKitSheet(maltyBrown());
+    if (!result.ok) throw new Error(`expected a draft, got ${result.code}`);
+    expect(result.draft.source).toBe("morebeer");
+    expect(result.draft.variants).toEqual(["lme", "all_grain"]);
+    expect(result.draft.ingredients.filter((i) => i.type === "hop").map((i) => [i.name, i.timingMinutes]))
+      .toEqual([["Northern Brewer", 60], ["British Kent Goldings", 15], ["British Kent Goldings", 1]]);
   });
 
   it("turns away what isn't a kit sheet", () => {

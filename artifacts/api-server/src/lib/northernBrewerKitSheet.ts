@@ -35,7 +35,12 @@ import {
 /** True when the text reads like one of Northern Brewer's sheets. */
 export function isNorthernBrewerSheet(pages: PdfPage[]): boolean {
   const strs = pages.flatMap((p) => p.items.map((i) => clean(i.str)));
-  if (strs.some((s) => /northern\s*brewer/i.test(s))) return true;
+  // MoreBeer prints its web address on every sheet.
+  if (strs.some((s) => /morebeer/i.test(s))) return false;
+  // Northern Brewer is also a hop, and other suppliers' sheets list it
+  // ("1 oz Northern Brewer – Boil 60 min"): a line that starts with an amount
+  // is an ingredient, not the sheet's branding.
+  if (strs.some((s) => /northern\s*brewer/i.test(s) && !/^[•●▪■◦·]?\s*[\d½¼¾⅓⅔⅛]/.test(s))) return true;
   return strs.some((s) => /^kit inventory$/i.test(s)) && strs.some((s) => /^(premium\s+)?hops$/i.test(s));
 }
 

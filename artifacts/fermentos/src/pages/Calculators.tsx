@@ -29,12 +29,15 @@ function calcAbv(og: number, fg: number) {
 }
 
 export default function Calculators() {
-  // The recipe page links here as ?recipe=ID&variant=lme to price that recipe.
+  // The recipe and brew pages link here as ?recipe=ID&variant=lme&gallons=5
+  // to price that recipe, at the batch's size from a brew page.
   const params = new URLSearchParams(useSearch());
   const linkedRecipe = Number(params.get("recipe"));
   const linkedVariant = params.get("variant");
   const initialRecipeId = Number.isInteger(linkedRecipe) && linkedRecipe > 0 ? linkedRecipe : null;
   const initialVariant = linkedVariant && linkedVariant in VARIANT_LABELS ? (linkedVariant as RecipeVariant) : null;
+  const linkedGallons = Number(params.get("gallons"));
+  const initialGallons = linkedGallons > 0 && Number.isFinite(linkedGallons) ? linkedGallons : null;
   const [og, setOg] = useState("");
   const [fg, setFg] = useState("");
 
@@ -130,7 +133,7 @@ export default function Calculators() {
 
       <CarbonationCalculator />
 
-      <BatchCostCalculator initialRecipeId={initialRecipeId} initialVariant={initialVariant} />
+      <BatchCostCalculator initialRecipeId={initialRecipeId} initialVariant={initialVariant} initialGallons={initialGallons} />
 
       {/* Remaining placeholders */}
       <div className="space-y-3">

@@ -2281,6 +2281,7 @@ export const BrewLayoutSection = {
   dryHops: "dryHops",
   tasting: "tasting",
   recipeAsBrewed: "recipeAsBrewed",
+  cost: "cost",
   stageHistory: "stageHistory",
   tempControl: "tempControl",
   heatingCooling: "heatingCooling",

@@ -54,6 +54,7 @@ import { RecipeFlowsCard } from "@/components/flows/RecipeFlowsCard";
 import { invalidateBrewSessionLists, invalidateRecipeLists } from "@/lib/queryInvalidation";
 import { RecipeChangeList } from "@/components/RecipeChangeList";
 import { RecipeWaterCard } from "@/components/RecipeWaterCard";
+import { RecipeCostCard } from "@/components/BatchCostCard";
 import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
 import { useWaterVolumeUnit } from "@/hooks/useWaterVolumeUnit";
 import { brewhouseVolumes, galIn } from "@/lib/brewhouseVolumes";
@@ -1010,6 +1011,14 @@ function RecipeDetailPage() {
           )}
         </div>
       </div>
+
+      <RecipeCostCard
+        recipeId={id}
+        ingredients={recipe.ingredients ?? []}
+        batchSizeGallons={recipe.batchSizeGallons}
+        multiVariant={recipeVariants != null}
+        variant={viewVariant}
+      />
 
       <RecipeWaterCard recipe={recipe} preBoilGallons={volumes?.preBoilGallons ?? null} />
 

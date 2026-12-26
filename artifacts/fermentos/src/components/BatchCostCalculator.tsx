@@ -49,9 +49,11 @@ const num = (s: string) => {
 /** "1.5" not "1.50" for amounts; scaled amounts are already rounded. */
 const amountText = (n: number) => String(Math.round(n * 100) / 100);
 
-export function BatchCostCalculator({ initialRecipeId, initialVariant }: {
+export function BatchCostCalculator({ initialRecipeId, initialVariant, initialGallons }: {
   initialRecipeId?: number | null;
   initialVariant?: RecipeVariant | null;
+  /** A batch's own size, when it differs from its recipe's. */
+  initialGallons?: number | null;
 }) {
   const { data: unitData } = useGetUnitSystem({ query: { queryKey: getGetUnitSystemQueryKey() } });
   const system = unitData?.system;
@@ -84,7 +86,8 @@ export function BatchCostCalculator({ initialRecipeId, initialVariant }: {
   // versions, its first version (or the one the link asked for).
   useEffect(() => {
     if (!activeRecipe) return;
-    const gallons = activeRecipe.batchSizeGallons;
+    // The linked batch's size the first time, the recipe's after that.
+    const gallons = activeRecipe.id === initialRecipeId && initialGallons ? initialGallons : activeRecipe.batchSizeGallons;
     setBatchSize(amountText(metric ? gallons * LITRES_PER_GALLON : gallons));
     setVariant((v) => (isMultiVariant(activeRecipe.variants)
       ? (v && activeRecipe.variants.includes(v) ? v : activeRecipe.variants[0]!)

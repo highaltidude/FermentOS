@@ -6539,6 +6539,7 @@ components:
         - dryHops
         - tasting
         - recipeAsBrewed
+        - cost
         - stageHistory
         - tempControl
         - heatingCooling

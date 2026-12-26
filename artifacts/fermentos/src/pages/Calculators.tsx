@@ -1,19 +1,18 @@
 import { useState } from "react";
-import { Calculator, Scale, DollarSign, FlaskConical } from "lucide-react";
+import { useSearch } from "wouter";
+import { Calculator, Scale, FlaskConical } from "lucide-react";
+import type { RecipeVariant } from "@workspace/api-client-react";
 import { estimateAbv } from "@/lib/brewMath";
 import { WaterChemistryCalculator } from "@/components/WaterChemistryCalculator";
 import { CarbonationCalculator } from "@/components/CarbonationCalculator";
+import { BatchCostCalculator } from "@/components/BatchCostCalculator";
+import { VARIANT_LABELS } from "@/lib/recipeVariants";
 
 const comingSoon = [
   {
     icon: Scale,
     name: "Recipe Scaling",
     description: "Scale any recipe up or down by batch size with automatic ingredient recalculation",
-  },
-  {
-    icon: DollarSign,
-    name: "Batch Cost",
-    description: "Track ingredient costs and calculate cost per pint for any batch",
   },
 ];
 
@@ -30,6 +29,12 @@ function calcAbv(og: number, fg: number) {
 }
 
 export default function Calculators() {
+  // The recipe page links here as ?recipe=ID&variant=lme to price that recipe.
+  const params = new URLSearchParams(useSearch());
+  const linkedRecipe = Number(params.get("recipe"));
+  const linkedVariant = params.get("variant");
+  const initialRecipeId = Number.isInteger(linkedRecipe) && linkedRecipe > 0 ? linkedRecipe : null;
+  const initialVariant = linkedVariant && linkedVariant in VARIANT_LABELS ? (linkedVariant as RecipeVariant) : null;
   const [og, setOg] = useState("");
   const [fg, setFg] = useState("");
 
@@ -124,6 +129,8 @@ export default function Calculators() {
       <WaterChemistryCalculator />
 
       <CarbonationCalculator />
+
+      <BatchCostCalculator initialRecipeId={initialRecipeId} initialVariant={initialVariant} />
 
       {/* Remaining placeholders */}
       <div className="space-y-3">

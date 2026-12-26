@@ -91,7 +91,7 @@ install to a tracked first batch.
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
-- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Batch cost is planned
+- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. A batch cost calculator prices any recipe at any batch size from the prices on your Ingredients page, converting between units, and gives the cost per pint or per litre. See [Everyday use](#everyday-use)
 - **System health** — Live CPU, memory, disk, and network for the host, refreshed every 5 seconds, with historical trend charts (CPU history is the average over each 5-minute sample interval)
 - **Brew page layout** — Choose the order of the cards on a brew's page and hide the ones you don't use, such as the Heating & cooling chart if you have no relays. Set once in Settings, the same on every device
 - **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
@@ -996,7 +996,7 @@ Day to day, that means:
 - **Recipes** carries the average score of every batch brewed from it, so your best recipes surface themselves over time
 - **Ingredients** tracks what you have and flags what is about to expire
 - **Equipment** holds your brewhouse profiles and a register of your kit, searchable and filtered by category
-- **Calculators** has ABV and attenuation, water chemistry, and carbonation (below)
+- **Calculators** has ABV and attenuation, water chemistry, carbonation, and batch cost (below)
 
 **Water chemistry.** Under **Calculators → Water Chemistry**, enter the six
 values from your water report (calcium, magnesium, sodium, sulfate, chloride,
@@ -1027,6 +1027,21 @@ the keg sits at and it shows the regulator pressure to hold until the beer
 reaches the target, usually one to two weeks. Volumes and temperatures follow
 your unit settings. The dry malt extract and honey amounts are estimates,
 because their sugar content varies.
+
+**Batch cost.** Under **Calculators → Batch Cost**, pick a recipe (and its
+version, for a kit with LME and all-grain versions) and FermentOS prices each
+ingredient from your **Ingredients** page: the preferred supplier's price, or
+the cheapest one listed when the preferred supplier has none. A recipe line in
+a different unit from the one the item is priced in is converted, so 8 oz of a
+malt priced per lb costs half the per-lb price. Weights convert to weights and
+volumes to volumes, but a pack never converts to grams. A line with no price
+says why (not on your Ingredients page, no price, or a unit that can't be
+converted) and gets a box to type a price per unit. **Add ingredient** adds
+anything else by hand, and **Add extra** adds flat costs such as CO₂, a yeast
+starter or power. Change the batch size and the amounts scale the way they do
+on brew day. It shows the batch total, marked "at least" while anything is
+unpriced, and the cost per gallon, pint and 12 oz bottle, or per litre and
+500 mL on a metric setup. Costs use today's prices, and nothing is saved.
 
 **A recipe's water.** To keep the water with a recipe, use **Add water** on the
 recipe's **Water** card. It opens the same calculator, starting from your saved

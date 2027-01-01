@@ -10,15 +10,15 @@ import { resumeBoilAlerts } from "./services/boilScheduler";
 import { startDevicePoller } from "./services/devicePoller";
 import { startFlowEngine, RELAY_HEARTBEAT_SEC } from "./services/flowEngine";
 import { closeStaleRelayRuns } from "./services/relayRuns";
-import { isNodeSupported, MIN_NODE_MAJOR } from "./lib/nodeVersion";
+import { isNodeSupported, MIN_NODE_VERSION } from "./lib/nodeVersion";
 import { startErrorLogFlusher } from "./services/errorLog";
 import { startTrustedProxyResolver } from "./lib/trustedProxy";
 import { pool } from "@workspace/db";
 
 if (!isNodeSupported()) {
   logger.warn(
-    { nodeVersion: process.version, minimum: MIN_NODE_MAJOR },
-    `Node.js ${process.version} is older than FermentOS supports (${MIN_NODE_MAJOR} or newer). Kit-sheet PDF import will not work; upgrade Node.js.`,
+    { nodeVersion: process.version, minimum: MIN_NODE_VERSION },
+    `Node.js ${process.version} is older than FermentOS supports (${MIN_NODE_VERSION} or newer). Kit-sheet PDF import and SFTP backups may not work; upgrade Node.js.`,
   );
 }
 

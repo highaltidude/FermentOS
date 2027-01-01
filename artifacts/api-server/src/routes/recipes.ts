@@ -21,7 +21,7 @@ import { getUnitSystem } from "../services/unitSystem";
 import { normalizeIngredientVariants, normalizeRecipeVariants } from "../lib/recipeVariants";
 import { scaleFactor, scaleIngredients, scaleWater } from "../lib/recipeScale";
 import { extractPdfTextItems, PdfEngineUnavailableError } from "../services/pdfText";
-import { isNodeSupported, MIN_NODE_MAJOR } from "../lib/nodeVersion";
+import { isNodeSupported, MIN_NODE_VERSION } from "../lib/nodeVersion";
 import { reloadFlows } from "../services/flowEngine";
 import { buildRecipeSnapshot, diffRecipeSnapshots, nextVersionName, recipeBrewHistory, recipeFamily } from "../lib/recipeHistory";
 
@@ -274,7 +274,7 @@ function pdfEngineMessage(): string {
   const base = "FermentOS couldn't start its PDF reader. This is a problem with the server, not with your file.";
   return isNodeSupported()
     ? `${base} The server log has the details.`
-    : `${base} It is running Node.js ${process.version}; kit-sheet import needs Node.js ${MIN_NODE_MAJOR} or newer. Upgrade Node.js on the server and restart FermentOS.`;
+    : `${base} It is running Node.js ${process.version}; FermentOS needs Node.js ${MIN_NODE_VERSION} or newer. Upgrade Node.js on the server and restart FermentOS.`;
 }
 
 const KIT_SHEET_MAX_MB = 10;

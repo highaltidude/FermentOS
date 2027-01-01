@@ -15,7 +15,7 @@ import { IngredientNameCombobox } from "@/components/IngredientNameCombobox";
 import { StyleSelect } from "@/components/StyleSelect";
 import { TempRangeFields } from "@/components/TempRangeFields";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
-import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, hasTimingField, timingFields, timingPlaceholder } from "@/lib/ingredients";
+import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, hasTimingField, timingFields, timingPlaceholder, alphaAcidField } from "@/lib/ingredients";
 
 interface PendingIngredient {
   name: string;
@@ -25,6 +25,8 @@ interface PendingIngredient {
   use: string;
   /** Minutes left in the boil when it goes in. Only used for boil and whirlpool. */
   timingMinutes: string;
+  /** Hops only: alpha acid %. */
+  alphaAcid: string;
   notes: string;
 }
 
@@ -34,7 +36,7 @@ interface PendingStep {
   durationMinutes: string;
 }
 
-const emptyIngredient = (): PendingIngredient => ({ name: "", type: "malt", amount: "", unit: "lbs", use: "", timingMinutes: "", notes: "" });
+const emptyIngredient = (): PendingIngredient => ({ name: "", type: "malt", amount: "", unit: "lbs", use: "", timingMinutes: "", alphaAcid: "", notes: "" });
 const emptyStep = (): PendingStep => ({ body: "", phase: "", durationMinutes: "" });
 
 export default function NewRecipe() {
@@ -161,6 +163,7 @@ export default function NewRecipe() {
             unit: ing.unit,
             use: (ing.use || undefined) as IngredientUse | undefined,
             ...timingFields(ing.use, ing.timingMinutes),
+            alphaAcid: alphaAcidField(ing.type, ing.alphaAcid) ?? undefined,
             notes: ing.notes || undefined,
           },
         });
@@ -291,7 +294,10 @@ export default function NewRecipe() {
                   onChange={(v) => updateIngredient(i, "name", v)}
                   onSelect={(item) => {
                     const updated = [...ingredients];
-                    updated[i] = { ...updated[i], name: item.name, type: item.type, unit: item.unit };
+                    updated[i] = {
+                      ...updated[i], name: item.name, type: item.type, unit: item.unit,
+                      ...(item.type === "hop" && item.alphaAcid != null ? { alphaAcid: String(item.alphaAcid) } : {}),
+                    };
                     setIngredients(updated);
                   }}
                   suggestions={inventoryItems}
@@ -317,6 +323,13 @@ export default function NewRecipe() {
                   className="text-sm" type="number" min="0" step="1" inputMode="numeric"
                   placeholder={timingPlaceholder(ing.use)}
                   value={ing.timingMinutes} onChange={(e) => updateIngredient(i, "timingMinutes", e.target.value)}
+                />
+              )}
+              {ing.type === "hop" && (
+                <Input
+                  className="text-sm" type="number" min="0" max="100" step="0.1" inputMode="decimal"
+                  placeholder="Alpha acid % (optional, for IBU)" aria-label="Alpha acid %"
+                  value={ing.alphaAcid} onChange={(e) => updateIngredient(i, "alphaAcid", e.target.value)}
                 />
               )}
               <Input className="text-sm" placeholder="Notes (optional)" value={ing.notes} onChange={(e) => updateIngredient(i, "notes", e.target.value)} />

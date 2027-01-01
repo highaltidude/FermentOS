@@ -540,6 +540,46 @@ export interface TapBeer {
   rating: number | null;
 }
 
+export interface HaTapBeer {
+  name: string;
+  /** @nullable */
+  style: string | null;
+  /** @nullable */
+  abv: number | null;
+  /** @nullable */
+  ibu: number | null;
+  /** @nullable */
+  srm: number | null;
+  /** @nullable */
+  originalGravity: number | null;
+  /** @nullable */
+  finalGravity: number | null;
+  /** @nullable */
+  tappedAt: string | null;
+  /** @nullable */
+  packagedDate: string | null;
+  /**
+   * The batch's overall score, 1-10; null if unrated.
+   * @nullable
+   */
+  rating: number | null;
+}
+
+export interface HaTap {
+  position: number;
+  /** @nullable */
+  label: string | null;
+  beer: HaTapBeer | null;
+}
+
+export interface HaTaps {
+  /** How many taps there are. */
+  total: number;
+  /** How many taps have a beer on them. */
+  onTap: number;
+  taps: HaTap[];
+}
+
 export interface TapBoardTap {
   position: number;
   /** @nullable */
@@ -1242,6 +1282,13 @@ export interface RecipeIngredient {
    * @nullable
    */
   dryHopDay?: number | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes?: string | null;
   /**
@@ -1327,6 +1374,11 @@ export interface RecipeSnapshotIngredient {
   timingMinutes: number | null;
   /** @nullable */
   dryHopDay: number | null;
+  /**
+   * Absent on batches recorded before hops kept their alpha acid.
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes: string | null;
 }
@@ -1626,6 +1678,13 @@ export interface CreateRecipeIngredientBody {
    * @nullable
    */
   dryHopDay?: number | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes?: string | null;
   /**
@@ -1649,6 +1708,13 @@ export interface UpdateRecipeIngredientBody {
    * @nullable
    */
   dryHopDay?: number | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes?: string | null;
   /**
@@ -1710,6 +1776,13 @@ export interface KitSheetDraftIngredient {
   use: IngredientUse | null;
   /** @nullable */
   timingMinutes: number | null;
+  /**
+   * Hops only, from BeerXML. Kit sheets do not state it.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes: string | null;
   /** @nullable */
@@ -2281,6 +2354,7 @@ export const BrewLayoutSection = {
   dryHops: "dryHops",
   tasting: "tasting",
   recipeAsBrewed: "recipeAsBrewed",
+  cost: "cost",
   stageHistory: "stageHistory",
   tempControl: "tempControl",
   heatingCooling: "heatingCooling",
@@ -2435,6 +2509,7 @@ export type BrewWebhookEvent =
 export const BrewWebhookEvent = {
   stage_changed: "stage_changed",
   session_completed: "session_completed",
+  tap_changed: "tap_changed",
 } as const;
 
 /**
@@ -2664,6 +2739,13 @@ export interface InventoryItem {
   name: string;
   type: IngredientType;
   maltType?: MaltType | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   amount: number;
   unit: string;
   /** @nullable */
@@ -2681,6 +2763,13 @@ export interface CreateInventoryItemBody {
   name: string;
   type: IngredientType;
   maltType?: MaltType | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   amount: number;
   unit: string;
   /** @nullable */
@@ -2696,6 +2785,13 @@ export interface UpdateInventoryItemBody {
   name?: string;
   type?: IngredientType;
   maltType?: MaltType | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   amount?: number;
   unit?: string;
   /** @nullable */

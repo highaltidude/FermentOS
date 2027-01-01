@@ -10,6 +10,7 @@ export const BREW_LAYOUT_SECTIONS = [
   "dryHops",
   "tasting",
   "recipeAsBrewed",
+  "cost",
   "stageHistory",
   "tempControl",
   "heatingCooling",

@@ -77,7 +77,8 @@ install to a tracked first batch.
 - **Tasting and rating** — Score a finished batch on appearance and aroma, flavor and balance, and mouthfeel and carbonation (1–5 each) plus an overall 1–10, tag off-flavors, note whether you would brew it again, and attach a photo. Scores roll up to an average on the recipe, so each recipe carries the record of every batch brewed from it
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
-- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
+- **Recipe IBU** — Give each hop its alpha acid and the recipe page works out the IBU from the hops, beside the one it was saved with, and saves it when you say. A hop without its own alpha acid uses the one on your Ingredients page
+- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates, and the alpha acid of each hop. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
 - **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour with optional rising bubbles, your tasting notes and photo. Choose a plain, English pub or modern look, and optionally show what's fermenting alongside, with its temperature and gravity graph. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
@@ -86,12 +87,12 @@ install to a tracked first batch.
 - **Shelly relays and The Pill** — Switch a heat wrap, fridge or pump with a Shelly relay over your local network (Shelly 1 SHSW-1, or any Gen2+ device: Plus, Pro, Gen3, Gen4), by hand or for a set number of minutes that the relay itself counts down. A DS18B20 temperature probe is read too, from a Shelly add-on or from **The Pill by Shelly** in OneWire mode, and can be logged to a brew like an iSpindel or drive a Brew Flow. With several probes on one device (say, wort and room), each is its own sensor with its own history and brew, and you choose which one controls. Put a second probe on a brew as a **reference** (an ice bath, the room) and it gets its own chart, kept out of the brew's fermentation data and alerts. A Pill in SSR mode works as a two-channel relay. Each brew shows how long its heating and cooling relays ran, by hour or by day. Each device shows its live state, temperature, signal and last-seen time. See [Connect a Shelly relay](#connect-a-shelly-relay)
 - **Brew temperature control** *(Experimental)* — On a brew's page, pick a probe (such as The Pill) and a heater and/or cooler relay, and FermentOS holds the brew at its ideal fermentation, then conditioning, temperature. See [Control a brew's temperature](#6-control-a-brews-temperature)
 - **Brew Flows** *(Experimental)* — Automations that switch your Shelly relays: hold a fermenter at temperature from an iSpindel or a Shelly probe, or run a relay on a schedule, and cold crash automatically a set number of days into conditioning. A flow can also just alert you when a temperature goes too high or low, say an ice bath warming up, with a re-arm margin and optional reminders. Flows can follow each brew's own temperatures and be linked to recipes, so they only run while a batch of that recipe is on their sensor. Start from a template or build your own from triggers, conditions and actions on a drag-and-drop canvas that shows each step's live state. Relays fail off if a reading goes stale, a relay drops off the network or FermentOS itself stops, and you are notified when that happens. Times of day follow the **Timezone** you set under Settings → Brewing. See [Automate with Brew Flows](#automate-with-brew-flows)
-- **Home Assistant integration** — A REST endpoint plus a settings panel that writes the `configuration.yaml` block and Lovelace card for you
-- **Brew event webhooks** — A JSON POST to n8n, Make, Node-RED or your own scripts whenever a batch changes stage or is packaged. See [Send brew events to an automation tool](#send-brew-events-to-an-automation-tool)
+- **Home Assistant integration** — REST endpoints for your sensors and your taps, plus a settings panel that writes the `configuration.yaml` block, a Lovelace card and a tap list card for you, and an optional automation that updates the tap list the moment a keg goes on or comes off
+- **Brew event webhooks** — A JSON POST to n8n, Make, Node-RED or your own scripts whenever a batch changes stage, is packaged, or goes on or comes off a tap. See [Send brew events to an automation tool](#send-brew-events-to-an-automation-tool)
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
-- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. Batch cost is planned
+- **Calculators** — ABV and attenuation from OG and FG, and a water chemistry calculator that suggests brewing salt additions to reach a target profile from your own tap water (saved once, prefilled after), and a carbonation calculator that gives priming sugar amounts for bottling or regulator pressure for force-carbonating a keg, with target CO₂ levels by style. A hop calculator works out IBU from hop additions (Tinseth or Rager, with whirlpool hops counted by how hot they stand) and how much of a hop hits a target IBU. A recipe can keep its water: the target and salt additions show on the recipe, and brew day lists the additions scaled to the batch. A batch cost calculator prices any recipe at any batch size from the prices on your Ingredients page, converting between units, and gives the cost per pint or per litre; recipe and brew pages show what the batch costs too. See [Everyday use](#everyday-use)
 - **System health** — Live CPU, memory, disk, and network for the host, refreshed every 5 seconds, with historical trend charts (CPU history is the average over each 5-minute sample interval)
 - **Brew page layout** — Choose the order of the cards on a brew's page and hide the ones you don't use, such as the Heating & cooling chart if you have no relays. Set once in Settings, the same on every device
 - **Reading retention** — Each night, delete readings older than 30 days from sensors not assigned to any brew (adjustable, or keep forever), and optionally old readings from packaged batches (off by default). Each sensor always keeps its latest reading
@@ -131,7 +132,7 @@ bash install.sh
 During the install you'll be prompted for the **web port** the app should listen on (default `3000`). Pick any free port between 1–65535; this is the port you'll open in the browser. To skip the prompt (e.g. for unattended installs), set `FERMENTOS_PORT` first: `FERMENTOS_PORT=8080 bash install.sh`.
 
 The script will:
-- Install Node.js, pnpm, and PostgreSQL (if not already installed; a Node.js older than 22 is replaced with 24)
+- Install Node.js, pnpm, and PostgreSQL (if not already installed; a Node.js older than 22.12 is replaced with 24)
 - Create the database and generate a random secure password
 - Create your `.env` file automatically (including the port you chose)
 - Install dependencies, run migrations, and build the app
@@ -261,6 +262,8 @@ most others export. You check it on the same screen before anything is saved.
   **Fermenting**, **Conditioning** and **Packaged**.
 - Dry hops come in without a day: BeerXML records how long they stay in, not
   when they go in, so set the day of conditioning yourself.
+- Each hop's alpha acid comes in as its **Alpha acid %**. Kit sheets don't print
+  it, so add it to a kit's hops from the packets if you want IBU worked out.
 - Water profiles and equipment are not imported; the water profile's name is
   kept in the notes.
 
@@ -296,7 +299,8 @@ no reminder.
 **3. Stock your ingredients** *(optional)*
 
 **Ingredients** is where malts, hops, yeast, and adjuncts live, with quantities
-and expiry dates. Each item can list several suppliers with their price per
+and expiry dates. A hop can carry its **alpha acid %** from the packet, for
+working out IBU. Each item can list several suppliers with their price per
 unit. Star the one you usually buy from and it shows on the item's row;
 otherwise the cheapest is shown. You can skip this entirely and come back to it.
 
@@ -545,7 +549,8 @@ alerts go to ntfy, Discord or nowhere.
 1. Paste the URL your tool gives you (an n8n or Make webhook trigger, a
    Node-RED HTTP-in node, or your own script)
 2. Choose the events: **Stage changes** (any move between stages, including
-   auto-advance) and **Batch packaged** (sent with the batch's gravities and ABV)
+   auto-advance), **Batch packaged** (sent with the batch's gravities and ABV)
+   and **Tap changes** (a batch put on a tap, or a tap emptied)
 3. Turn on **Send brew events**, click **Save**, then **Send test**
 
 Each event is one JSON POST; the fields are under
@@ -637,6 +642,14 @@ fermentation temperature unit. The panel is hidden when nothing is brewing.
 - **Keeping the screen on.** Over [HTTPS](#serve-fermentos-over-https-optional)
   the board keeps the tablet's screen awake by itself. Over plain HTTP, set the
   tablet's own screen timeout to never, or use its kiosk or guided-access mode.
+- **In Home Assistant.** **Settings → System → Integrations → Home Assistant**
+  adds a **FermentOS On Tap** sensor to the REST sensor block it writes (its
+  state is how many taps are pouring, with the tap list as an attribute) and a
+  **Tap List Card** for your dashboard. The sensor polls every minute. For an
+  instant update and a "Now on tap" notification, add the panel's **Update On
+  Tap Change** automation and point the [brew event webhook](#send-brew-events-to-an-automation-tool)
+  at the address it shows, with **Tap changes** ticked. The fields are under
+  [What's on tap](#whats-on-tap).
 - **No bubbles in the glasses?** First check that **Bubbles in the glasses**
   is on, on the On Tap page. If it is, the device is asking for less motion,
   and the board leaves them out. Turn that setting off and reload the board:
@@ -996,7 +1009,7 @@ Day to day, that means:
 - **Recipes** carries the average score of every batch brewed from it, so your best recipes surface themselves over time
 - **Ingredients** tracks what you have and flags what is about to expire
 - **Equipment** holds your brewhouse profiles and a register of your kit, searchable and filtered by category
-- **Calculators** has ABV and attenuation, water chemistry, and carbonation (below)
+- **Calculators** has ABV and attenuation, water chemistry, carbonation, hop bitterness, and batch cost (below)
 
 **Water chemistry.** Under **Calculators → Water Chemistry**, enter the six
 values from your water report (calcium, magnesium, sodium, sulfate, chloride,
@@ -1027,6 +1040,51 @@ the keg sits at and it shows the regulator pressure to hold until the beer
 reaches the target, usually one to two weeks. Volumes and temperatures follow
 your unit settings. The dry malt extract and honey amounts are estimates,
 because their sugar content varies.
+
+**Hop bitterness.** Under **Calculators → Hop Bitterness (IBU)**, add each hop:
+its amount, alpha acid % (from the packet), and whether it goes in the boil
+(with the minutes left), the whirlpool (with how long and how hot it stands) or
+the dry hop. Set the batch size and the boil gravity (the OG is close enough),
+and each hop shows its IBU, with the total below. Or pick a recipe and its hops,
+batch size and OG are filled in, alpha acid included where the recipe or your
+**Ingredients** page has it. Tinseth is used unless you pick Rager. A whirlpool
+hop counts for less the cooler it stands: about half as much at 90 °C (194 °F)
+as in the boil, and a quarter at 80 °C (176 °F). Dry hops add aroma, not
+bitterness, and a hop added at flameout and chilled straight away adds none.
+Under **Work backwards**, give a target IBU and pick a hop, and it says how much
+of that hop gets you there with the others as they are.
+
+Under a recipe's stats, **IBU from the hops** gives what its boil and whirlpool
+hops work out to (Tinseth, whirlpool hops at 80 °C / 176 °F, for the version
+you're looking at), next to the IBU the recipe was saved with. Press **Use** to
+save the worked-out figure as the recipe's IBU; nothing changes until you do, so
+a kit's printed IBU stays until you choose. A hop without its own alpha acid
+uses the one on your **Ingredients** page for the same hop, the most recently
+bought lot that has one. If a hop has neither, or isn't measured by weight, the
+line says which. Scaling a recipe scales its hops with it, so the worked-out IBU
+stays the same.
+
+**Batch cost.** Under **Calculators → Batch Cost**, pick a recipe (and its
+version, for a kit with LME and all-grain versions) and FermentOS prices each
+ingredient from your **Ingredients** page: the preferred supplier's price, or
+the cheapest one listed when the preferred supplier has none. A recipe line in
+a different unit from the one the item is priced in is converted, so 8 oz of a
+malt priced per lb costs half the per-lb price. Weights convert to weights and
+volumes to volumes, but a pack never converts to grams. A line with no price
+says why (not on your Ingredients page, no price, or a unit that can't be
+converted) and gets a box to type a price per unit. **Add ingredient** adds
+anything else by hand, and **Add extra** adds flat costs such as CO₂, a yeast
+starter or power. Change the batch size and the amounts scale the way they do
+on brew day. It shows the batch total, marked "at least" while anything is
+unpriced, and the cost per gallon, pint and 12 oz bottle, or per litre and
+500 mL on a metric setup. Costs use today's prices, and nothing is saved.
+
+A recipe's page has a **Cost** card with the same total for the version you're
+looking at (pick one when **All** is showing) and the cost per pint, or per
+litre on a metric setup. A brew's page has one too, for the version it's
+brewing at the batch's size; like the other cards, it can be moved or hidden in
+**Brew Page Layout**. Both list what isn't priced and why, and **Open in
+calculator** opens the calculator with that recipe, version and size filled in.
 
 **A recipe's water.** To keep the water with a recipe, use **Add water** on the
 recipe's **Water** card. It opens the same calculator, starting from your saved
@@ -1082,7 +1140,7 @@ This section is for bare-metal (systemd) installs. Docker installs update with `
 
 The easiest way to update is from the app itself: **Settings → System → Updates**. **Check for updates** looks for a newer commit; when there is one, **Update now** pulls it, runs migrations, rebuilds, and restarts the services automatically, with a live progress bar. Release notes are shown in-app, and every deploy is recorded in a history log with a one-click rollback if something goes wrong. If installing dependencies, the database migration or the build fails, the update puts the previous version back.
 
-An update is refused while the [backup coverage audit](#backups--restore) is below 100%, and when the system's Node.js is older than 22: `install.sh` upgrades an older Node.js, but only on a fresh install, so an install that started on Node.js 20 stays there until you upgrade it (`curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -`, then `sudo apt-get install -y nodejs`). The update panel shows why it stopped, and nothing is changed. On an unsupported Node.js, kit-sheet PDF import reports that the server, not the file, is at fault. If an update is interrupted and leaves the page stuck, the same panel offers **Force-clear lock** and **Repair install**.
+An update is refused while the [backup coverage audit](#backups--restore) is below 100%, and when the system's Node.js is older than 22.12, which kit-sheet PDF import and SFTP backups need: `install.sh` upgrades an older Node.js, but only on a fresh install, so an install that started on Node.js 20 or an early 22 stays there until you upgrade it (`curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -`, then `sudo apt-get install -y nodejs`). The update panel shows why it stopped, and nothing is changed. On an unsupported Node.js, kit-sheet PDF import reports that the server, not the file, is at fault. If an update is interrupted and leaves the page stuck, the same panel offers **Force-clear lock** and **Repair install**.
 
 **Channels.** An install follows whichever branch its checkout is on: `main` for stable releases, `beta` for prereleases. To switch, `git checkout beta` (or `main`) in the install directory, then update.
 
@@ -1192,6 +1250,7 @@ Docker. The endpoint reference is under
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/ha/status` | Status for every enabled sensor device — always exempt from API token lockdown. Requests within 10 seconds of each other share one response, so several REST sensors polling it cost no more than one. |
+| GET | `/api/ha/taps` | What's on each tap — always exempt from API token lockdown, and no more than the Kegerator Mode board shows. See [What's on tap](#whats-on-tap) below. |
 
 If you already run Home Assistant, you can build notification automations on
 this endpoint instead of using FermentOS's own notifications. Each device's
@@ -1228,7 +1287,38 @@ Response is an array, one entry per device:
   }
 ]
 ```
-`connectionStatus`: `connected` | `warning` | `offline` | `unknown`. Settings → System → Integrations → Home Assistant generates a ready-to-paste `configuration.yaml` REST sensor block and a Lovelace markdown card for this endpoint, so you rarely need to hand-write the YAML.
+`connectionStatus`: `connected` | `warning` | `offline` | `unknown`. Settings → System → Integrations → Home Assistant generates a ready-to-paste `configuration.yaml` REST sensor block and a Lovelace markdown card for this endpoint, plus the tap sensor, a tap list card and an automation for `/api/ha/taps`, so you rarely need to hand-write the YAML.
+
+### What's on tap
+
+`GET /api/ha/taps` lists every tap in order, with the beer on it, or `null` for
+an empty tap. `total` is how many taps there are and `onTap` how many are
+pouring, which makes a handy sensor state:
+
+```json
+{
+  "total": 2,
+  "onTap": 1,
+  "taps": [
+    {
+      "position": 1,
+      "label": "Left",
+      "beer": {
+        "name": "Porch Pale", "style": "American Pale Ale", "abv": 5.2, "ibu": 38, "srm": 6,
+        "originalGravity": 1.052, "finalGravity": 1.012,
+        "tappedAt": "2026-12-20", "packagedDate": "2026-12-14", "rating": 8
+      }
+    },
+    { "position": 2, "label": null, "beer": null }
+  ]
+}
+```
+
+The numbers follow the same rules as Kegerator Mode: measured gravities and ABV
+win over the recipe's targets, and the recipe as brewed wins over later edits.
+`rating` is the batch's overall score out of 10, or `null`. To hear about a
+change straight away instead of at the next poll, turn on the `tap_changed`
+event of the [brew event webhook](#brew-event-webhooks).
 ---
 
 ## Webhooks & alert payloads
@@ -1356,9 +1446,9 @@ relay was unreachable or the flow failed), plus `flowId` and `flowName`:
 ### Brew event webhooks
 
 Separate from alert notifications: a webhook of its own that is called when a
-batch changes stage, for n8n, Make, Node-RED or your own scripts. It fires on
-every stage change, whether made in the web UI, through the API (Home Assistant,
-scripts) or by auto-advance.
+batch changes stage or a tap changes, for Home Assistant, n8n, Make, Node-RED or
+your own scripts. It fires on every stage change, whether made in the web UI,
+through the API (Home Assistant, scripts) or by auto-advance.
 
 **GET/PUT `/api/integrations/webhooks`**
 
@@ -1366,13 +1456,14 @@ scripts) or by auto-advance.
 {
   "enabled": false,
   "url": "",
-  "events": ["stage_changed", "session_completed"]
+  "events": ["stage_changed", "session_completed", "tap_changed"]
 }
 ```
 
-`events` picks which moves are sent: `stage_changed` for any move between
-stages, `session_completed` for a move to Packaged. An empty array sends
-nothing. `PUT` returns `400` when `enabled` is true with no `url`, or when the
+`events` picks what is sent: `stage_changed` for any move between stages,
+`session_completed` for a move to Packaged, and `tap_changed` when a batch goes
+on a tap or a tap is emptied. An empty array sends nothing. Settings saved
+before `tap_changed` existed keep the events they had, so tick it to add it. `PUT` returns `400` when `enabled` is true with no `url`, or when the
 URL isn't `http(s)` or is link-local. Events are sent in the background, so a
 slow or unreachable endpoint never delays saving the brew; a failed delivery is
 logged on the server and not retried.
@@ -1418,6 +1509,27 @@ weren't recorded):
   "finalGravity": 1.012,
   "abv": 6.6,
   "batchSizeGallons": 5
+}
+```
+
+A tap change sends one `tap_changed` per tap whose batch changed. Putting a
+batch on a tap is `"action": "tapped"`, with the beer as `/api/ha/taps` shows
+it and `previous` naming the batch it replaced (or `null`). Emptying a tap, or
+deleting the batch that was on it, is `"action": "cleared"`, with `beer` and
+`brewSessionId` both `null`. Moving a batch from one tap to another sends a
+`cleared` for the old tap and a `tapped` for the new one. Renaming or removing a
+tap sends nothing.
+
+```json
+{
+  "source": "fermentos",
+  "event": "tap_changed",
+  "triggeredAt": "2026-12-31T18:00:00.000Z",
+  "action": "tapped",
+  "tap": { "position": 2, "label": "Right" },
+  "brewSessionId": 12,
+  "beer": { "name": "Porch Pale", "style": "American Pale Ale", "abv": 5.2, "ibu": 38, "srm": 6, "originalGravity": 1.052, "finalGravity": 1.012, "tappedAt": "2026-12-31", "packagedDate": "2026-12-20", "rating": 8 },
+  "previous": { "brewSessionId": 9, "name": "Night Shift Stout" }
 }
 ```
 ---
@@ -1500,7 +1612,7 @@ Authorization: Bearer <token>
 **Always-exempt endpoints** (reachable with no token, even under lockdown):
 - `GET /api/healthz`
 - `GET /api/admin/repair-script`, `GET /api/admin/sudoers-line` — recovery scripts, must stay reachable from a plain `curl` on the host even if you lock yourself out
-- `GET /api/ha/status` — read-only Home Assistant polling target
+- `GET /api/ha/status`, `GET /api/ha/taps` — read-only Home Assistant polling targets
 - `POST /api/integrations/ispindel`, `GET /api/integrations/ispindel/status` — the iSpindel device itself can't send a bearer token
 - `GET /api/tap-board`, `GET /api/tap-board/photo/:position` — Kegerator Mode's read-only tap list, so a wall tablet needs no account or token
 
@@ -1724,6 +1836,7 @@ nullable) links the brewhouse profile the recipe is built for.
   "unit": "oz",
   "use": "boil",
   "timingMinutes": 60,
+  "alphaAcid": 5.5,
   "notes": "Optional"
 }
 ```
@@ -1739,8 +1852,11 @@ A `dry_hop` ingredient takes `"dryHopDay": 3` instead of `timingMinutes`: the da
 of conditioning it goes in, where 0 is the day the batch enters Conditioning. It
 drives the dry hop reminders.
 
+`alphaAcid` is a hop's alpha acid as a percentage (`5.5` means 5.5%), from 0 to
+100, or `null` when not known.
+
 `PUT /api/ingredients/:id` accepts the same fields, all optional; send `null` to
-clear `use`, `timingMinutes`, `dryHopDay`, `notes` or `variants`.
+clear `use`, `timingMinutes`, `dryHopDay`, `alphaAcid`, `notes` or `variants`.
 
 Ingredients are returned in the order they were added.
 
@@ -1826,7 +1942,7 @@ does not state one; fill those in before posting to `/api/recipes/import`.
 could not be read as a kit sheet, with a `code` of `no_text` (a scan),
 `unrecognized_sheet` or `unreadable_pdf`. `503` with `pdf_engine_unavailable` means the
 server could not load its PDF reader at all, most often because its Node.js is
-older than 22.
+older than 22.12.
 
 **POST /api/recipes/import/beerxml/parse** takes a BeerXML 1.0 file as the
 request body, up to 5 MB, in whatever encoding its XML declaration names:
@@ -1836,8 +1952,8 @@ curl -X POST http://localhost:8080/api/recipes/import/beerxml/parse \
 ```
 It returns `{ "recipes": [...] }`, one draft per recipe in the file, in the
 same shape as a kit-sheet draft with `source` set to `beerxml`. A BeerXML draft
-also has `style`, `finalGravity`, `efficiencyPercent`, `hints.fermentTempIdealF`
-and `steps` (mash steps, the boil and its timed additions, whirlpool and dry hops, ready to post as `steps`). Amounts are in
+also has `style`, `finalGravity`, `efficiencyPercent`, `hints.fermentTempIdealF`,
+`alphaAcid` on each hop that gives one, and `steps` (mash steps, the boil and its timed additions, whirlpool and dry hops, ready to post as `steps`). Amounts are in
 the server's unit system. `422` has a `code` of `not_xml`, `unreadable_xml`
 (malformed or cut short) or `no_recipes`.
 
@@ -2037,6 +2153,7 @@ session as `dryHopAddedIds`.
   "purchasedDate": "2024-03-01",
   "expiryDate": "2025-03-01",
   "maltType": null,
+  "alphaAcid": 5.5,
   "suppliers": [
     { "name": "MoreBeer", "price": 1.56, "url": "https://www.morebeer.com", "preferred": true },
     { "name": "Northern Brewer", "price": 1.75, "url": null, "preferred": false }
@@ -2046,6 +2163,7 @@ session as `dryHopAddedIds`.
 ```
 `type`: `malt` | `hop` | `yeast` | `adjunct` | `water_agent` | `other`
 `maltType`: `lme` | `dme` | `all_grain` | `null`
+`alphaAcid`: a hop's alpha acid as a percentage, or `null`
 `suppliers`: optional list of places to buy the item. `name` is required, `price` is per unit of the item's `unit` (nullable), `url` is optional, and at most one supplier can be `preferred` (if several are flagged, the first one wins). On `PUT`, sending `suppliers` replaces the whole list. Items carry `suppliers` in place of the single `supplier` and `cost` fields used before 1.10.
 
 ---
@@ -2157,7 +2275,7 @@ Each of these follows the same `GET`/`PUT` pattern, returning and accepting the 
 | `/api/settings/brewery-name` | `{ "name": string \| null }` | Shown in the UI header |
 | `/api/settings/timezone` | `{ "timezone": string \| null }` (an IANA name such as `America/Denver`; `null` = the server's own) | Flow time windows, schedules, backup times and log timestamps follow it. `GET` also returns `effective`, `serverDefault` and `serverTime` (HH:MM); `PUT` answers `400` for a name the server doesn't know |
 | `/api/settings/default-readings-shown` | `{ "count": 5 \| 10 \| 25 \| 50 \| 100 }` | Default number of readings shown on a fresh fermentation chart |
-| `/api/settings/brew-layout` | `{ "order": ["water", "dryHops", "tasting", …], "hidden": ["heatingCooling"] }` | The brew page's cards top to bottom, and the ones hidden. Sections: `water`, `dryHops`, `tasting`, `recipeAsBrewed`, `stageHistory`, `tempControl`, `heatingCooling`, `telemetry`, `sensors`, `sensorReadings`, `fermentationChart`, `referenceCharts`, `readings`. An unknown section is a `400`; one left out of `order` keeps its default place, so `GET` always lists all of them |
+| `/api/settings/brew-layout` | `{ "order": ["water", "dryHops", "tasting", …], "hidden": ["heatingCooling"] }` | The brew page's cards top to bottom, and the ones hidden. Sections: `water`, `dryHops`, `tasting`, `recipeAsBrewed`, `cost`, `stageHistory`, `tempControl`, `heatingCooling`, `telemetry`, `sensors`, `sensorReadings`, `fermentationChart`, `referenceCharts`, `readings`. An unknown section is a `400`; one left out of `order` keeps its default place, so `GET` always lists all of them |
 | `/api/settings/ferment-temp-unit` | `{ "unit": "F" \| "C" }` | Unit used for fermentation temperature thresholds/readings |
 | `/api/settings/temp-alert-readings` | `{ "count": 2..10 }` | Consecutive out-of-range readings required before a temperature alert fires |
 | `/api/settings/source-water` | `{ "profile": { "calcium": 30, "magnesium": 8, "sodium": 12, "sulfate": 25, "chloride": 20, "bicarbonate": 90, "name": "Tap" } \| null }` | Your tap water in ppm, used to prefill the water calculator. Each ion is 0–2000; `name` is optional. `null` clears it, and `GET` returns `null` until one is saved |

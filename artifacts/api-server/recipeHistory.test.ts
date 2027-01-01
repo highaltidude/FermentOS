@@ -22,7 +22,7 @@ let nextId = 100;
 function ing(over: Partial<RecipeIngredient>): RecipeIngredient {
   return {
     id: nextId++, recipeId: 1, name: "Cascade", type: "hop", amount: 1, unit: "oz", use: "boil",
-    timingMinutes: 60, dryHopDay: null, notes: null, variants: null, ...over,
+    timingMinutes: 60, dryHopDay: null, alphaAcid: null, notes: null, variants: null, ...over,
   };
 }
 function step(over: Partial<RecipeStep>): RecipeStep {
@@ -73,6 +73,22 @@ describe("diffRecipeSnapshots", () => {
     expect(changes[0]).toMatchObject({ ingredient: { amount: 1.5 }, previousIngredient: { amount: 1 } });
     expect(changes[1]).toMatchObject({ ingredient: { name: "Citra", dryHopDay: 3 } });
     expect(changes[2]).toMatchObject({ ingredient: { name: "Centennial" } });
+  });
+
+  it("reports a hop's alpha acid changing, but not its absence from an older batch", () => {
+    const before = snap([ing({ alphaAcid: 5.5 })]);
+    const after = snap([ing({ alphaAcid: 7 })]);
+    expect(diffRecipeSnapshots(before, after)).toEqual([
+      expect.objectContaining({
+        kind: "ingredient_changed",
+        ingredient: expect.objectContaining({ alphaAcid: 7 }),
+        previousIngredient: expect.objectContaining({ alphaAcid: 5.5 }),
+      }),
+    ]);
+    // A snapshot taken before hops had alpha acid has no such key at all.
+    const old = snap([ing({})]);
+    old.ingredients.forEach((i) => delete i.alphaAcid);
+    expect(diffRecipeSnapshots(old, snap([ing({})]))).toEqual([]);
   });
 
   it("pairs the same hop at several timings with itself", () => {

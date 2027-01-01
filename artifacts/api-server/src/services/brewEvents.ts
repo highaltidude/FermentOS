@@ -1,8 +1,10 @@
-import { db, appConfigTable, brewSessionsTable, type brewStatusEnum } from "@workspace/db";
+import { db, appConfigTable, brewSessionsTable, recipesTable, tapsTable, type brewStatusEnum } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { parseNotifyTypes } from "../lib/notifyTypes";
-import { BREW_EVENTS, buildBrewEventPayload, sendsBrewEvent, type BrewEvent } from "../lib/brewEvents";
+import { BREW_EVENTS, buildBrewEventPayload, sendsBrewEvent, sendsEvent, type BrewEvent } from "../lib/brewEvents";
+import { boardBeer, haTapBeer, type HaTapBeer } from "../lib/tapBoard";
+import { buildTapEventPayload, type TapChange } from "../lib/tapEvents";
 import { setConfigValue } from "./appConfig";
 import { DELIVERY_FAILED_MESSAGE, postToTarget, type SendResult } from "./notifications";
 
@@ -70,6 +72,36 @@ export async function emitBrewStageChange(
     if (!result.ok) logger.warn({ brewSessionId, error: result.error }, "Brew event webhook failed");
   } catch (err) {
     logger.warn({ err, brewSessionId }, "Brew event webhook failed");
+  }
+}
+
+/** The beer a batch pours as, the way /api/ha/taps shows it. */
+async function tapBeer(brewSessionId: number): Promise<HaTapBeer | null> {
+  const [row] = await db
+    .select({ session: brewSessionsTable, recipe: recipesTable, tappedAt: tapsTable.tappedAt })
+    .from(brewSessionsTable)
+    .leftJoin(recipesTable, eq(brewSessionsTable.recipeId, recipesTable.id))
+    .leftJoin(tapsTable, eq(tapsTable.brewSessionId, brewSessionsTable.id))
+    .where(eq(brewSessionsTable.id, brewSessionId));
+  return row ? haTapBeer(boardBeer(row.session, row.recipe, row.tappedAt ?? null)) : null;
+}
+
+/**
+ * Tell the brew webhook which taps changed (#309): one POST per tap. Never
+ * throws, and callers don't await it, like emitBrewStageChange.
+ */
+export async function emitTapChanges(changes: readonly TapChange[]): Promise<void> {
+  if (changes.length === 0) return;
+  try {
+    const cfg = await getBrewWebhookConfig();
+    if (!sendsEvent(cfg, "tap_changed")) return;
+    for (const change of changes) {
+      const beer = change.afterBrewSessionId != null ? await tapBeer(change.afterBrewSessionId) : null;
+      const result = await post(cfg.url, buildTapEventPayload(change, beer));
+      if (!result.ok) logger.warn({ tap: change.position, error: result.error }, "Tap change webhook failed");
+    }
+  } catch (err) {
+    logger.warn({ err }, "Tap change webhook failed");
   }
 }
 

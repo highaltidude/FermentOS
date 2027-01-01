@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { and, eq, ne, desc, gte, lte, isNull, inArray } from "drizzle-orm";
-import { db, sensorDevicesTable, brewSessionsTable, fermentationReadingsTable, brewSessionStatusLogTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable } from "@workspace/db";
+import { db, sensorDevicesTable, brewSessionsTable, fermentationReadingsTable, brewSessionStatusLogTable, sensorReadingsTable, sensorDeviceBrewAssignmentsTable, tapsTable } from "@workspace/db";
 import {
   ListBrewSessionsQueryParams,
   CreateBrewSessionBody,
@@ -21,7 +21,8 @@ import { createBrewSession, recipeVariantsOf } from "../services/brewSessionCrea
 import { captureRecipeSnapshot, withoutSnapshot } from "../services/recipeSnapshot";
 import { loadDryHopSchedule, scheduleForSession } from "../services/dryHops";
 import { getAutoConditioning } from "../services/autoConditioning";
-import { emitBrewStageChange } from "../services/brewEvents";
+import { emitBrewStageChange, emitTapChanges } from "../services/brewEvents";
+import type { TapChange } from "../lib/tapEvents";
 import { overrulesAutoAdvance } from "../lib/autoAdvance";
 import { diffRecipeSnapshots } from "../lib/recipeHistory";
 import { brewRelayRuns, anyRelays } from "../services/relayRuns";
@@ -374,7 +375,21 @@ router.delete("/brew-sessions/:id", async (req, res) => {
 
   // A batch deleted on brew day was most likely made by mistake, so the stock
   // it took goes back. Past brew day the ingredients really were used.
-  const photoPath = await db.transaction(async (tx) => {
+  // The foreign key empties its tap without a word, so note the tap first
+  // and tell the brew webhook once the batch is gone.
+  const { photoPath, emptiedTap } = await db.transaction(async (tx) => {
+    const [onTap] = await tx
+      .select({ position: tapsTable.position, label: tapsTable.label, name: brewSessionsTable.recipeName })
+      .from(tapsTable)
+      .innerJoin(brewSessionsTable, eq(tapsTable.brewSessionId, brewSessionsTable.id))
+      .where(eq(tapsTable.brewSessionId, id));
+    // The foreign key alone would leave the tap's date behind on an empty tap.
+    if (onTap) {
+      await tx
+        .update(tapsTable)
+        .set({ brewSessionId: null, tappedAt: null, updatedAt: new Date() })
+        .where(eq(tapsTable.brewSessionId, id));
+    }
     const [gone] = await tx
       .delete(brewSessionsTable)
       .where(eq(brewSessionsTable.id, id))
@@ -386,8 +401,12 @@ router.delete("/brew-sessions/:id", async (req, res) => {
     if (gone?.status === "brew_day" && gone.inventoryDeductions?.length) {
       await restoreDeductionsTx(tx, gone.inventoryDeductions);
     }
-    return gone?.photoPath ?? null;
+    const emptiedTap: TapChange | null = gone && onTap
+      ? { position: onTap.position, label: onTap.label, before: { brewSessionId: id, name: onTap.name }, afterBrewSessionId: null }
+      : null;
+    return { photoPath: gone?.photoPath ?? null, emptiedTap };
   });
+  if (emptiedTap) void emitTapChanges([emptiedTap]);
   if (photoPath) unlinkSessionPhoto(req, photoPath, "Failed to delete photo file");
   clearBoilAlerts(id);
   return res.status(204).send();

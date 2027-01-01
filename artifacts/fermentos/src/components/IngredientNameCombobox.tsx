@@ -5,6 +5,8 @@ export interface IngredientSuggestion {
   name: string;
   type: string;
   unit: string;
+  /** Hops only, when the inventory lot has one. */
+  alphaAcid?: number | null;
 }
 
 interface Props {

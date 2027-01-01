@@ -10,7 +10,7 @@ const earlier = [
 const refused = [
   "",
   "=== Update started at Mon 16 Nov 09:00:00 EST 2026 ===",
-  "ERROR: FermentOS needs Node.js 22 or newer, but this system has v20.19.0.",
+  "ERROR: FermentOS needs Node.js 22.12 or newer, but this system has v20.19.0.",
   "  Nothing was changed. Upgrade Node.js, then update again:",
   "    sudo apt-get install -y nodejs",
   "",
@@ -29,7 +29,7 @@ describe("reading update.log", () => {
 
   it("reports why the latest run stopped", () => {
     expect(updateFailure(earlier + refused)).toBe(
-      "FermentOS needs Node.js 22 or newer, but this system has v20.19.0.\n" +
+      "FermentOS needs Node.js 22.12 or newer, but this system has v20.19.0.\n" +
         "Nothing was changed. Upgrade Node.js, then update again:\n" +
         "sudo apt-get install -y nodejs",
     );

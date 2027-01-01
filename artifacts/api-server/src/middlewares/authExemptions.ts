@@ -25,6 +25,9 @@ const ALWAYS_ALLOWED: ReadonlyArray<{ method: string; path: string }> = [
   // reachable from HA without a Bearer token so polling works even when
   // API auth is enabled.
   { method: "GET", path: "/ha/status" },
+  // Home Assistant's tap list: the same public names and numbers as the
+  // Kegerator Mode board below, for a REST sensor.
+  { method: "GET", path: "/ha/taps" },
   // iSpindel ingest: the device posts directly from the brewer's local
   // network and cannot send a Bearer token. Optional token validation is
   // handled inside the route handler itself.

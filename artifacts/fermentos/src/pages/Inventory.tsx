@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { useToast } from "@/hooks/use-toast";
-import { INGREDIENT_TYPES, INGREDIENT_TYPE_COLORS } from "@/lib/ingredients";
+import { INGREDIENT_TYPES, INGREDIENT_TYPE_COLORS, alphaAcidField, alphaAcidLabel } from "@/lib/ingredients";
 import { parseLocalDate } from "@/lib/format";
 import { VARIANT_OPTIONS as MALT_TYPES } from "@/lib/recipeVariants";
 const UNITS_BY_SYSTEM: Record<UnitSystem, string[]> = {
@@ -31,7 +31,7 @@ type SupplierFormRow = { name: string; price: string; url: string; preferred: bo
 const emptySupplier = (): SupplierFormRow => ({ name: "", price: "", url: "", preferred: false });
 
 const emptyForm = (defaultUnit = "lbs") => ({
-  name: "", type: "malt", maltType: "", amount: "", unit: defaultUnit,
+  name: "", type: "malt", maltType: "", alphaAcid: "", amount: "", unit: defaultUnit,
   purchasedDate: "", expiryDate: "", suppliers: [] as SupplierFormRow[], notes: "",
 });
 
@@ -190,6 +190,13 @@ function InventoryForm({ form, setForm, isEdit = false, isPending, onSubmit, onC
             <SelectContent>{MALT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
           </Select>
         )}
+        {form.type === "hop" && (
+          <Input
+            type="number" min="0" max="100" step="0.1" inputMode="decimal" className="text-sm col-span-2"
+            placeholder="Alpha acid % (from the packet, for IBU)" aria-label="Alpha acid %"
+            value={form.alphaAcid} onChange={(e) => setForm({ ...form, alphaAcid: e.target.value })}
+          />
+        )}
         <div><label className="text-xs text-muted-foreground mb-1 block">Purchased</label><Input type="date" value={form.purchasedDate} onChange={(e) => setForm({ ...form, purchasedDate: e.target.value })} className="text-sm" /></div>
         <div><label className="text-xs text-muted-foreground mb-1 block">Expiry</label><Input type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} className="text-sm" /></div>
         <SupplierEditor rows={form.suppliers} unit={form.unit} onChange={(suppliers) => setForm({ ...form, suppliers })} />
@@ -243,6 +250,7 @@ export default function Inventory() {
         name: form.name,
         type: form.type as any,
         maltType: (form.type === "malt" && form.maltType) ? form.maltType as any : undefined,
+        alphaAcid: alphaAcidField(form.type, form.alphaAcid) ?? undefined,
         amount: Number(form.amount),
         unit: form.unit,
         purchasedDate: form.purchasedDate || undefined,
@@ -261,6 +269,7 @@ export default function Inventory() {
         name: form.name,
         type: form.type as any,
         maltType: (form.type === "malt" && form.maltType) ? form.maltType as any : null,
+        alphaAcid: alphaAcidField(form.type, form.alphaAcid),
         amount: Number(form.amount),
         unit: form.unit,
         purchasedDate: textOrNull(form.purchasedDate),
@@ -274,6 +283,7 @@ export default function Inventory() {
   const startEdit = (item: any) => {
     setForm({
       name: item.name, type: item.type, maltType: item.maltType ?? "",
+      alphaAcid: item.alphaAcid != null ? String(item.alphaAcid) : "",
       amount: String(item.amount), unit: item.unit,
       purchasedDate: item.purchasedDate ?? "", expiryDate: item.expiryDate ?? "",
       suppliers: toSupplierForm(item.suppliers ?? []), notes: item.notes ?? "",
@@ -353,6 +363,11 @@ export default function Inventory() {
                       {item.type === "malt" && maltTypeLabel(item.maltType) && (
                         <span className="text-xs px-1.5 py-0.5 rounded border font-medium shrink-0 bg-amber-50 text-amber-700 border-amber-300">
                           {maltTypeLabel(item.maltType)}
+                        </span>
+                      )}
+                      {alphaAcidLabel(item) && (
+                        <span className="text-xs px-1.5 py-0.5 rounded border font-medium shrink-0 bg-green-50 text-green-700 border-green-300">
+                          {alphaAcidLabel(item)}
                         </span>
                       )}
                       {isExpired(item.expiryDate) && <span className="text-xs text-destructive font-medium">Expired</span>}

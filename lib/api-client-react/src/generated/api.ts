@@ -83,6 +83,7 @@ import type {
   GetSystemHealthHistoryParams,
   GetUpcomingBrewsParams,
   HaStatusResponse,
+  HaTaps,
   HealthStatus,
   HttpsEnableBody,
   HttpsJobStarted,
@@ -171,10 +172,6 @@ import type {
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -8717,6 +8714,7 @@ export const getDeleteLocalBackupUrl = (filename: string) => {
 
 /**
  * @summary Delete a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export const deleteLocalBackup = async (
   filename: string,
@@ -8774,7 +8772,10 @@ export type DeleteLocalBackupMutationResult = NonNullable<
 >;
 
 export type DeleteLocalBackupMutationError = ErrorType<ErrorResponse>;
-export type DeleteLocalBackupMutationVariables = { filename: string };
+export type DeleteLocalBackupMutationVariables = {
+  /** A .sql file name in the local backup folder. */
+  filename: string;
+};
 
 /** @summary Delete a local backup file */
 export const useDeleteLocalBackup = <
@@ -8804,6 +8805,7 @@ export const getRestoreLocalBackupUrl = (filename: string) => {
 /**
  * Destructive. Drops the current data and replays the dump in one transaction.
  * @summary Replace the database with a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export const restoreLocalBackup = async (
   filename: string,
@@ -8861,7 +8863,10 @@ export type RestoreLocalBackupMutationResult = NonNullable<
 >;
 
 export type RestoreLocalBackupMutationError = ErrorType<ErrorResponse>;
-export type RestoreLocalBackupMutationVariables = { filename: string };
+export type RestoreLocalBackupMutationVariables = {
+  /** A .sql file name in the local backup folder. */
+  filename: string;
+};
 
 /**
  * Destructive. Drops the current data and replays the dump in one transaction.
@@ -9066,6 +9071,7 @@ export const getDownloadLocalBackupUrl = (filename: string) => {
 /**
  * Opened as a link so the browser saves the file.
  * @summary Download a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export const downloadLocalBackup = async (
   filename: string,
@@ -9125,6 +9131,7 @@ export type DownloadLocalBackupQueryError = ErrorType<ErrorResponse>;
 /**
  * Opened as a link so the browser saves the file.
  * @summary Download a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export function useDownloadLocalBackup<
   TData = Awaited<ReturnType<typeof downloadLocalBackup>>,
@@ -12134,6 +12141,74 @@ export function useGetHaStatus<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetHaStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetHaTapsUrl = () => {
+  return `/api/ha/taps`;
+};
+
+/**
+ * Every tap in order, with the beer on it or null for an empty tap. Open without a token, like /ha/status, and says no more than the Kegerator Mode board does.
+ * @summary Home Assistant friendly tap list — what's on each tap
+ */
+export const getHaTaps = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<HaTaps> => {
+  return customFetch<HaTaps>(getGetHaTapsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetHaTapsQueryKey = () => {
+  return [`/api/ha/taps`] as const;
+};
+
+export const getGetHaTapsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getHaTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getHaTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetHaTapsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getHaTaps>>> = ({
+    signal,
+  }) => getHaTaps({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getHaTaps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetHaTapsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getHaTaps>>
+>;
+export type GetHaTapsQueryError = ErrorType<unknown>;
+
+/**
+ * Every tap in order, with the beer on it or null for an empty tap. Open without a token, like /ha/status, and says no more than the Kegerator Mode board does.
+ * @summary Home Assistant friendly tap list — what's on each tap
+ */
+export function useGetHaTaps<
+  TData = Awaited<ReturnType<typeof getHaTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getHaTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetHaTapsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

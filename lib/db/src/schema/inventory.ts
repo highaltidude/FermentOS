@@ -16,6 +16,8 @@ export const inventoryTable = pgTable("inventory", {
   name: text("name").notNull(),
   type: text("type", { enum: ingredientTypeEnum }).notNull(),
   maltType: text("malt_type", { enum: maltTypeEnum }),
+  // Hops only: alpha acid, as a percentage (12 = 12%).
+  alphaAcid: real("alpha_acid"),
   amount: real("amount").notNull(),
   unit: text("unit").notNull(),
   purchasedDate: date("purchased_date"),

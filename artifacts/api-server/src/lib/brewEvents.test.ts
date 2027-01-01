@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { brewEventFor, buildBrewEventPayload, sendsBrewEvent, type BrewEventSession } from "./brewEvents";
+import { brewEventFor, buildBrewEventPayload, sendsBrewEvent, sendsEvent, type BrewEventSession } from "./brewEvents";
 
 const session: BrewEventSession = {
   id: 7,
@@ -76,5 +76,24 @@ describe("sendsBrewEvent", () => {
     const completedOnly = { ...on, events: ["session_completed"] as const };
     expect(sendsBrewEvent(completedOnly, "conditioning")).toBe(false);
     expect(sendsBrewEvent(completedOnly, "packaged")).toBe(true);
+  });
+});
+
+describe("sendsEvent", () => {
+  const on = { enabled: true, url: "http://ha.local:8123/api/webhook/x", events: ["tap_changed"] as const };
+
+  it("sends tap changes only when they are selected", () => {
+    expect(sendsEvent(on, "tap_changed")).toBe(true);
+    expect(sendsEvent({ ...on, events: ["stage_changed", "session_completed"] }, "tap_changed")).toBe(false);
+  });
+
+  it("sends nothing while the webhook is off or has no address", () => {
+    expect(sendsEvent({ ...on, enabled: false }, "tap_changed")).toBe(false);
+    expect(sendsEvent({ ...on, url: "" }, "tap_changed")).toBe(false);
+  });
+
+  it("keeps stage events separate from tap events", () => {
+    expect(sendsBrewEvent(on, "conditioning")).toBe(false);
+    expect(sendsBrewEvent(on, "packaged")).toBe(false);
   });
 });

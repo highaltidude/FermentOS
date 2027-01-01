@@ -54,6 +54,7 @@ import { TempRangeFields } from "@/components/TempRangeFields";
 import { BrewTempControlCard } from "@/components/BrewTempControlCard";
 import { DryHopCard } from "@/components/DryHopCard";
 import { BrewWaterCard } from "@/components/BrewWaterCard";
+import { BrewCostCard } from "@/components/BatchCostCard";
 import { RecipeAsBrewedCard } from "@/components/RecipeAsBrewedCard";
 import { BrewSensorsCard } from "@/components/BrewSensorsCard";
 import { ReferenceSensorChart } from "@/components/ReferenceSensorChart";
@@ -854,6 +855,13 @@ export default function BrewSessionDetail() {
                   </div>
                 </div>
               </div>
+            </>
+          ),
+          cost: (
+            <>
+              {session.recipeId != null && (
+                <BrewCostCard recipeId={session.recipeId} recipeVariant={session.recipeVariant} batchSizeGallons={session.batchSizeGallons} />
+              )}
             </>
           ),
           recipeAsBrewed: (

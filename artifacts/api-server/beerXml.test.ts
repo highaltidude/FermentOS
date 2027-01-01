@@ -106,11 +106,11 @@ describe("parseBeerXml: an all-grain recipe", () => {
   });
 
   it("maps each hop use", () => {
-    expect(ing(d!, "Magnum")).toMatchObject({ amount: 0.5, unit: "oz", use: "boil", timingMinutes: 60, notes: "12% AA, pellet, first wort" });
+    expect(ing(d!, "Magnum")).toMatchObject({ amount: 0.5, unit: "oz", use: "boil", timingMinutes: 60, alphaAcid: 12, notes: "pellet, first wort" });
     expect(ing(d!, "Cascade")).toMatchObject({ use: "boil", timingMinutes: 10 });
     expect(ing(d!, "Citra")).toMatchObject({ use: "whirlpool", timingMinutes: 20 });
     // The day to add is the brewer's call; BeerXML only says how long.
-    expect(ing(d!, "Mosaic")).toMatchObject({ amount: 2, use: "dry_hop", timingMinutes: null, notes: "12% AA, 3 days in contact" });
+    expect(ing(d!, "Mosaic")).toMatchObject({ amount: 2, use: "dry_hop", timingMinutes: null, alphaAcid: 12, notes: "3 days in contact" });
   });
 
   it("reads misc additions and flags one with no amount", () => {

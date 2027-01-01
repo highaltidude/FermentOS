@@ -76,9 +76,10 @@ success "System packages updated"
 # ── Node.js ──────────────────────────────────
 step "Installing Node.js"
 # Node 20 is end-of-life, so re-running this on an older install upgrades it.
-# 22 is still supported and left alone; fresh installs get 24, matching CI and
+# 22.12 or newer (MIN_NODE in artifacts/api-server/src/lib/nodeVersion.ts) is
+# left alone; anything older, including an early 22, gets 24, matching CI and
 # the Docker image.
-if command -v node &>/dev/null && node -e "process.exit(parseInt(process.version.slice(1)) >= 22 ? 0 : 1)" 2>/dev/null; then
+if command -v node &>/dev/null && node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)" 2>/dev/null; then
   success "Node.js $(node --version) already installed"
 else
   info "Installing Node.js v24 via NodeSource..."

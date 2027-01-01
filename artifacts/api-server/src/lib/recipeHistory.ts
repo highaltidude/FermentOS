@@ -71,6 +71,7 @@ export function buildRecipeSnapshot(
       use: i.use,
       timingMinutes: i.timingMinutes,
       dryHopDay: i.dryHopDay,
+      alphaAcid: i.alphaAcid,
       notes: i.notes,
     })),
     steps: [...steps]
@@ -179,7 +180,8 @@ export function diffRecipeSnapshots(before: RecipeSnapshot, after: RecipeSnapsho
       was.amount !== now.amount ||
       was.unit.trim().toLowerCase() !== now.unit.trim().toLowerCase() ||
       blankToNull(was.timingMinutes) !== blankToNull(now.timingMinutes) ||
-      blankToNull(was.dryHopDay) !== blankToNull(now.dryHopDay)
+      blankToNull(was.dryHopDay) !== blankToNull(now.dryHopDay) ||
+      blankToNull(was.alphaAcid) !== blankToNull(now.alphaAcid)
     ) {
       changes.push({ kind: "ingredient_changed", ingredient: now, previousIngredient: was });
     }

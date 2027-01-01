@@ -78,6 +78,34 @@ export function boardBeer(session: BoardSession, recipe: PlannedBeer | null, tap
   };
 }
 
+/** A tap's beer as Home Assistant and the tap webhook get it: the board's, less the photo flag and tasting notes. */
+export type HaTapBeer = Omit<TapBeer, "hasPhoto" | "tastingNotes">;
+
+export interface HaTap {
+  position: number;
+  label: string | null;
+  beer: HaTapBeer | null;
+}
+
+export interface HaTaps {
+  total: number;
+  onTap: number;
+  taps: HaTap[];
+}
+
+export function haTapBeer(beer: TapBeer): HaTapBeer {
+  const { hasPhoto: _photo, tastingNotes: _notes, ...rest } = beer;
+  return rest;
+}
+
+/** /api/ha/taps: every tap in order, an empty one with a null beer, and how many are pouring. */
+export function haTaps(taps: readonly { position: number; label: string | null; beer: TapBeer | null }[]): HaTaps {
+  const list = [...taps]
+    .sort((a, b) => a.position - b.position)
+    .map((t) => ({ position: t.position, label: t.label, beer: t.beer ? haTapBeer(t.beer) : null }));
+  return { total: list.length, onTap: list.filter((t) => t.beer).length, taps: list };
+}
+
 /** One point on a brew's graph, temperature already in the display unit. */
 export interface BoardReading {
   at: string;

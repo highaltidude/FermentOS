@@ -39,6 +39,8 @@ export interface RecipeSnapshot {
     use: (typeof ingredientUseEnum)[number] | null;
     timingMinutes: number | null;
     dryHopDay: number | null;
+    /** Absent on batches recorded before hops kept their alpha acid. */
+    alphaAcid?: number | null;
     notes: string | null;
   }[];
   steps: {

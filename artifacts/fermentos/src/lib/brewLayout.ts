@@ -9,6 +9,7 @@ export const BREW_SECTION_INFO: Record<BrewLayoutSection, { label: string; descr
   dryHops: { label: "Dry hops", description: "Dry hop additions and when they're due" },
   tasting: { label: "Tasting & rating", description: "Photo, scorecard and tasting notes" },
   recipeAsBrewed: { label: "Recipe as brewed", description: "The recipe when the batch started, and changes since" },
+  cost: { label: "Cost", description: "What the batch's ingredients cost at today's prices" },
   stageHistory: { label: "Stage history", description: "When the batch moved between stages" },
   tempControl: { label: "Temperature control", description: "Heating and cooling relays for this batch" },
   heatingCooling: { label: "Heating & cooling", description: "How long the relays ran, by hour or day" },

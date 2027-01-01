@@ -138,7 +138,7 @@ function hop(h: Node, boilMinutes: number | null, units: BeerXmlUnits): Built {
   const time = num(h, "TIME");
   const notes: string[] = [];
   const alpha = num(h, "ALPHA");
-  if (alpha != null) notes.push(`${alpha}% AA`);
+  const alphaAcid = alpha != null && alpha > 0 && alpha <= 100 ? alpha : null;
   const form = text(h, "FORM");
   if (form) notes.push(form.toLowerCase());
 
@@ -174,6 +174,7 @@ function hop(h: Node, boilMinutes: number | null, units: BeerXmlUnits): Built {
     unit: amt?.unit ?? null,
     use: mapped,
     timingMinutes: timing,
+    alphaAcid,
     notes: notes.length > 0 ? notes.join(", ") : null,
     firstWort: use === "first wort",
     contactDays,

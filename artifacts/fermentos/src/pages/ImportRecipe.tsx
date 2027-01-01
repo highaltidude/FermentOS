@@ -25,7 +25,7 @@ import { VariantChips, VariantSwitcher } from "@/components/VariantChips";
 import { useToast } from "@/hooks/use-toast";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { apiErrorMessage } from "@/lib/inventoryShortage";
-import { INGREDIENT_TYPES, INGREDIENT_USES, hasTimingField, timingFields, timingPlaceholder } from "@/lib/ingredients";
+import { INGREDIENT_TYPES, INGREDIENT_USES, hasTimingField, timingFields, timingPlaceholder, alphaAcidField } from "@/lib/ingredients";
 import { appliesToVariant, VARIANT_LABELS, variantListLabel } from "@/lib/recipeVariants";
 
 // Match the server's limits, so an oversized file is caught before it uploads.
@@ -42,6 +42,8 @@ interface Row {
   unit: string;
   use: string;
   timingMinutes: string;
+  /** Hops only: alpha acid %. BeerXML gives it; kit sheets don't. */
+  alphaAcid: string;
   notes: string;
   variants: RecipeVariant[] | null;
   /** The line this was read from, shown so a misread is easy to spot. */
@@ -170,6 +172,7 @@ export default function ImportRecipe() {
       unit: ing.unit ?? "",
       use: ing.use ?? "",
       timingMinutes: ing.timingMinutes != null ? String(ing.timingMinutes) : "",
+      alphaAcid: ing.alphaAcid != null ? String(ing.alphaAcid) : "",
       notes: ing.notes ?? "",
       variants: ing.variants,
       sourceText: ing.sourceText || null,
@@ -249,7 +252,7 @@ export default function ImportRecipe() {
       if (value === NO_YEAST || !chosen) return rest;
       return [...rest, {
         key: nextKey.current++, name: yeastLabel(chosen), type: "yeast", amount: "1", unit: "pkg",
-        use: "primary", timingMinutes: "", notes: "", variants: null, sourceText: null, yeastPick: true,
+        use: "primary", timingMinutes: "", alphaAcid: "", notes: "", variants: null, sourceText: null, yeastPick: true,
       }];
     });
   };
@@ -303,6 +306,7 @@ export default function ImportRecipe() {
           unit: r.unit.trim(),
           use: (r.use || undefined) as IngredientUse | undefined,
           ...timingFields(r.use, r.timingMinutes),
+          alphaAcid: alphaAcidField(r.type, r.alphaAcid) ?? undefined,
           notes: r.notes || undefined,
           variants: r.variants,
         })),
@@ -517,7 +521,10 @@ export default function ImportRecipe() {
                   className="flex-1 min-w-0"
                   value={row.name}
                   onChange={(v) => updateRow(row.key, { name: v })}
-                  onSelect={(item) => updateRow(row.key, { name: item.name, type: item.type, ...(row.unit ? {} : { unit: item.unit }) })}
+                  onSelect={(item) => updateRow(row.key, {
+                    name: item.name, type: item.type, ...(row.unit ? {} : { unit: item.unit }),
+                    ...(item.type === "hop" && item.alphaAcid != null && !row.alphaAcid ? { alphaAcid: String(item.alphaAcid) } : {}),
+                  })}
                   suggestions={inventoryItems}
                 />
                 <button type="button" onClick={() => removeRow(row.key)} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors p-1" aria-label={`Remove ${row.name}`}>
@@ -541,6 +548,13 @@ export default function ImportRecipe() {
                   className="text-sm" type="number" min="0" step="1" inputMode="numeric"
                   placeholder={timingPlaceholder(row.use)}
                   value={row.timingMinutes} onChange={(e) => updateRow(row.key, { timingMinutes: e.target.value })}
+                />
+              )}
+              {row.type === "hop" && (
+                <Input
+                  className="text-sm" type="number" min="0" max="100" step="0.1" inputMode="decimal"
+                  placeholder="Alpha acid % (optional, for IBU)" aria-label="Alpha acid %"
+                  value={row.alphaAcid} onChange={(e) => updateRow(row.key, { alphaAcid: e.target.value })}
                 />
               )}
               <Input className="text-sm" placeholder="Notes (optional)" value={row.notes} onChange={(e) => updateRow(row.key, { notes: e.target.value })} />

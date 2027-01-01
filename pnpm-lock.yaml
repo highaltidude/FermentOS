@@ -232,9 +232,6 @@ importers:
 
   artifacts/fermentos:
     dependencies:
-      '@rollup/rollup-linux-arm64-gnu':
-        specifier: ^4.68.8
-        version: 4.68.8
       '@tailwindcss/oxide-linux-arm64-gnu':
         specifier: ^4.3.5
         version: 4.3.5
@@ -1083,12 +1080,6 @@ packages:
 
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
-
-  '@rollup/rollup-linux-arm64-gnu@4.68.8':
-    resolution: {integrity: sha512-lPPStmynSHvwWpSrAsuemPFB+EWFObXjwz44EK4Hph47U6SBAk1Kehq5MkI7i8EYVjrXddaAV7YkJH8mX8QSZQ==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
 
   '@scalar/helpers@0.16.4':
     resolution: {integrity: sha512-9eILWzUcAkHEuYMMvijpSIy69t+Vkq+NudLB/7lgARFTWqXfQpIxW1L3VH7ogKyRie5+E4CNZ3PSvlw6IIfLGw==}
@@ -3464,8 +3455,6 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.0.1': {}
-
-  '@rollup/rollup-linux-arm64-gnu@4.68.8': {}
 
   '@scalar/helpers@0.16.4': {}
 

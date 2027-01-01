@@ -40,7 +40,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import { numberOrNull, textOrNull } from "@/lib/formValues";
 import { formatDate, todayLocalDate } from "@/lib/format";
-import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, TIMED_USES, DRY_HOP, hasTimingField, timingFields, timingValue, timingPlaceholder, INGREDIENT_TYPE_COLORS } from "@/lib/ingredients";
+import { INGREDIENT_TYPES, INGREDIENT_USES, STEP_PHASES, TIMED_USES, DRY_HOP, hasTimingField, timingFields, timingValue, timingPlaceholder, alphaAcidField, alphaAcidLabel, INGREDIENT_TYPE_COLORS } from "@/lib/ingredients";
 import { useFermentTempUnit } from "@/hooks/useFermentTempUnit";
 import { ScoreBadge } from "@/components/ui/score-picker";
 import { StyleSelect } from "@/components/StyleSelect";
@@ -387,6 +387,7 @@ function IngredientForm({ recipeId, ingredient, recipeVariants, preset, onDone }
   const [unit, setUnit] = useState(ingredient?.unit ?? preset?.unit ?? "lbs");
   const [use, setUse] = useState<string>(ingredient?.use ?? preset?.use ?? "");
   const [timingMinutes, setTimingMinutes] = useState(ingredient ? timingValue(ingredient) : "");
+  const [alphaAcid, setAlphaAcid] = useState(ingredient?.alphaAcid != null ? String(ingredient.alphaAcid) : "");
   const [notes, setNotes] = useState(ingredient?.notes ?? "");
   const [variants, setVariants] = useState<RecipeVariant[] | null>(ingredient?.variants ?? null);
   const qc = useQueryClient();
@@ -429,6 +430,7 @@ function IngredientForm({ recipeId, ingredient, recipeVariants, preset, onDone }
         data: {
           name, type: type as IngredientType, amount: Number(amount), unit, use: (use || null) as IngredientUse | null,
           ...timingFields(use, timingMinutes),
+          alphaAcid: alphaAcidField(type, alphaAcid),
           notes: notes || null,
           variants,
         },
@@ -440,6 +442,7 @@ function IngredientForm({ recipeId, ingredient, recipeVariants, preset, onDone }
       data: {
         name, type: type as IngredientType, amount: Number(amount), unit, use: (use || undefined) as IngredientUse | undefined,
         ...timingFields(use, timingMinutes),
+        alphaAcid: alphaAcidField(type, alphaAcid) ?? undefined,
         notes: notes || undefined,
         variants,
       },
@@ -452,7 +455,10 @@ function IngredientForm({ recipeId, ingredient, recipeVariants, preset, onDone }
         <IngredientNameCombobox
           value={name}
           onChange={setName}
-          onSelect={(item) => { setName(item.name); setType(item.type); setUnit(item.unit); }}
+          onSelect={(item) => {
+            setName(item.name); setType(item.type); setUnit(item.unit);
+            if (item.type === "hop" && item.alphaAcid != null) setAlphaAcid(String(item.alphaAcid));
+          }}
           suggestions={inventoryItems}
         />
         <div className="flex gap-2">
@@ -479,6 +485,13 @@ function IngredientForm({ recipeId, ingredient, recipeVariants, preset, onDone }
           type="number" min="0" step="1" inputMode="numeric" className="text-sm"
           placeholder={timingPlaceholder(use)}
           value={timingMinutes} onChange={(e) => setTimingMinutes(e.target.value)}
+        />
+      )}
+      {type === "hop" && (
+        <Input
+          type="number" min="0" max="100" step="0.1" inputMode="decimal" className="text-sm"
+          placeholder="Alpha acid % (optional, for IBU)" aria-label="Alpha acid %"
+          value={alphaAcid} onChange={(e) => setAlphaAcid(e.target.value)}
         />
       )}
       <Input placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} className="text-sm" />
@@ -510,6 +523,7 @@ function IngredientRow({ recipeId, ing, recipeVariants, onDelete }: {
       <div className="flex-1 min-w-0">
         <span className="font-medium">{ing.name}</span>
         <span className="text-muted-foreground ml-2">{ing.amount} {ing.unit}</span>
+        {alphaAcidLabel(ing) && <span className="text-muted-foreground ml-1">• {alphaAcidLabel(ing)}</span>}
         {ing.use && <span className="text-muted-foreground ml-1">• {ing.use.replace("_", " ")}</span>}
         {ing.use && TIMED_USES.includes(ing.use) ? (
           <IngredientTiming recipeId={recipeId} ingredientId={ing.id} use={ing.use} timingMinutes={ing.timingMinutes} />

@@ -77,7 +77,7 @@ install to a tracked first batch.
 - **Tasting and rating** — Score a finished batch on appearance and aroma, flavor and balance, and mouthfeel and carbonation (1–5 each) plus an overall 1–10, tag off-flavors, note whether you would brew it again, and attach a photo. Scores roll up to an average on the recipe, so each recipe carries the record of every batch brewed from it
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
-- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
+- **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates, and the alpha acid of each hop. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
 - **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour with optional rising bubbles, your tasting notes and photo. Choose a plain, English pub or modern look, and optionally show what's fermenting alongside, with its temperature and gravity graph. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
 - **Brewhouse profiles** — Save your setup on the Equipment page: batch volume into the fermenter, brewhouse efficiency, boil off per hour, trub/chiller loss and boil time. Keep several (say, a stovetop kettle and an outdoor rig) with one as the default. New recipes take their batch size and efficiency from it, and the recipe page shows the pre-boil and post-boil volumes and starts the water calculator at the pre-boil volume
@@ -261,6 +261,8 @@ most others export. You check it on the same screen before anything is saved.
   **Fermenting**, **Conditioning** and **Packaged**.
 - Dry hops come in without a day: BeerXML records how long they stay in, not
   when they go in, so set the day of conditioning yourself.
+- Each hop's alpha acid comes in as its **Alpha acid %**. Kit sheets don't print
+  it, so add it to a kit's hops from the packets if you want IBU worked out.
 - Water profiles and equipment are not imported; the water profile's name is
   kept in the notes.
 
@@ -296,7 +298,8 @@ no reminder.
 **3. Stock your ingredients** *(optional)*
 
 **Ingredients** is where malts, hops, yeast, and adjuncts live, with quantities
-and expiry dates. Each item can list several suppliers with their price per
+and expiry dates. A hop can carry its **alpha acid %** from the packet, for
+working out IBU. Each item can list several suppliers with their price per
 unit. Star the one you usually buy from and it shows on the item's row;
 otherwise the cheapest is shown. You can skip this entirely and come back to it.
 
@@ -1809,6 +1812,7 @@ nullable) links the brewhouse profile the recipe is built for.
   "unit": "oz",
   "use": "boil",
   "timingMinutes": 60,
+  "alphaAcid": 5.5,
   "notes": "Optional"
 }
 ```
@@ -1824,8 +1828,11 @@ A `dry_hop` ingredient takes `"dryHopDay": 3` instead of `timingMinutes`: the da
 of conditioning it goes in, where 0 is the day the batch enters Conditioning. It
 drives the dry hop reminders.
 
+`alphaAcid` is a hop's alpha acid as a percentage (`5.5` means 5.5%), from 0 to
+100, or `null` when not known.
+
 `PUT /api/ingredients/:id` accepts the same fields, all optional; send `null` to
-clear `use`, `timingMinutes`, `dryHopDay`, `notes` or `variants`.
+clear `use`, `timingMinutes`, `dryHopDay`, `alphaAcid`, `notes` or `variants`.
 
 Ingredients are returned in the order they were added.
 
@@ -1921,8 +1928,8 @@ curl -X POST http://localhost:8080/api/recipes/import/beerxml/parse \
 ```
 It returns `{ "recipes": [...] }`, one draft per recipe in the file, in the
 same shape as a kit-sheet draft with `source` set to `beerxml`. A BeerXML draft
-also has `style`, `finalGravity`, `efficiencyPercent`, `hints.fermentTempIdealF`
-and `steps` (mash steps, the boil and its timed additions, whirlpool and dry hops, ready to post as `steps`). Amounts are in
+also has `style`, `finalGravity`, `efficiencyPercent`, `hints.fermentTempIdealF`,
+`alphaAcid` on each hop that gives one, and `steps` (mash steps, the boil and its timed additions, whirlpool and dry hops, ready to post as `steps`). Amounts are in
 the server's unit system. `422` has a `code` of `not_xml`, `unreadable_xml`
 (malformed or cut short) or `no_recipes`.
 
@@ -2122,6 +2129,7 @@ session as `dryHopAddedIds`.
   "purchasedDate": "2024-03-01",
   "expiryDate": "2025-03-01",
   "maltType": null,
+  "alphaAcid": 5.5,
   "suppliers": [
     { "name": "MoreBeer", "price": 1.56, "url": "https://www.morebeer.com", "preferred": true },
     { "name": "Northern Brewer", "price": 1.75, "url": null, "preferred": false }
@@ -2131,6 +2139,7 @@ session as `dryHopAddedIds`.
 ```
 `type`: `malt` | `hop` | `yeast` | `adjunct` | `water_agent` | `other`
 `maltType`: `lme` | `dme` | `all_grain` | `null`
+`alphaAcid`: a hop's alpha acid as a percentage, or `null`
 `suppliers`: optional list of places to buy the item. `name` is required, `price` is per unit of the item's `unit` (nullable), `url` is optional, and at most one supplier can be `preferred` (if several are flagged, the first one wins). On `PUT`, sending `suppliers` replaces the whole list. Items carry `suppliers` in place of the single `supplier` and `cost` fields used before 1.10.
 
 ---

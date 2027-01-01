@@ -34,6 +34,8 @@ export type KitSheetDraftIngredient = {
   unit: string | null;
   use: KitIngredientUse | null;
   timingMinutes: number | null;
+  /** Hops only, from BeerXML. Kit sheets don't print it. */
+  alphaAcid?: number | null;
   notes: string | null;
   variants: RecipeVariant[] | null;
   sourceText: string;

@@ -1282,6 +1282,13 @@ export interface RecipeIngredient {
    * @nullable
    */
   dryHopDay?: number | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes?: string | null;
   /**
@@ -1367,6 +1374,11 @@ export interface RecipeSnapshotIngredient {
   timingMinutes: number | null;
   /** @nullable */
   dryHopDay: number | null;
+  /**
+   * Absent on batches recorded before hops kept their alpha acid.
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes: string | null;
 }
@@ -1666,6 +1678,13 @@ export interface CreateRecipeIngredientBody {
    * @nullable
    */
   dryHopDay?: number | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes?: string | null;
   /**
@@ -1689,6 +1708,13 @@ export interface UpdateRecipeIngredientBody {
    * @nullable
    */
   dryHopDay?: number | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes?: string | null;
   /**
@@ -1750,6 +1776,13 @@ export interface KitSheetDraftIngredient {
   use: IngredientUse | null;
   /** @nullable */
   timingMinutes: number | null;
+  /**
+   * Hops only, from BeerXML. Kit sheets do not state it.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   /** @nullable */
   notes: string | null;
   /** @nullable */
@@ -2706,6 +2739,13 @@ export interface InventoryItem {
   name: string;
   type: IngredientType;
   maltType?: MaltType | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   amount: number;
   unit: string;
   /** @nullable */
@@ -2723,6 +2763,13 @@ export interface CreateInventoryItemBody {
   name: string;
   type: IngredientType;
   maltType?: MaltType | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   amount: number;
   unit: string;
   /** @nullable */
@@ -2738,6 +2785,13 @@ export interface UpdateInventoryItemBody {
   name?: string;
   type?: IngredientType;
   maltType?: MaltType | null;
+  /**
+   * Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.
+   * @minimum 0
+   * @maximum 100
+   * @nullable
+   */
+  alphaAcid?: number | null;
   amount?: number;
   unit?: string;
   /** @nullable */

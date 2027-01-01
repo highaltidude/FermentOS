@@ -62,7 +62,8 @@ export function ingredientDetail(i: RecipeSnapshotIngredient): string {
   const timing = i.use === DRY_HOP
     ? (i.dryHopDay != null ? `day ${i.dryHopDay}` : null)
     : (i.timingMinutes != null ? `${i.timingMinutes} min` : null);
-  return [`${i.amount} ${i.unit}`, [useLabel(i.use), timing].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+  const alpha = i.type === "hop" && i.alphaAcid != null ? `${i.alphaAcid}% AA` : null;
+  return [`${i.amount} ${i.unit}`, alpha, [useLabel(i.use), timing].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 }
 
 function stepLabel(s: RecipeSnapshotStep): string {

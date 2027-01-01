@@ -5267,6 +5267,10 @@ components:
         dryHopDay:
           type: integer
           nullable: true
+        alphaAcid:
+          type: number
+          nullable: true
+          description: Absent on batches recorded before hops kept their alpha acid.
         notes:
           type: string
           nullable: true
@@ -5724,6 +5728,14 @@ components:
           description: >-
             Dry hops only. Days after the batch enters conditioning to add it,
             0 being the day conditioning starts. Drives the dry hop reminder.
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: >-
+            Hops only. Alpha acid as a percentage (12 means 12%). Null when
+            not known.
         notes:
           type: string
           nullable: true
@@ -5759,6 +5771,14 @@ components:
           description: >-
             Dry hops only. Days after the batch enters conditioning to add it,
             0 being the day conditioning starts. Drives the dry hop reminder.
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: >-
+            Hops only. Alpha acid as a percentage (12 means 12%). Null when
+            not known.
         notes:
           type: string
           nullable: true
@@ -5794,6 +5814,14 @@ components:
           description: >-
             Dry hops only. Days after the batch enters conditioning to add it,
             0 being the day conditioning starts. Drives the dry hop reminder.
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: >-
+            Hops only. Alpha acid as a percentage (12 means 12%). Null when
+            not known.
         notes:
           type: string
           nullable: true
@@ -5873,6 +5901,12 @@ components:
         timingMinutes:
           type: integer
           nullable: true
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: Hops only, from BeerXML. Kit sheets do not state it.
         notes:
           type: string
           nullable: true
@@ -7101,6 +7135,14 @@ components:
         maltType:
           $ref: "#/components/schemas/MaltType"
           nullable: true
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: >-
+            Hops only. Alpha acid as a percentage (12 means 12%). Null when
+            not known.
         amount:
           type: number
         unit:
@@ -7138,6 +7180,14 @@ components:
         maltType:
           $ref: "#/components/schemas/MaltType"
           nullable: true
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: >-
+            Hops only. Alpha acid as a percentage (12 means 12%). Null when
+            not known.
         amount:
           type: number
         unit:
@@ -7169,6 +7219,14 @@ components:
         maltType:
           $ref: "#/components/schemas/MaltType"
           nullable: true
+        alphaAcid:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: >-
+            Hops only. Alpha acid as a percentage (12 means 12%). Null when
+            not known.
         amount:
           type: number
         unit:

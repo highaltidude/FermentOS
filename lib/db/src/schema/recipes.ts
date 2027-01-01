@@ -80,6 +80,9 @@ export const recipeIngredientsTable = pgTable("recipe_ingredients", {
   // Dry hops only: days after the batch enters conditioning (0 = that day).
   // Drives the repeating "time to dry hop" alert.
   dryHopDay: integer("dry_hop_day"),
+  // Hops only: alpha acid, as a percentage (12 = 12%). Null = not known, in
+  // which case IBU falls back to an inventory lot of the same hop.
+  alphaAcid: real("alpha_acid"),
   notes: text("notes"),
   // Which of the recipe's versions this ingredient belongs to. Null = all.
   variants: text("variants", { enum: recipeVariantEnum }).array(),

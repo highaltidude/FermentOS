@@ -1399,6 +1399,9 @@ export const importRecipeBodyRecipeWaterOneVolumeLitresMax = 2000;
 
 export const importRecipeBodyIngredientsItemDryHopDayMin = 0;
 
+export const importRecipeBodyIngredientsItemAlphaAcidMin = 0;
+export const importRecipeBodyIngredientsItemAlphaAcidMax = 100;
+
 export const ImportRecipeBody = zod.object({
   recipe: zod.object({
     name: zod.string(),
@@ -1607,6 +1610,14 @@ export const ImportRecipeBody = zod.object({
         .nullish()
         .describe(
           "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
+        ),
+      alphaAcid: zod
+        .number()
+        .min(importRecipeBodyIngredientsItemAlphaAcidMin)
+        .max(importRecipeBodyIngredientsItemAlphaAcidMax)
+        .nullish()
+        .describe(
+          "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
         ),
       notes: zod.string().nullish(),
       variants: zod
@@ -1868,6 +1879,9 @@ export const ImportRecipeResponse = zod.object({
  * Send the PDF as the raw request body. The supplier is worked out from the sheet. Nothing is saved: the draft is returned for review and then posted to /recipes/import.
  * @summary Read a MoreBeer or Northern Brewer kit-sheet PDF into a recipe draft
  */
+export const parseKitSheetResponseIngredientsItemAlphaAcidMin = 0;
+export const parseKitSheetResponseIngredientsItemAlphaAcidMax = 100;
+
 export const ParseKitSheetResponse = zod.object({
   source: zod.enum(["morebeer", "northern_brewer", "beerxml"]),
   name: zod.string(),
@@ -1993,6 +2007,12 @@ export const ParseKitSheetResponse = zod.object({
           zod.null(),
         ]),
         timingMinutes: zod.int().nullable(),
+        alphaAcid: zod
+          .number()
+          .min(parseKitSheetResponseIngredientsItemAlphaAcidMin)
+          .max(parseKitSheetResponseIngredientsItemAlphaAcidMax)
+          .nullish()
+          .describe("Hops only, from BeerXML. Kit sheets do not state it."),
         notes: zod.string().nullable(),
         variants: zod
           .array(
@@ -2035,6 +2055,9 @@ export const ParseKitSheetResponse = zod.object({
  * Send the PDF as the raw request body. Nothing is saved: the draft is returned for review and then posted to /recipes/import.
  * @summary Read a MoreBeer kit-sheet PDF into a recipe draft
  */
+export const parseMorebeerKitSheetResponseIngredientsItemAlphaAcidMin = 0;
+export const parseMorebeerKitSheetResponseIngredientsItemAlphaAcidMax = 100;
+
 export const ParseMorebeerKitSheetResponse = zod.object({
   source: zod.enum(["morebeer", "northern_brewer", "beerxml"]),
   name: zod.string(),
@@ -2160,6 +2183,12 @@ export const ParseMorebeerKitSheetResponse = zod.object({
           zod.null(),
         ]),
         timingMinutes: zod.int().nullable(),
+        alphaAcid: zod
+          .number()
+          .min(parseMorebeerKitSheetResponseIngredientsItemAlphaAcidMin)
+          .max(parseMorebeerKitSheetResponseIngredientsItemAlphaAcidMax)
+          .nullish()
+          .describe("Hops only, from BeerXML. Kit sheets do not state it."),
         notes: zod.string().nullable(),
         variants: zod
           .array(
@@ -2202,6 +2231,9 @@ export const ParseMorebeerKitSheetResponse = zod.object({
  * Send the BeerXML 1.0 file as the raw request body. A file can hold several recipes; each comes back as its own draft, in the order the file lists them. Amounts are converted to the configured unit system. Nothing is saved: the chosen draft is reviewed and then posted to /recipes/import.
  * @summary Read a BeerXML file into recipe drafts
  */
+export const parseBeerXmlResponseRecipesItemIngredientsItemAlphaAcidMin = 0;
+export const parseBeerXmlResponseRecipesItemIngredientsItemAlphaAcidMax = 100;
+
 export const ParseBeerXmlResponse = zod.object({
   recipes: zod.array(
     zod.object({
@@ -2333,6 +2365,12 @@ export const ParseBeerXmlResponse = zod.object({
               zod.null(),
             ]),
             timingMinutes: zod.int().nullable(),
+            alphaAcid: zod
+              .number()
+              .min(parseBeerXmlResponseRecipesItemIngredientsItemAlphaAcidMin)
+              .max(parseBeerXmlResponseRecipesItemIngredientsItemAlphaAcidMax)
+              .nullish()
+              .describe("Hops only, from BeerXML. Kit sheets do not state it."),
             notes: zod.string().nullable(),
             variants: zod
               .array(
@@ -2424,6 +2462,9 @@ export const getRecipeResponseOneWaterOneVolumeLitresExclusiveMin = 0;
 export const getRecipeResponseOneWaterOneVolumeLitresMax = 2000;
 
 export const getRecipeResponseTwoIngredientsItemDryHopDayMin = 0;
+
+export const getRecipeResponseTwoIngredientsItemAlphaAcidMin = 0;
+export const getRecipeResponseTwoIngredientsItemAlphaAcidMax = 100;
 
 export const GetRecipeResponse = zod
   .object({
@@ -2642,6 +2683,14 @@ export const GetRecipeResponse = zod
             .nullish()
             .describe(
               "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
+            ),
+          alphaAcid: zod
+            .number()
+            .min(getRecipeResponseTwoIngredientsItemAlphaAcidMin)
+            .max(getRecipeResponseTwoIngredientsItemAlphaAcidMax)
+            .nullish()
+            .describe(
+              "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
             ),
           notes: zod.string().nullish(),
           variants: zod
@@ -3454,6 +3503,12 @@ export const GetRecipeHistoryResponse = zod.object({
                     ]),
                     timingMinutes: zod.int().nullable(),
                     dryHopDay: zod.int().nullable(),
+                    alphaAcid: zod
+                      .number()
+                      .nullish()
+                      .describe(
+                        "Absent on batches recorded before hops kept their alpha acid.",
+                      ),
                     notes: zod.string().nullable(),
                   })
                   .optional(),
@@ -3486,6 +3541,12 @@ export const GetRecipeHistoryResponse = zod.object({
                     ]),
                     timingMinutes: zod.int().nullable(),
                     dryHopDay: zod.int().nullable(),
+                    alphaAcid: zod
+                      .number()
+                      .nullish()
+                      .describe(
+                        "Absent on batches recorded before hops kept their alpha acid.",
+                      ),
                     notes: zod.string().nullable(),
                   })
                   .optional(),
@@ -3587,6 +3648,12 @@ export const GetRecipeHistoryResponse = zod.object({
               ]),
               timingMinutes: zod.int().nullable(),
               dryHopDay: zod.int().nullable(),
+              alphaAcid: zod
+                .number()
+                .nullish()
+                .describe(
+                  "Absent on batches recorded before hops kept their alpha acid.",
+                ),
               notes: zod.string().nullable(),
             })
             .optional(),
@@ -3619,6 +3686,12 @@ export const GetRecipeHistoryResponse = zod.object({
               ]),
               timingMinutes: zod.int().nullable(),
               dryHopDay: zod.int().nullable(),
+              alphaAcid: zod
+                .number()
+                .nullish()
+                .describe(
+                  "Absent on batches recorded before hops kept their alpha acid.",
+                ),
               notes: zod.string().nullable(),
             })
             .optional(),
@@ -3678,6 +3751,9 @@ export const ListRecipeIngredientsParams = zod.object({
 
 export const listRecipeIngredientsResponseDryHopDayMin = 0;
 
+export const listRecipeIngredientsResponseAlphaAcidMin = 0;
+export const listRecipeIngredientsResponseAlphaAcidMax = 100;
+
 export const ListRecipeIngredientsResponseItem = zod.object({
   id: zod.int(),
   recipeId: zod.int(),
@@ -3709,6 +3785,14 @@ export const ListRecipeIngredientsResponseItem = zod.object({
     .describe(
       "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
     ),
+  alphaAcid: zod
+    .number()
+    .min(listRecipeIngredientsResponseAlphaAcidMin)
+    .max(listRecipeIngredientsResponseAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   notes: zod.string().nullish(),
   variants: zod
     .array(
@@ -3733,6 +3817,9 @@ export const AddRecipeIngredientParams = zod.object({
 });
 
 export const addRecipeIngredientBodyDryHopDayMin = 0;
+
+export const addRecipeIngredientBodyAlphaAcidMin = 0;
+export const addRecipeIngredientBodyAlphaAcidMax = 100;
 
 export const AddRecipeIngredientBody = zod.object({
   name: zod.string(),
@@ -3763,6 +3850,14 @@ export const AddRecipeIngredientBody = zod.object({
     .describe(
       "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
     ),
+  alphaAcid: zod
+    .number()
+    .min(addRecipeIngredientBodyAlphaAcidMin)
+    .max(addRecipeIngredientBodyAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   notes: zod.string().nullish(),
   variants: zod
     .array(
@@ -3777,6 +3872,9 @@ export const AddRecipeIngredientBody = zod.object({
 });
 
 export const addRecipeIngredientResponseDryHopDayMin = 0;
+
+export const addRecipeIngredientResponseAlphaAcidMin = 0;
+export const addRecipeIngredientResponseAlphaAcidMax = 100;
 
 export const AddRecipeIngredientResponse = zod.object({
   id: zod.int(),
@@ -3809,6 +3907,14 @@ export const AddRecipeIngredientResponse = zod.object({
     .describe(
       "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
     ),
+  alphaAcid: zod
+    .number()
+    .min(addRecipeIngredientResponseAlphaAcidMin)
+    .max(addRecipeIngredientResponseAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   notes: zod.string().nullish(),
   variants: zod
     .array(
@@ -3830,6 +3936,9 @@ export const UpdateRecipeIngredientParams = zod.object({
 });
 
 export const updateRecipeIngredientBodyDryHopDayMin = 0;
+
+export const updateRecipeIngredientBodyAlphaAcidMin = 0;
+export const updateRecipeIngredientBodyAlphaAcidMax = 100;
 
 export const UpdateRecipeIngredientBody = zod.object({
   name: zod.string().optional(),
@@ -3862,6 +3971,14 @@ export const UpdateRecipeIngredientBody = zod.object({
     .describe(
       "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
     ),
+  alphaAcid: zod
+    .number()
+    .min(updateRecipeIngredientBodyAlphaAcidMin)
+    .max(updateRecipeIngredientBodyAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   notes: zod.string().nullish(),
   variants: zod
     .array(
@@ -3876,6 +3993,9 @@ export const UpdateRecipeIngredientBody = zod.object({
 });
 
 export const updateRecipeIngredientResponseDryHopDayMin = 0;
+
+export const updateRecipeIngredientResponseAlphaAcidMin = 0;
+export const updateRecipeIngredientResponseAlphaAcidMax = 100;
 
 export const UpdateRecipeIngredientResponse = zod.object({
   id: zod.int(),
@@ -3907,6 +4027,14 @@ export const UpdateRecipeIngredientResponse = zod.object({
     .nullish()
     .describe(
       "Dry hops only. Days after the batch enters conditioning to add it, 0 being the day conditioning starts. Drives the dry hop reminder.",
+    ),
+  alphaAcid: zod
+    .number()
+    .min(updateRecipeIngredientResponseAlphaAcidMin)
+    .max(updateRecipeIngredientResponseAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
     ),
   notes: zod.string().nullish(),
   variants: zod
@@ -5246,6 +5374,12 @@ export const GetBrewSessionRecipeSnapshotResponse = zod.object({
               ]),
               timingMinutes: zod.int().nullable(),
               dryHopDay: zod.int().nullable(),
+              alphaAcid: zod
+                .number()
+                .nullish()
+                .describe(
+                  "Absent on batches recorded before hops kept their alpha acid.",
+                ),
               notes: zod.string().nullable(),
             }),
           )
@@ -5324,6 +5458,12 @@ export const GetBrewSessionRecipeSnapshotResponse = zod.object({
               ]),
               timingMinutes: zod.int().nullable(),
               dryHopDay: zod.int().nullable(),
+              alphaAcid: zod
+                .number()
+                .nullish()
+                .describe(
+                  "Absent on batches recorded before hops kept their alpha acid.",
+                ),
               notes: zod.string().nullable(),
             })
             .optional(),
@@ -5356,6 +5496,12 @@ export const GetBrewSessionRecipeSnapshotResponse = zod.object({
               ]),
               timingMinutes: zod.int().nullable(),
               dryHopDay: zod.int().nullable(),
+              alphaAcid: zod
+                .number()
+                .nullish()
+                .describe(
+                  "Absent on batches recorded before hops kept their alpha acid.",
+                ),
               notes: zod.string().nullable(),
             })
             .optional(),
@@ -7142,6 +7288,9 @@ export const ListInventoryQueryParams = zod.object({
   search: zod.coerce.string().optional(),
 });
 
+export const listInventoryResponseAlphaAcidMin = 0;
+export const listInventoryResponseAlphaAcidMax = 100;
+
 export const listInventoryResponseSuppliersItemNameMin = 1;
 
 export const listInventoryResponseSuppliersItemPriceMin = 0;
@@ -7155,6 +7304,14 @@ export const ListInventoryResponseItem = zod.object({
   maltType: zod
     .union([zod.enum(["lme", "dme", "all_grain"]), zod.null()])
     .optional(),
+  alphaAcid: zod
+    .number()
+    .min(listInventoryResponseAlphaAcidMin)
+    .max(listInventoryResponseAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   amount: zod.number(),
   unit: zod.string(),
   purchasedDate: zod.iso.date().nullish(),
@@ -7185,6 +7342,9 @@ export const ListInventoryResponse = zod.array(ListInventoryResponseItem);
 /**
  * @summary Add an inventory item
  */
+export const createInventoryItemBodyAlphaAcidMin = 0;
+export const createInventoryItemBodyAlphaAcidMax = 100;
+
 export const createInventoryItemBodySuppliersItemNameMin = 1;
 
 export const createInventoryItemBodySuppliersItemPriceMin = 0;
@@ -7197,6 +7357,14 @@ export const CreateInventoryItemBody = zod.object({
   maltType: zod
     .union([zod.enum(["lme", "dme", "all_grain"]), zod.null()])
     .optional(),
+  alphaAcid: zod
+    .number()
+    .min(createInventoryItemBodyAlphaAcidMin)
+    .max(createInventoryItemBodyAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   amount: zod.number(),
   unit: zod.string(),
   purchasedDate: zod.iso.date().nullish(),
@@ -7223,6 +7391,9 @@ export const CreateInventoryItemBody = zod.object({
   notes: zod.string().nullish(),
 });
 
+export const createInventoryItemResponseAlphaAcidMin = 0;
+export const createInventoryItemResponseAlphaAcidMax = 100;
+
 export const createInventoryItemResponseSuppliersItemNameMin = 1;
 
 export const createInventoryItemResponseSuppliersItemPriceMin = 0;
@@ -7236,6 +7407,14 @@ export const CreateInventoryItemResponse = zod.object({
   maltType: zod
     .union([zod.enum(["lme", "dme", "all_grain"]), zod.null()])
     .optional(),
+  alphaAcid: zod
+    .number()
+    .min(createInventoryItemResponseAlphaAcidMin)
+    .max(createInventoryItemResponseAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   amount: zod.number(),
   unit: zod.string(),
   purchasedDate: zod.iso.date().nullish(),
@@ -7269,6 +7448,9 @@ export const UpdateInventoryItemParams = zod.object({
   id: zod.coerce.number().int(),
 });
 
+export const updateInventoryItemBodyAlphaAcidMin = 0;
+export const updateInventoryItemBodyAlphaAcidMax = 100;
+
 export const updateInventoryItemBodySuppliersItemNameMin = 1;
 
 export const updateInventoryItemBodySuppliersItemPriceMin = 0;
@@ -7283,6 +7465,14 @@ export const UpdateInventoryItemBody = zod.object({
   maltType: zod
     .union([zod.enum(["lme", "dme", "all_grain"]), zod.null()])
     .optional(),
+  alphaAcid: zod
+    .number()
+    .min(updateInventoryItemBodyAlphaAcidMin)
+    .max(updateInventoryItemBodyAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   amount: zod.number().optional(),
   unit: zod.string().optional(),
   purchasedDate: zod.iso.date().nullish(),
@@ -7310,6 +7500,9 @@ export const UpdateInventoryItemBody = zod.object({
   notes: zod.string().nullish(),
 });
 
+export const updateInventoryItemResponseAlphaAcidMin = 0;
+export const updateInventoryItemResponseAlphaAcidMax = 100;
+
 export const updateInventoryItemResponseSuppliersItemNameMin = 1;
 
 export const updateInventoryItemResponseSuppliersItemPriceMin = 0;
@@ -7323,6 +7516,14 @@ export const UpdateInventoryItemResponse = zod.object({
   maltType: zod
     .union([zod.enum(["lme", "dme", "all_grain"]), zod.null()])
     .optional(),
+  alphaAcid: zod
+    .number()
+    .min(updateInventoryItemResponseAlphaAcidMin)
+    .max(updateInventoryItemResponseAlphaAcidMax)
+    .nullish()
+    .describe(
+      "Hops only. Alpha acid as a percentage (12 means 12%). Null when not known.",
+    ),
   amount: zod.number(),
   unit: zod.string(),
   purchasedDate: zod.iso.date().nullish(),

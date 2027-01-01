@@ -34,6 +34,21 @@ export function timingValue(ing: { use?: string | null; timingMinutes?: number |
   return n != null ? String(n) : "";
 }
 
+/**
+ * A form's alpha acid field as saved: a percentage for a hop, null when it is
+ * blank, out of range, or the ingredient is no longer a hop.
+ */
+export function alphaAcidField(type: string, value: string): number | null {
+  if (type !== "hop" || value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : null;
+}
+
+/** "12% AA", for a hop that has one. */
+export function alphaAcidLabel(ing: { type?: string | null; alphaAcid?: number | null }): string | null {
+  return ing.type === "hop" && ing.alphaAcid != null ? `${ing.alphaAcid}% AA` : null;
+}
+
 export const INGREDIENT_TYPE_COLORS: Record<string, string> = {
   malt: "bg-amber-100 text-amber-800 border-amber-200",
   hop: "bg-green-100 text-green-800 border-green-200",

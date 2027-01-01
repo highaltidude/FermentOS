@@ -77,6 +77,7 @@ install to a tracked first batch.
 - **Tasting and rating** — Score a finished batch on appearance and aroma, flavor and balance, and mouthfeel and carbonation (1–5 each) plus an overall 1–10, tag off-flavors, note whether you would brew it again, and attach a photo. Scores roll up to an average on the recipe, so each recipe carries the record of every batch brewed from it
 - **Recipe version history** — Every batch keeps a copy of its recipe as brewed, so the recipe page shows what changed from one brew to the next and since the last one. **Fork** a recipe to try a variation as its own recipe, keeping its Brew Flow links, with stats across every version. See [Your first brew](#your-first-brew)
 - **Recipe scaling** — **Scale** a recipe to any batch size, in gallons or litres, and get a copy with every ingredient and water salt recalculated, previewed before you save it. A brew session whose batch size differs from its recipe's scales too: the boil timer, dry hop reminders and the stock taken from inventory all use the amounts for that batch. See [Your first brew](#your-first-brew)
+- **Recipe IBU** — Give each hop its alpha acid and the recipe page works out the IBU from the hops, beside the one it was saved with, and saves it when you say. A hop without its own alpha acid uses the one on your Ingredients page
 - **Ingredients** — Malts, hops, yeast, and adjuncts with quantities and expiry dates, and the alpha acid of each hop. Compare prices across several suppliers per item, with a preferred supplier shown at a glance. Optionally block a brew day when you are short of something, and deduct what the recipe uses from stock when you start one. Stock follows the batch: change its recipe or version and the difference is put right, and delete a batch on brew day and its ingredients go back
 - **Kegerator Mode** — Set up your kegerator's taps, put a packaged batch on each, and open a full-screen tap list on a tablet by the kegerator. Each tap shows the beer's name, style, ABV, IBU, gravities, a glass in the beer's colour with optional rising bubbles, your tasting notes and photo. Choose a plain, English pub or modern look, and optionally show what's fermenting alongside, with its temperature and gravity graph. It looks right in portrait or landscape, refreshes itself, and opens without signing in. See [Show what's on tap](#show-whats-on-tap)
 - **Equipment** — A register of your kit: category, condition, brand and model, serial number, purchase date and price
@@ -1052,6 +1053,16 @@ as in the boil, and a quarter at 80 °C (176 °F). Dry hops add aroma, not
 bitterness, and a hop added at flameout and chilled straight away adds none.
 Under **Work backwards**, give a target IBU and pick a hop, and it says how much
 of that hop gets you there with the others as they are.
+
+Under a recipe's stats, **IBU from the hops** gives what its boil and whirlpool
+hops work out to (Tinseth, whirlpool hops at 80 °C / 176 °F, for the version
+you're looking at), next to the IBU the recipe was saved with. Press **Use** to
+save the worked-out figure as the recipe's IBU; nothing changes until you do, so
+a kit's printed IBU stays until you choose. A hop without its own alpha acid
+uses the one on your **Ingredients** page for the same hop, the most recently
+bought lot that has one. If a hop has neither, or isn't measured by weight, the
+line says which. Scaling a recipe scales its hops with it, so the worked-out IBU
+stays the same.
 
 **Batch cost.** Under **Calculators → Batch Cost**, pick a recipe (and its
 version, for a kit with LME and all-grain versions) and FermentOS prices each

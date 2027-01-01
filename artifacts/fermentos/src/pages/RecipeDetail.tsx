@@ -55,6 +55,7 @@ import { invalidateBrewSessionLists, invalidateRecipeLists } from "@/lib/queryIn
 import { RecipeChangeList } from "@/components/RecipeChangeList";
 import { RecipeWaterCard } from "@/components/RecipeWaterCard";
 import { RecipeCostCard } from "@/components/BatchCostCard";
+import { RecipeIbuLine } from "@/components/RecipeIbuLine";
 import { EquipmentProfileSelect, recipeFieldsFrom } from "@/components/EquipmentProfileSelect";
 import { useWaterVolumeUnit } from "@/hooks/useWaterVolumeUnit";
 import { brewhouseVolumes, galIn } from "@/lib/brewhouseVolumes";
@@ -852,6 +853,17 @@ function RecipeDetailPage() {
                 </div>
               ))}
             </div>
+            <RecipeIbuLine
+              recipeId={id}
+              ingredients={ingredientsForVariant(recipe.ingredients ?? [], viewVariant)}
+              batchSizeGallons={recipe.batchSizeGallons}
+              originalGravity={recipe.originalGravity}
+              storedIbu={recipe.ibu}
+              variant={viewVariant}
+              showingAll={recipeVariants != null && viewVariant == null}
+              onUse={(ibu) => updateMutation.mutate({ id, data: { ibu } })}
+              saving={updateMutation.isPending}
+            />
             {profile && volumes && (
               <div className="border-t border-border pt-3 mb-3 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-muted-foreground">
                 <span>Brewhouse: <Link href="/equipment" className="text-primary hover:underline">{profile.name}</Link></span>

@@ -21,7 +21,7 @@
     "node-cron": "^4.6.0",
     "pino": "^10.4.0",
     "pino-http": "^11",
-    "ssh2-sftp-client": "^12.1.1",
+    "ssh2-sftp-client": "^13.0.1",
     "unpdf": "^3.1.0"
   },
   "devDependencies": {

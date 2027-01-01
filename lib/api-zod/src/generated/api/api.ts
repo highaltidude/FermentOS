@@ -10336,7 +10336,7 @@ export const ListFlowsResponseItem = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   kind: zod
     .union([
@@ -10428,7 +10428,7 @@ export const CreateFlowBody = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   recipeIds: zod.array(zod.int()).optional(),
 });
@@ -10474,7 +10474,7 @@ export const CreateFlowResponse = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   kind: zod
     .union([
@@ -10568,7 +10568,7 @@ export const GetFlowResponse = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   kind: zod
     .union([
@@ -10668,7 +10668,7 @@ export const UpdateFlowBody = zod.object({
     })
     .optional()
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   recipeIds: zod
     .array(zod.int())
@@ -10717,7 +10717,7 @@ export const UpdateFlowResponse = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   kind: zod
     .union([
@@ -10820,7 +10820,7 @@ export const EnableFlowResponse = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   kind: zod
     .union([
@@ -10914,7 +10914,7 @@ export const DisableFlowResponse = zod.object({
       ),
     })
     .describe(
-      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.",
+      "A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.",
     ),
   kind: zod
     .union([

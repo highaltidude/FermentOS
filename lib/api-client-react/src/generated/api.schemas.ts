@@ -94,7 +94,7 @@ export interface FlowGraphEdge {
 }
 
 /**
- * A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in the README (Brew Flows); the server validates them and reports problems per node.
+ * A trigger → condition → action tree in the node/edge shape the editor's canvas uses. Node types and their config are listed in docs/api-reference.md (Brew Flows); the server validates them and reports problems per node.
  */
 export interface FlowGraph {
   version: FlowGraphVersion;

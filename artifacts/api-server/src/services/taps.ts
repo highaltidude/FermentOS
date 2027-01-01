@@ -7,7 +7,10 @@ import {
   fermentationReadingsTable,
   brewSessionStatusLogTable,
 } from "@workspace/db";
-import { boardBeer, boardReadings, localDate, readBubbles, type BoardReading, type TapBeer } from "../lib/tapBoard";
+import { boardBeer, boardReadings, haTaps, localDate, readBubbles, type BoardReading, type HaTaps, type TapBeer } from "../lib/tapBoard";
+import type { TapChange } from "../lib/tapEvents";
+import { sharedResult } from "../lib/sharedResult";
+import { emitTapChanges } from "./brewEvents";
 import { tempReadings } from "../lib/tempSource";
 import { getBreweryName } from "./breweryName";
 import { getConfigValue, setConfigValue } from "./appConfig";
@@ -217,6 +220,21 @@ export async function getTapBoard(): Promise<TapBoard> {
   };
 }
 
+async function buildHaTaps(): Promise<HaTaps> {
+  const rows = await tapsWithSessions();
+  return haTaps(rows.map((r) => ({
+    position: r.tap.position,
+    label: r.tap.label,
+    beer: r.session ? boardBeer(r.session, r.recipe, r.tap.tappedAt) : null,
+  })));
+}
+
+/**
+ * /api/ha/taps. Home Assistant may poll it from several sensors at once, so
+ * requests a few seconds apart share one read, like /api/ha/status.
+ */
+export const getHaTaps = sharedResult(5_000, buildHaTaps);
+
 /** The stored photo filename of the batch on a tap, if it has one. */
 export async function photoOnTap(position: number): Promise<string | null> {
   const [row] = await db
@@ -279,9 +297,19 @@ export async function updateTap(
   id: number,
   change: { label?: string | null; brewSessionId?: number | null },
 ): Promise<UpdateTapResult> {
+  // The taps whose batch changed, for the brew webhook once this is saved.
+  const changes: TapChange[] = [];
   const result = await db.transaction(async (tx): Promise<UpdateTapResult | null> => {
     const [tap] = await tx.select().from(tapsTable).where(eq(tapsTable.id, id)).for("update");
     if (!tap) return { ok: false, status: 404, error: "Tap not found" };
+    const before = async () => {
+      if (tap.brewSessionId == null) return null;
+      const [prev] = await tx
+        .select({ name: brewSessionsTable.recipeName })
+        .from(brewSessionsTable)
+        .where(eq(brewSessionsTable.id, tap.brewSessionId));
+      return { brewSessionId: tap.brewSessionId, name: prev?.name ?? "" };
+    };
 
     const set: Partial<typeof tapsTable.$inferInsert> = { updatedAt: new Date() };
     if (change.label !== undefined) set.label = change.label?.trim() || null;
@@ -289,19 +317,37 @@ export async function updateTap(
     if (change.brewSessionId === null) {
       set.brewSessionId = null;
       set.tappedAt = null;
+      if (tap.brewSessionId != null) {
+        changes.push({ position: tap.position, label: set.label !== undefined ? set.label : tap.label, before: await before(), afterBrewSessionId: null });
+      }
     } else if (change.brewSessionId !== undefined && change.brewSessionId !== tap.brewSessionId) {
       const [session] = await tx
-        .select({ id: brewSessionsTable.id, status: brewSessionsTable.status })
+        .select({ id: brewSessionsTable.id, status: brewSessionsTable.status, name: brewSessionsTable.recipeName })
         .from(brewSessionsTable)
         .where(eq(brewSessionsTable.id, change.brewSessionId));
       if (!session) return { ok: false, status: 404, error: "Batch not found" };
       if (session.status !== "packaged") {
         return { ok: false, status: 400, error: "Only a packaged batch can go on tap" };
       }
-      await tx
+      const emptied = await tx
         .update(tapsTable)
         .set({ brewSessionId: null, tappedAt: null, updatedAt: new Date() })
-        .where(and(eq(tapsTable.brewSessionId, session.id), ne(tapsTable.id, id)));
+        .where(and(eq(tapsTable.brewSessionId, session.id), ne(tapsTable.id, id)))
+        .returning({ position: tapsTable.position, label: tapsTable.label });
+      for (const other of emptied) {
+        changes.push({
+          position: other.position,
+          label: other.label,
+          before: { brewSessionId: session.id, name: session.name },
+          afterBrewSessionId: null,
+        });
+      }
+      changes.push({
+        position: tap.position,
+        label: set.label !== undefined ? set.label : tap.label,
+        before: await before(),
+        afterBrewSessionId: session.id,
+      });
       set.brewSessionId = session.id;
       set.tappedAt = localDate();
     }
@@ -310,6 +356,7 @@ export async function updateTap(
     return null;
   });
   if (result) return result;
+  void emitTapChanges(changes);
   return { ok: true, tap: (await getTapView(id))! };
 }
 

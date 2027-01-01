@@ -1214,6 +1214,7 @@ Docker. The endpoint reference is under
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/ha/status` | Status for every enabled sensor device — always exempt from API token lockdown. Requests within 10 seconds of each other share one response, so several REST sensors polling it cost no more than one. |
+| GET | `/api/ha/taps` | What's on each tap — always exempt from API token lockdown, and no more than the Kegerator Mode board shows. See [What's on tap](#whats-on-tap) below. |
 
 If you already run Home Assistant, you can build notification automations on
 this endpoint instead of using FermentOS's own notifications. Each device's
@@ -1251,6 +1252,37 @@ Response is an array, one entry per device:
 ]
 ```
 `connectionStatus`: `connected` | `warning` | `offline` | `unknown`. Settings → System → Integrations → Home Assistant generates a ready-to-paste `configuration.yaml` REST sensor block and a Lovelace markdown card for this endpoint, so you rarely need to hand-write the YAML.
+
+### What's on tap
+
+`GET /api/ha/taps` lists every tap in order, with the beer on it, or `null` for
+an empty tap. `total` is how many taps there are and `onTap` how many are
+pouring, which makes a handy sensor state:
+
+```json
+{
+  "total": 2,
+  "onTap": 1,
+  "taps": [
+    {
+      "position": 1,
+      "label": "Left",
+      "beer": {
+        "name": "Porch Pale", "style": "American Pale Ale", "abv": 5.2, "ibu": 38, "srm": 6,
+        "originalGravity": 1.052, "finalGravity": 1.012,
+        "tappedAt": "2026-12-20", "packagedDate": "2026-12-14", "rating": 8
+      }
+    },
+    { "position": 2, "label": null, "beer": null }
+  ]
+}
+```
+
+The numbers follow the same rules as Kegerator Mode: measured gravities and ABV
+win over the recipe's targets, and the recipe as brewed wins over later edits.
+`rating` is the batch's overall score out of 10, or `null`. To hear about a
+change straight away instead of at the next poll, turn on the `tap_changed`
+event of the [brew event webhook](#brew-event-webhooks).
 ---
 
 ## Webhooks & alert payloads
@@ -1378,9 +1410,9 @@ relay was unreachable or the flow failed), plus `flowId` and `flowName`:
 ### Brew event webhooks
 
 Separate from alert notifications: a webhook of its own that is called when a
-batch changes stage, for n8n, Make, Node-RED or your own scripts. It fires on
-every stage change, whether made in the web UI, through the API (Home Assistant,
-scripts) or by auto-advance.
+batch changes stage or a tap changes, for Home Assistant, n8n, Make, Node-RED or
+your own scripts. It fires on every stage change, whether made in the web UI,
+through the API (Home Assistant, scripts) or by auto-advance.
 
 **GET/PUT `/api/integrations/webhooks`**
 
@@ -1388,13 +1420,14 @@ scripts) or by auto-advance.
 {
   "enabled": false,
   "url": "",
-  "events": ["stage_changed", "session_completed"]
+  "events": ["stage_changed", "session_completed", "tap_changed"]
 }
 ```
 
-`events` picks which moves are sent: `stage_changed` for any move between
-stages, `session_completed` for a move to Packaged. An empty array sends
-nothing. `PUT` returns `400` when `enabled` is true with no `url`, or when the
+`events` picks what is sent: `stage_changed` for any move between stages,
+`session_completed` for a move to Packaged, and `tap_changed` when a batch goes
+on a tap or a tap is emptied. An empty array sends nothing. Settings saved
+before `tap_changed` existed keep the events they had, so tick it to add it. `PUT` returns `400` when `enabled` is true with no `url`, or when the
 URL isn't `http(s)` or is link-local. Events are sent in the background, so a
 slow or unreachable endpoint never delays saving the brew; a failed delivery is
 logged on the server and not retried.
@@ -1440,6 +1473,27 @@ weren't recorded):
   "finalGravity": 1.012,
   "abv": 6.6,
   "batchSizeGallons": 5
+}
+```
+
+A tap change sends one `tap_changed` per tap whose batch changed. Putting a
+batch on a tap is `"action": "tapped"`, with the beer as `/api/ha/taps` shows
+it and `previous` naming the batch it replaced (or `null`). Emptying a tap, or
+deleting the batch that was on it, is `"action": "cleared"`, with `beer` and
+`brewSessionId` both `null`. Moving a batch from one tap to another sends a
+`cleared` for the old tap and a `tapped` for the new one. Renaming or removing a
+tap sends nothing.
+
+```json
+{
+  "source": "fermentos",
+  "event": "tap_changed",
+  "triggeredAt": "2026-12-31T18:00:00.000Z",
+  "action": "tapped",
+  "tap": { "position": 2, "label": "Right" },
+  "brewSessionId": 12,
+  "beer": { "name": "Porch Pale", "style": "American Pale Ale", "abv": 5.2, "ibu": 38, "srm": 6, "originalGravity": 1.052, "finalGravity": 1.012, "tappedAt": "2026-12-31", "packagedDate": "2026-12-20", "rating": 8 },
+  "previous": { "brewSessionId": 9, "name": "Night Shift Stout" }
 }
 ```
 ---
@@ -1522,7 +1576,7 @@ Authorization: Bearer <token>
 **Always-exempt endpoints** (reachable with no token, even under lockdown):
 - `GET /api/healthz`
 - `GET /api/admin/repair-script`, `GET /api/admin/sudoers-line` — recovery scripts, must stay reachable from a plain `curl` on the host even if you lock yourself out
-- `GET /api/ha/status` — read-only Home Assistant polling target
+- `GET /api/ha/status`, `GET /api/ha/taps` — read-only Home Assistant polling targets
 - `POST /api/integrations/ispindel`, `GET /api/integrations/ispindel/status` — the iSpindel device itself can't send a bearer token
 - `GET /api/tap-board`, `GET /api/tap-board/photo/:position` — Kegerator Mode's read-only tap list, so a wall tablet needs no account or token
 

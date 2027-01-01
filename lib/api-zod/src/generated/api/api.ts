@@ -8603,7 +8603,9 @@ export const GetBrewWebhookSettingsResponse = zod
   .object({
     enabled: zod.boolean(),
     url: zod.string().describe("Where events are POSTed. Treat as a secret."),
-    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+    events: zod.array(
+      zod.enum(["stage_changed", "session_completed", "tap_changed"]),
+    ),
   })
   .describe(
     "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
@@ -8616,7 +8618,9 @@ export const SetBrewWebhookSettingsBody = zod
   .object({
     enabled: zod.boolean(),
     url: zod.string().describe("Where events are POSTed. Treat as a secret."),
-    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+    events: zod.array(
+      zod.enum(["stage_changed", "session_completed", "tap_changed"]),
+    ),
   })
   .describe(
     "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
@@ -8626,7 +8630,9 @@ export const SetBrewWebhookSettingsResponse = zod
   .object({
     enabled: zod.boolean(),
     url: zod.string().describe("Where events are POSTed. Treat as a secret."),
-    events: zod.array(zod.enum(["stage_changed", "session_completed"])),
+    events: zod.array(
+      zod.enum(["stage_changed", "session_completed", "tap_changed"]),
+    ),
   })
   .describe(
     "Brew event callbacks, separate from alert notifications. A stage change POSTs stage_changed; moving a batch to packaged POSTs session_completed.",
@@ -8798,6 +8804,39 @@ export const GetHaStatusResponseItem = zod.object({
   ),
 });
 export const GetHaStatusResponse = zod.array(GetHaStatusResponseItem);
+
+/**
+ * Every tap in order, with the beer on it or null for an empty tap. Open without a token, like /ha/status, and says no more than the Kegerator Mode board does.
+ * @summary Home Assistant friendly tap list — what's on each tap
+ */
+export const GetHaTapsResponse = zod.object({
+  total: zod.int().describe("How many taps there are."),
+  onTap: zod.int().describe("How many taps have a beer on them."),
+  taps: zod.array(
+    zod.object({
+      position: zod.int(),
+      label: zod.string().nullable(),
+      beer: zod.union([
+        zod.object({
+          name: zod.string(),
+          style: zod.string().nullable(),
+          abv: zod.number().nullable(),
+          ibu: zod.number().nullable(),
+          srm: zod.number().nullable(),
+          originalGravity: zod.number().nullable(),
+          finalGravity: zod.number().nullable(),
+          tappedAt: zod.iso.date().nullable(),
+          packagedDate: zod.iso.date().nullable(),
+          rating: zod
+            .number()
+            .nullable()
+            .describe("The batch's overall score, 1-10; null if unrated."),
+        }),
+        zod.null(),
+      ]),
+    }),
+  ),
+});
 
 /**
  * @summary List paginated readings for an iSpindel device

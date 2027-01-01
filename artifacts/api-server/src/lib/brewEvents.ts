@@ -9,7 +9,7 @@ import type { brewStatusEnum } from "@workspace/db";
 
 type BrewStatus = (typeof brewStatusEnum)[number];
 
-export const BREW_EVENTS = ["stage_changed", "session_completed"] as const;
+export const BREW_EVENTS = ["stage_changed", "session_completed", "tap_changed"] as const;
 export type BrewEvent = (typeof BREW_EVENTS)[number];
 
 /** One move sends one event: packaging is the batch finishing, not just another stage. */
@@ -54,7 +54,14 @@ export function buildBrewEventPayload(
   };
 }
 
-/** Whether a move is sent at all: the webhook is on, has an address, and wants this event. */
-export function sendsBrewEvent(cfg: { enabled: boolean; url: string; events: readonly BrewEvent[] }, to: BrewStatus): boolean {
-  return cfg.enabled && cfg.url !== "" && cfg.events.includes(brewEventFor(to));
+type WebhookConfig = { enabled: boolean; url: string; events: readonly BrewEvent[] };
+
+/** Whether an event is sent at all: the webhook is on, has an address, and wants this event. */
+export function sendsEvent(cfg: WebhookConfig, event: BrewEvent): boolean {
+  return cfg.enabled && cfg.url !== "" && cfg.events.includes(event);
+}
+
+/** Whether a stage move is sent. */
+export function sendsBrewEvent(cfg: WebhookConfig, to: BrewStatus): boolean {
+  return sendsEvent(cfg, brewEventFor(to));
 }

@@ -6,6 +6,7 @@ import { alertsForBrew } from "../lib/alertPolicy";
 import { getLatestReading, getActiveAssignment, getBrewName } from "../services/sensorDevices";
 import { calcInsights } from "../lib/fermentationInsights";
 import { sharedResult } from "../lib/sharedResult";
+import { getHaTaps } from "../services/taps";
 
 const router = Router();
 
@@ -107,6 +108,13 @@ const getStatus = sharedResult(STATUS_TTL_MS, buildStatus);
 
 router.get("/status", async (_req, res) => {
   return res.json(await getStatus());
+});
+
+// What's on each tap, for a Home Assistant sensor. Open like /status (see
+// authExemptions.ts), and no more than the Kegerator Mode board shows.
+router.get("/taps", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  return res.json(await getHaTaps());
 });
 
 export default router;

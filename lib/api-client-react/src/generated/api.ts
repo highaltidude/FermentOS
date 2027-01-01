@@ -83,6 +83,7 @@ import type {
   GetSystemHealthHistoryParams,
   GetUpcomingBrewsParams,
   HaStatusResponse,
+  HaTaps,
   HealthStatus,
   HttpsEnableBody,
   HttpsJobStarted,
@@ -12134,6 +12135,74 @@ export function useGetHaStatus<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetHaStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetHaTapsUrl = () => {
+  return `/api/ha/taps`;
+};
+
+/**
+ * Every tap in order, with the beer on it or null for an empty tap. Open without a token, like /ha/status, and says no more than the Kegerator Mode board does.
+ * @summary Home Assistant friendly tap list — what's on each tap
+ */
+export const getHaTaps = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<HaTaps> => {
+  return customFetch<HaTaps>(getGetHaTapsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetHaTapsQueryKey = () => {
+  return [`/api/ha/taps`] as const;
+};
+
+export const getGetHaTapsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getHaTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getHaTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetHaTapsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getHaTaps>>> = ({
+    signal,
+  }) => getHaTaps({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getHaTaps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetHaTapsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getHaTaps>>
+>;
+export type GetHaTapsQueryError = ErrorType<unknown>;
+
+/**
+ * Every tap in order, with the beer on it or null for an empty tap. Open without a token, like /ha/status, and says no more than the Kegerator Mode board does.
+ * @summary Home Assistant friendly tap list — what's on each tap
+ */
+export function useGetHaTaps<
+  TData = Awaited<ReturnType<typeof getHaTaps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getHaTaps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetHaTapsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

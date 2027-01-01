@@ -540,6 +540,46 @@ export interface TapBeer {
   rating: number | null;
 }
 
+export interface HaTapBeer {
+  name: string;
+  /** @nullable */
+  style: string | null;
+  /** @nullable */
+  abv: number | null;
+  /** @nullable */
+  ibu: number | null;
+  /** @nullable */
+  srm: number | null;
+  /** @nullable */
+  originalGravity: number | null;
+  /** @nullable */
+  finalGravity: number | null;
+  /** @nullable */
+  tappedAt: string | null;
+  /** @nullable */
+  packagedDate: string | null;
+  /**
+   * The batch's overall score, 1-10; null if unrated.
+   * @nullable
+   */
+  rating: number | null;
+}
+
+export interface HaTap {
+  position: number;
+  /** @nullable */
+  label: string | null;
+  beer: HaTapBeer | null;
+}
+
+export interface HaTaps {
+  /** How many taps there are. */
+  total: number;
+  /** How many taps have a beer on them. */
+  onTap: number;
+  taps: HaTap[];
+}
+
 export interface TapBoardTap {
   position: number;
   /** @nullable */
@@ -2436,6 +2476,7 @@ export type BrewWebhookEvent =
 export const BrewWebhookEvent = {
   stage_changed: "stage_changed",
   session_completed: "session_completed",
+  tap_changed: "tap_changed",
 } as const;
 
 /**

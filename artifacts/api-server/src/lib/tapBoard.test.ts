@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardBeer, boardReadings, fahrenheitTo, localDate, readBubbles, type BoardSession } from "./tapBoard";
+import { boardBeer, boardReadings, fahrenheitTo, haTaps, localDate, readBubbles, type BoardSession } from "./tapBoard";
 
 const session = (over: Partial<BoardSession> = {}): BoardSession => ({
   recipeName: "Porch Pale",
@@ -126,5 +126,35 @@ describe("readBubbles", () => {
   it("follows a saved value", () => {
     expect(readBubbles("true")).toBe(true);
     expect(readBubbles("false")).toBe(false);
+  });
+});
+
+describe("haTaps", () => {
+  const beer = boardBeer(
+    session({ tastingNotes: "Citrus", photoPath: "p.jpg", abvActual: 5.2, overallScore: 8 }),
+    live,
+    "2026-12-20",
+  );
+
+  it("lists every tap in order, an empty one with a null beer, and counts what's pouring", () => {
+    const out = haTaps([
+      { position: 2, label: null, beer: null },
+      { position: 1, label: "Left", beer },
+    ]);
+    expect(out.total).toBe(2);
+    expect(out.onTap).toBe(1);
+    expect(out.taps.map((t) => t.position)).toEqual([1, 2]);
+    expect(out.taps[1]).toEqual({ position: 2, label: null, beer: null });
+    expect(out.taps[0]!.beer).toMatchObject({ name: "Porch Pale", abv: 5.2, ibu: 38, tappedAt: "2026-12-20", rating: 8 });
+  });
+
+  it("leaves out the photo flag and tasting notes", () => {
+    const t = haTaps([{ position: 1, label: null, beer }]).taps[0]!;
+    expect(t.beer).not.toHaveProperty("hasPhoto");
+    expect(t.beer).not.toHaveProperty("tastingNotes");
+  });
+
+  it("is empty with no taps", () => {
+    expect(haTaps([])).toEqual({ total: 0, onTap: 0, taps: [] });
   });
 });

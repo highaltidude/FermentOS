@@ -2829,6 +2829,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/HaStatusResponse"
 
+  /ha/taps:
+    get:
+      operationId: getHaTaps
+      tags: [integrations]
+      summary: Home Assistant friendly tap list — what's on each tap
+      description: >-
+        Every tap in order, with the beer on it or null for an empty tap.
+        Open without a token, like /ha/status, and says no more than the
+        Kegerator Mode board does.
+      responses:
+        "200":
+          description: The taps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HaTaps"
+
   /integrations/ispindel/devices/{deviceId}/readings:
     get:
       operationId: listISpindelDeviceReadings
@@ -4415,6 +4432,72 @@ components:
           nullable: true
           description: The batch's overall score, 1-10; null if unrated.
       required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tastingNotes, tappedAt, packagedDate, hasPhoto, rating]
+
+    HaTapBeer:
+      type: object
+      properties:
+        name:
+          type: string
+        style:
+          type: string
+          nullable: true
+        abv:
+          type: number
+          nullable: true
+        ibu:
+          type: number
+          nullable: true
+        srm:
+          type: number
+          nullable: true
+        originalGravity:
+          type: number
+          nullable: true
+        finalGravity:
+          type: number
+          nullable: true
+        tappedAt:
+          type: string
+          format: date
+          nullable: true
+        packagedDate:
+          type: string
+          format: date
+          nullable: true
+        rating:
+          type: number
+          nullable: true
+          description: The batch's overall score, 1-10; null if unrated.
+      required: [name, style, abv, ibu, srm, originalGravity, finalGravity, tappedAt, packagedDate, rating]
+
+    HaTap:
+      type: object
+      properties:
+        position:
+          type: integer
+        label:
+          type: string
+          nullable: true
+        beer:
+          allOf:
+            - $ref: "#/components/schemas/HaTapBeer"
+          nullable: true
+      required: [position, label, beer]
+
+    HaTaps:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: How many taps there are.
+        onTap:
+          type: integer
+          description: How many taps have a beer on them.
+        taps:
+          type: array
+          items:
+            $ref: "#/components/schemas/HaTap"
+      required: [total, onTap, taps]
 
     TapBoardTap:
       type: object
@@ -6707,7 +6790,7 @@ components:
 
     BrewWebhookEvent:
       type: string
-      enum: [stage_changed, session_completed]
+      enum: [stage_changed, session_completed, tap_changed]
 
     BrewWebhookSettings:
       type: object

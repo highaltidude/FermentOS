@@ -14,18 +14,27 @@ If you use an iSpindel hydrometer, FermentOS reads gravity and temperature from
 it automatically for the whole ferment, charts the progress, and messages your
 phone when a batch needs attention.
 
+With a Shelly relay or The Pill, it also controls temperature over your local
+network, with no cloud in the loop: hold a fermenter at temperature, cold crash
+after conditioning, or run a pump on a timer. And it fails off. While FermentOS
+holds a relay on, it keeps renewing a short countdown on the Shelly itself, so
+if the Pi crashes or the Wi-Fi drops, the relay switches itself off within 90
+seconds.
+
 **Who is it for**
 
 - Homebrewers who want to own their data outright
 - Anyone already running Home Assistant or a home server
 - Brewers who have outgrown a spreadsheet
+- Anyone after a self-hosted alternative to an Inkbird or BrewPi controller plus Brewfather
 
 **Highlights**
 
 - Recipes, brew sessions, ingredients, and equipment in one place
+- Local temperature control with Shelly relays and The Pill: hold a temperature, cold crash, run timers
+- Hardware fail-safe: the Shelly's own countdown switches a relay off if FermentOS, the Pi or the Wi-Fi goes quiet
 - Automatic gravity and temperature logging from an iSpindel
 - Alerts to your phone when a ferment goes off the rails
-- Temperature control with Shelly relays, and Brew Flows automations that fail safe
 - Water chemistry, hop bitterness (IBU), carbonation and batch cost calculators
 - Installs to your home screen like an app
 - Kegerator Mode: a tap list for a tablet by your kegerator

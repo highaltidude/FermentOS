@@ -1,7 +1,7 @@
 {
   "name": "workspace",
   "version": "1.25.0",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",

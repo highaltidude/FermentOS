@@ -140,4 +140,8 @@ details, then [Your first brew](docs/first-brew.md) takes you to a tracked batch
 
 ## License
 
-MIT
+Copyright (c) 2026 Drew Rollins (highaltidude).
+
+FermentOS is free software, licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You can run, study, change and share it; if you distribute a modified version, or run one as a service for other people, you must make its source available under the same license.
+
+Releases up to and including 1.25.0 were published under the MIT License, and stay under it.

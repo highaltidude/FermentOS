@@ -38,6 +38,7 @@ seconds.
 - Water chemistry, hop bitterness (IBU), carbonation and batch cost calculators
 - Installs to your home screen like an app
 - Kegerator Mode: a tap list for a tablet by your kegerator
+- A one-command demo with a sample brewery, to look around before installing
 - Home Assistant integration, backups, and one-click updates
 
 **New here?** Start with the [Quick start](#quick-start) below, then
@@ -121,7 +122,21 @@ Each line links to its guide; [Features](docs/features.md) has the full details.
 
 ## Quick start
 
-On a Raspberry Pi or any Debian-based 64-bit Linux host:
+**Try the demo first.** With Docker, one command starts FermentOS with a sample
+brewery already in it: brews at every stage, a live fermentation chart, three
+beers on tap and a Brew Flow running a simulated Shelly relay. It has its own
+database and never touches a real install.
+
+```bash
+git clone https://github.com/highaltidude/FermentOS.git
+cd FermentOS
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+Then open http://localhost:3001. [Try the demo](docs/install.md#try-the-demo)
+explains what's in it and how to remove it.
+
+To install it for real, on a Raspberry Pi or any Debian-based 64-bit Linux host:
 
 ```bash
 git clone https://github.com/highaltidude/FermentOS.git

@@ -1,0 +1,62 @@
+# Demo only: FermentOS with a sample brewery, to look around before installing.
+#
+#   docker compose -f docker-compose.demo.yml up -d --build
+#
+# then open http://localhost:3001 (set DEMO_PORT to use another port). It has
+# its own database and a simulated Shelly relay, and never touches a real
+# install. Throw it away, data and all, with:
+#
+#   docker compose -f docker-compose.demo.yml down -v
+#
+# See docs/install.md#try-the-demo.
+name: fermentos-demo
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fermentos
+      POSTGRES_USER: fermentos
+      POSTGRES_PASSWORD: fermentos
+    volumes:
+      - postgres_data_demo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fermentos"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        PG_MAJOR: 16
+    image: fermentos-demo
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://fermentos:fermentos@db:5432/fermentos
+      NODE_ENV: production
+      PORT: 8080
+      BASE_PATH: /
+      # Seeds the sample brewery into the empty database on first start.
+      FERMENTOS_DEMO: "true"
+      # The simulated Shelly below is at sim:8081, not on port 80.
+      SHELLY_ALLOW_ANY_HOST: "true"
+    ports:
+      - "${DEMO_PORT:-3001}:8080"
+
+  # A stand-in Shelly 1 with a temperature probe, for the demo's fermentation
+  # chamber and its Brew Flow (scripts/shelly-sim.ts). Not reachable from outside.
+  sim:
+    image: fermentos-demo
+    # Built by the app service above; never pulled.
+    pull_policy: never
+    depends_on:
+      - app
+    command: ["node", "scripts/shelly-sim.ts"]
+
+volumes:
+  postgres_data_demo:

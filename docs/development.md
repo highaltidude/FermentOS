@@ -33,4 +33,6 @@ pnpm --filter @workspace/api-spec run codegen   # regenerate the API client afte
 
 The API server needs both `PORT` and `DATABASE_URL` and does not read `.env` itself. The Vite dev server forwards `/api` requests to the API at `API_PROXY_TARGET` (default `http://localhost:8080`), so open the frontend on its own port.
 
+For realistic data to work against, the [demo stack](install.md#try-the-demo) (`docker compose -f docker-compose.demo.yml up -d --build`) starts a built copy with the sample brewery from `artifacts/api-server/src/lib/demoBrewery.ts`; `FERMENTOS_DEMO=true` seeds it into any empty database, including the dev stack's.
+
 Alternatively, `docker compose -f docker-compose.dev.yml up` starts a full dev stack in one command: Postgres, the schema push, the API on http://localhost:8080 and the frontend with hot reload on http://localhost:23975, against a bind-mounted repo. The API builds once at start, so after an API change run `docker compose -f docker-compose.dev.yml restart app`; after a dependency change, run `up --build -V`.

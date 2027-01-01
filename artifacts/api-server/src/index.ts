@@ -13,6 +13,7 @@ import { closeStaleRelayRuns } from "./services/relayRuns";
 import { isNodeSupported, MIN_NODE_VERSION } from "./lib/nodeVersion";
 import { startErrorLogFlusher } from "./services/errorLog";
 import { startTrustedProxyResolver } from "./lib/trustedProxy";
+import { seedDemoIfEmpty, startDemoFeeder } from "./services/demoSeed";
 import { pool } from "@workspace/db";
 
 if (!isNodeSupported()) {
@@ -58,10 +59,17 @@ app.listen(port, (err) => {
   // schedule by the clock.
   void initTimezone()
     .catch((e) => logger.error({ e }, "Applying the saved timezone failed"))
-    .finally(startJobs);
+    .finally(() => {
+      // The demo stack's sample brewery goes in before anything reads the
+      // database, so the flow engine starts with its flows. A no-op outside demo mode.
+      void seedDemoIfEmpty()
+        .catch((e) => logger.error({ e }, "Seeding the demo brewery failed"))
+        .finally(startJobs);
+    });
 });
 
 function startJobs(): void {
+  startDemoFeeder();
   // Retention cleanup is registered once backup init settles, whether or not
   // it failed — the same point it was registered when it lived inside it.
   initBackupScheduler()

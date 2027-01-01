@@ -9,6 +9,36 @@
 - At least 8 GB SD card
 - Internet connection
 
+## Try the demo
+
+To look around before installing, start the demo: FermentOS with a sample
+brewery already in it. It needs Docker Engine and the Compose v2 plugin, and
+runs on any machine, not just the one you'll brew with.
+
+```bash
+git clone https://github.com/highaltidude/FermentOS.git
+cd FermentOS
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+Open http://localhost:3001 once it has started (the first build takes a few
+minutes). To use another port, put `DEMO_PORT=8123` in front of the command.
+
+What's in it:
+- five recipes, with ingredients, hop schedules and a water profile;
+- a pale ale six days into its ferment, with an iSpindel reporting every half hour, so its chart keeps moving;
+- a Kölsch conditioning, and three kegged beers on tap, tasted and rated, for **Kegerator Mode**;
+- ingredients with prices, so batch costs work, and a brewhouse and equipment;
+- a simulated Shelly relay for the fermentation chamber, with a [Brew Flow](brew-flows.md) holding the pale ale at its recipe's temperature, plus a temperature alert and a scheduled reminder.
+
+The demo has its own database and its own simulated Shelly, and it never
+touches a real install. Change anything you like. Notifications aren't set up,
+so nothing is sent anywhere. When you're done, remove it, data and all:
+
+```bash
+docker compose -f docker-compose.demo.yml down -v
+```
+
 ## Quick install
 
 Clone the repo and run the installer:
@@ -152,6 +182,7 @@ values mean.
 | `LOG_LEVEL` | all | Server log level. Default `info` |
 | `NODE_ENV` | all | `production` for an install; `development` gives readable logs and fuller error messages |
 | `BASE_PATH` | build time | URL path the frontend is served under. Default `/` |
+| `FERMENTOS_DEMO` | demo | `true` fills an empty database with the [demo](#try-the-demo)'s sample brewery on start. Set by `docker-compose.demo.yml`; leave it unset on a real install |
 
 `FERMENTOS_PORT` and the HTTPS variables are installer inputs, described in the
 install and [HTTPS](https.md) sections.

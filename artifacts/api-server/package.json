@@ -27,7 +27,6 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",
-    "@types/node-cron": "^4.6.0",
     "esbuild": "^0.28.1",
     "esbuild-plugin-pino": "^2.3.3",
     "pino-pretty": "^13",

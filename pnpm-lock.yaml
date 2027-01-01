@@ -208,9 +208,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
-      '@types/node-cron':
-        specifier: ^4.6.0
-        version: 4.6.0
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -1231,10 +1228,6 @@ packages:
 
   '@types/multer@2.3.0':
     resolution: {integrity: sha512-i7STIm9V4K2MPH4ZYMtrZAwNxs3kglk2LgleaTuB9pUXgADBcQYQuYMd7+6xgTIxfoggIkFA/DkkvycdZpIARA==}
-
-  '@types/node-cron@4.6.0':
-    resolution: {integrity: sha512-W+qhXKkYVo4sZhZ/cDDP/pkgQFNGyQ805+kTYOCz9BOoMiZphFr31gpWur6LY2BdgN9n0gDINbMyo3b102tj+A==}
-    deprecated: This is a stub types definition. node-cron provides its own type definitions, so you do not need this installed.
 
   '@types/node@18.19.130':
     resolution: {integrity: sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg==}
@@ -3604,10 +3597,6 @@ snapshots:
   '@types/multer@2.3.0':
     dependencies:
       '@types/express': 5.0.6
-
-  '@types/node-cron@4.6.0':
-    dependencies:
-      node-cron: 4.6.2
 
   '@types/node@18.19.130':
     dependencies:

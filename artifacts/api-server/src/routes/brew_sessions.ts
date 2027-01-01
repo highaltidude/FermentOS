@@ -383,6 +383,13 @@ router.delete("/brew-sessions/:id", async (req, res) => {
       .from(tapsTable)
       .innerJoin(brewSessionsTable, eq(tapsTable.brewSessionId, brewSessionsTable.id))
       .where(eq(tapsTable.brewSessionId, id));
+    // The foreign key alone would leave the tap's date behind on an empty tap.
+    if (onTap) {
+      await tx
+        .update(tapsTable)
+        .set({ brewSessionId: null, tappedAt: null, updatedAt: new Date() })
+        .where(eq(tapsTable.brewSessionId, id));
+    }
     const [gone] = await tx
       .delete(brewSessionsTable)
       .where(eq(brewSessionsTable.id, id))

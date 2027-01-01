@@ -72,7 +72,7 @@ export default function SignIn() {
           Sign in
         </Button>
         <p className="text-xs text-muted-foreground text-center">
-          Locked out? See "Sign-in" in the FermentOS README for the reset command.
+          Locked out? See "Sign-in and accounts" in the FermentOS docs (docs/security.md) for the reset command.
         </p>
       </form>
     </div>

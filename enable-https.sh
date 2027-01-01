@@ -6,7 +6,7 @@ set -euo pipefail
 #
 #  The same thing Settings → System → Integrations → HTTPS does: puts Caddy with a local CA in
 #  front of an install.sh (systemd) install. Docker installs use
-#  docker-compose.https.yml instead — see README.md.
+#  docker-compose.https.yml instead — see docs/https.md.
 #
 #  sudo bash enable-https.sh             enable, or re-apply after an IP change
 #  sudo bash enable-https.sh --disable   put things back the way they were
@@ -34,7 +34,7 @@ fi
 
 if [ ! -f /etc/systemd/system/fermentos.service ] \
   && [ -f "${INSTALL_DIR}/docker-compose.yml" ] && grep -qE '^HOST_PORT=' "${INSTALL_DIR}/.env" 2>/dev/null; then
-  echo "This looks like a Docker install. Use docker-compose.https.yml instead — see README.md." >&2
+  echo "This looks like a Docker install. Use docker-compose.https.yml instead — see docs/https.md." >&2
   exit 1
 fi
 

@@ -4,7 +4,7 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
 #   FERMENTOS_IP=192.168.1.50
 #   FERMENTOS_NAMES=fermentos.local   (optional)
-# then `docker compose up -d`. See "Serve FermentOS over HTTPS" in README.md.
+# then `docker compose up -d`. See docs/https.md.
 services:
   app:
     environment:

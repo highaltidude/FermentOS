@@ -119,6 +119,18 @@ export type BatchCost = {
 };
 
 const norm = (s: string) => s.trim().toLowerCase();
+
+/**
+ * The inventory lots a recipe line means: same type, same name ignoring case
+ * and spaces at the ends. Recipes and stock aren't linked by id.
+ */
+export function matchingInventory<T extends { name: string; type: string }>(
+  ing: { name: string; type: string },
+  inventory: readonly T[],
+): T[] {
+  return inventory.filter((inv) => inv.type === ing.type && norm(inv.name) === norm(ing.name));
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function priceLine(
@@ -135,7 +147,7 @@ function priceLine(
     }
   }
 
-  const matches = inventory.filter((inv) => inv.type === ing.type && norm(inv.name) === norm(ing.name));
+  const matches = matchingInventory(ing, inventory);
   if (matches.length === 0) return { ...ing, cost: null, source: null, problem: "not_in_inventory" };
 
   const priced = matches

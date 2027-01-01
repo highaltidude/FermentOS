@@ -6,6 +6,7 @@ import { estimateAbv } from "@/lib/brewMath";
 import { WaterChemistryCalculator } from "@/components/WaterChemistryCalculator";
 import { CarbonationCalculator } from "@/components/CarbonationCalculator";
 import { BatchCostCalculator } from "@/components/BatchCostCalculator";
+import { HopCalculator } from "@/components/HopCalculator";
 import { VARIANT_LABELS } from "@/lib/recipeVariants";
 
 const comingSoon = [
@@ -30,7 +31,8 @@ function calcAbv(og: number, fg: number) {
 
 export default function Calculators() {
   // The recipe and brew pages link here as ?recipe=ID&variant=lme&gallons=5
-  // to price that recipe, at the batch's size from a brew page.
+  // to price that recipe, at the batch's size from a brew page, or with
+  // calc=hops to work out its IBU instead.
   const params = new URLSearchParams(useSearch());
   const linkedRecipe = Number(params.get("recipe"));
   const linkedVariant = params.get("variant");
@@ -38,6 +40,10 @@ export default function Calculators() {
   const initialVariant = linkedVariant && linkedVariant in VARIANT_LABELS ? (linkedVariant as RecipeVariant) : null;
   const linkedGallons = Number(params.get("gallons"));
   const initialGallons = linkedGallons > 0 && Number.isFinite(linkedGallons) ? linkedGallons : null;
+  const linkedTo = params.get("calc") === "hops" ? "hops" : "cost";
+  const linked = (calc: "hops" | "cost") => (linkedTo === calc
+    ? { initialRecipeId, initialVariant, initialGallons }
+    : { initialRecipeId: null, initialVariant: null, initialGallons: null });
   const [og, setOg] = useState("");
   const [fg, setFg] = useState("");
 
@@ -133,7 +139,9 @@ export default function Calculators() {
 
       <CarbonationCalculator />
 
-      <BatchCostCalculator initialRecipeId={initialRecipeId} initialVariant={initialVariant} initialGallons={initialGallons} />
+      <HopCalculator {...linked("hops")} />
+
+      <BatchCostCalculator {...linked("cost")} />
 
       {/* Remaining placeholders */}
       <div className="space-y-3">

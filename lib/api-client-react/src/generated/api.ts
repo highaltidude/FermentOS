@@ -173,10 +173,6 @@ import type {
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 const getHeaders = (
@@ -8718,6 +8714,7 @@ export const getDeleteLocalBackupUrl = (filename: string) => {
 
 /**
  * @summary Delete a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export const deleteLocalBackup = async (
   filename: string,
@@ -8775,7 +8772,10 @@ export type DeleteLocalBackupMutationResult = NonNullable<
 >;
 
 export type DeleteLocalBackupMutationError = ErrorType<ErrorResponse>;
-export type DeleteLocalBackupMutationVariables = { filename: string };
+export type DeleteLocalBackupMutationVariables = {
+  /** A .sql file name in the local backup folder. */
+  filename: string;
+};
 
 /** @summary Delete a local backup file */
 export const useDeleteLocalBackup = <
@@ -8805,6 +8805,7 @@ export const getRestoreLocalBackupUrl = (filename: string) => {
 /**
  * Destructive. Drops the current data and replays the dump in one transaction.
  * @summary Replace the database with a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export const restoreLocalBackup = async (
   filename: string,
@@ -8862,7 +8863,10 @@ export type RestoreLocalBackupMutationResult = NonNullable<
 >;
 
 export type RestoreLocalBackupMutationError = ErrorType<ErrorResponse>;
-export type RestoreLocalBackupMutationVariables = { filename: string };
+export type RestoreLocalBackupMutationVariables = {
+  /** A .sql file name in the local backup folder. */
+  filename: string;
+};
 
 /**
  * Destructive. Drops the current data and replays the dump in one transaction.
@@ -9067,6 +9071,7 @@ export const getDownloadLocalBackupUrl = (filename: string) => {
 /**
  * Opened as a link so the browser saves the file.
  * @summary Download a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export const downloadLocalBackup = async (
   filename: string,
@@ -9126,6 +9131,7 @@ export type DownloadLocalBackupQueryError = ErrorType<ErrorResponse>;
 /**
  * Opened as a link so the browser saves the file.
  * @summary Download a local backup file
+ * @param filename A .sql file name in the local backup folder.
  */
 export function useDownloadLocalBackup<
   TData = Awaited<ReturnType<typeof downloadLocalBackup>>,

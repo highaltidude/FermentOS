@@ -131,7 +131,7 @@ bash install.sh
 During the install you'll be prompted for the **web port** the app should listen on (default `3000`). Pick any free port between 1–65535; this is the port you'll open in the browser. To skip the prompt (e.g. for unattended installs), set `FERMENTOS_PORT` first: `FERMENTOS_PORT=8080 bash install.sh`.
 
 The script will:
-- Install Node.js, pnpm, and PostgreSQL (if not already installed; a Node.js older than 22 is replaced with 24)
+- Install Node.js, pnpm, and PostgreSQL (if not already installed; a Node.js older than 22.12 is replaced with 24)
 - Create the database and generate a random secure password
 - Create your `.env` file automatically (including the port you chose)
 - Install dependencies, run migrations, and build the app
@@ -1113,7 +1113,7 @@ This section is for bare-metal (systemd) installs. Docker installs update with `
 
 The easiest way to update is from the app itself: **Settings → System → Updates**. **Check for updates** looks for a newer commit; when there is one, **Update now** pulls it, runs migrations, rebuilds, and restarts the services automatically, with a live progress bar. Release notes are shown in-app, and every deploy is recorded in a history log with a one-click rollback if something goes wrong. If installing dependencies, the database migration or the build fails, the update puts the previous version back.
 
-An update is refused while the [backup coverage audit](#backups--restore) is below 100%, and when the system's Node.js is older than 22: `install.sh` upgrades an older Node.js, but only on a fresh install, so an install that started on Node.js 20 stays there until you upgrade it (`curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -`, then `sudo apt-get install -y nodejs`). The update panel shows why it stopped, and nothing is changed. On an unsupported Node.js, kit-sheet PDF import reports that the server, not the file, is at fault. If an update is interrupted and leaves the page stuck, the same panel offers **Force-clear lock** and **Repair install**.
+An update is refused while the [backup coverage audit](#backups--restore) is below 100%, and when the system's Node.js is older than 22.12, which kit-sheet PDF import and SFTP backups need: `install.sh` upgrades an older Node.js, but only on a fresh install, so an install that started on Node.js 20 or an early 22 stays there until you upgrade it (`curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -`, then `sudo apt-get install -y nodejs`). The update panel shows why it stopped, and nothing is changed. On an unsupported Node.js, kit-sheet PDF import reports that the server, not the file, is at fault. If an update is interrupted and leaves the page stuck, the same panel offers **Force-clear lock** and **Repair install**.
 
 **Channels.** An install follows whichever branch its checkout is on: `main` for stable releases, `beta` for prereleases. To switch, `git checkout beta` (or `main`) in the install directory, then update.
 
@@ -1911,7 +1911,7 @@ does not state one; fill those in before posting to `/api/recipes/import`.
 could not be read as a kit sheet, with a `code` of `no_text` (a scan),
 `unrecognized_sheet` or `unreadable_pdf`. `503` with `pdf_engine_unavailable` means the
 server could not load its PDF reader at all, most often because its Node.js is
-older than 22.
+older than 22.12.
 
 **POST /api/recipes/import/beerxml/parse** takes a BeerXML 1.0 file as the
 request body, up to 5 MB, in whatever encoding its XML declaration names:

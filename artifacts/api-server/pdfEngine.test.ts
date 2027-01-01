@@ -7,7 +7,7 @@ vi.mock("unpdf", () => ({
 }));
 
 const { extractPdfTextItems, PdfEngineUnavailableError } = await import("./src/services/pdfText.js");
-const { isNodeSupported, nodeMajor, MIN_NODE_MAJOR } = await import("./src/lib/nodeVersion.js");
+const { isNodeSupported, nodeMajor, MIN_NODE_VERSION } = await import("./src/lib/nodeVersion.js");
 
 describe("a server that can't load pdf.js", () => {
   it("blames the engine, not the file", async () => {
@@ -18,11 +18,15 @@ describe("a server that can't load pdf.js", () => {
 });
 
 describe("the supported Node.js versions", () => {
-  it("starts at 22", () => {
-    expect(MIN_NODE_MAJOR).toBe(22);
+  it("starts at 22.12", () => {
+    expect(MIN_NODE_VERSION).toBe("22.12");
     expect(nodeMajor("20.19.0")).toBe(20);
     expect(isNodeSupported("20.19.0")).toBe(false);
-    expect(isNodeSupported("22.0.0")).toBe(true);
+    expect(isNodeSupported("22.0.0")).toBe(false);
+    expect(isNodeSupported("22.11.0")).toBe(false);
+    expect(isNodeSupported("22.12.0")).toBe(true);
+    expect(isNodeSupported("v22.23.2")).toBe(true);
+    expect(isNodeSupported("23.0.0")).toBe(true);
     expect(isNodeSupported("24.21.0")).toBe(true);
     expect(isNodeSupported()).toBe(true);
   });

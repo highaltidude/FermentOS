@@ -42,7 +42,7 @@
     "wouter": "^3.13.0"
   },
   "dependencies": {
-    "@rollup/rollup-linux-arm64-gnu": "^4.68.8",
+    "@rollup/rollup-linux-arm64-gnu": "^5.2.1",
     "@tailwindcss/oxide-linux-arm64-gnu": "^4.3.5",
     "lightningcss-linux-arm64-gnu": "^1.33.0"
   }

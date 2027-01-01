@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.25.0](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.24.1...fermentos-v1.25.0) (2027-01-01)
+
+
+### Features
+
+* **calculators:** a Hop Bitterness calculator works out IBU from hop additions ([fc7c026](https://github.com/highaltidude/FermentOS/commit/fc7c026e9b9711c01e39b17e4179c201e6ad857c)), refs [#308](https://github.com/highaltidude/FermentOS/issues/308)
+* **calculators:** the Batch Cost calculator prices a recipe from your ingredient prices ([4ac6fea](https://github.com/highaltidude/FermentOS/commit/4ac6feafc540f5fb89661da524159d567812711d)), refs [#307](https://github.com/highaltidude/FermentOS/issues/307)
+* **ha:** /api/ha/taps lists what's on each tap, and tap changes go to the brew webhook ([fca914c](https://github.com/highaltidude/FermentOS/commit/fca914ccf10eed7614a4f00f2899bf45d35261e5)), refs [#309](https://github.com/highaltidude/FermentOS/issues/309)
+* **recipes:** hops carry an alpha acid %, on recipes and on the Ingredients page ([8870adf](https://github.com/highaltidude/FermentOS/commit/8870adfe7c61c2358285441426d9e36bbce375a5))
+* **ui:** Home Assistant settings write the tap sensor and card, and the Webhooks card sends tap changes ([f91dad8](https://github.com/highaltidude/FermentOS/commit/f91dad81a3ca0aa0fbec42f3a3d5dd6aa53e5c82)), refs [#309](https://github.com/highaltidude/FermentOS/issues/309)
+* **ui:** recipe and brew pages show what the batch costs ([4801d2b](https://github.com/highaltidude/FermentOS/commit/4801d2b200761bde81b9bfaf89da8944de466289)), refs [#307](https://github.com/highaltidude/FermentOS/issues/307)
+* **ui:** recipe pages work out IBU from their hops ([4da07dc](https://github.com/highaltidude/FermentOS/commit/4da07dc10078898ba661d1866481b9010809836d)), refs [#308](https://github.com/highaltidude/FermentOS/issues/308)
+
+
+### Bug Fixes
+
+* **node:** FermentOS needs Node.js 22.12 or newer, which SFTP backups now require ([0d267c8](https://github.com/highaltidude/FermentOS/commit/0d267c808b1cce8b230c0ee183d37c7909acfbd0))
+* **taps:** deleting a batch that's on tap no longer leaves a date on the empty tap ([680220f](https://github.com/highaltidude/FermentOS/commit/680220f37c0fa136857a778394dd9dade1ff3e61))
+
 ## [1.24.1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.24.0...fermentos-v1.24.1) (2026-12-23)
 
 

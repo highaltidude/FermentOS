@@ -20,6 +20,7 @@ import { errorText } from "../../shared";
 const EVENTS: { value: BrewWebhookEvent; label: string; desc: string }[] = [
   { value: "stage_changed", label: "Stage changes", desc: "A batch moves between Brew Day, Fermenting and Conditioning, by hand or by auto-advance" },
   { value: "session_completed", label: "Batch packaged", desc: "A batch is moved to Packaged — sent with its gravities, ABV and batch size" },
+  { value: "tap_changed", label: "Tap changes", desc: "A batch goes on a tap or a tap is emptied — sent with the beer now on it" },
 ];
 
 /** Brew event callbacks (#150): a webhook of its own, apart from alert notifications. */

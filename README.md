@@ -86,8 +86,8 @@ install to a tracked first batch.
 - **Shelly relays and The Pill** — Switch a heat wrap, fridge or pump with a Shelly relay over your local network (Shelly 1 SHSW-1, or any Gen2+ device: Plus, Pro, Gen3, Gen4), by hand or for a set number of minutes that the relay itself counts down. A DS18B20 temperature probe is read too, from a Shelly add-on or from **The Pill by Shelly** in OneWire mode, and can be logged to a brew like an iSpindel or drive a Brew Flow. With several probes on one device (say, wort and room), each is its own sensor with its own history and brew, and you choose which one controls. Put a second probe on a brew as a **reference** (an ice bath, the room) and it gets its own chart, kept out of the brew's fermentation data and alerts. A Pill in SSR mode works as a two-channel relay. Each brew shows how long its heating and cooling relays ran, by hour or by day. Each device shows its live state, temperature, signal and last-seen time. See [Connect a Shelly relay](#connect-a-shelly-relay)
 - **Brew temperature control** *(Experimental)* — On a brew's page, pick a probe (such as The Pill) and a heater and/or cooler relay, and FermentOS holds the brew at its ideal fermentation, then conditioning, temperature. See [Control a brew's temperature](#6-control-a-brews-temperature)
 - **Brew Flows** *(Experimental)* — Automations that switch your Shelly relays: hold a fermenter at temperature from an iSpindel or a Shelly probe, or run a relay on a schedule, and cold crash automatically a set number of days into conditioning. A flow can also just alert you when a temperature goes too high or low, say an ice bath warming up, with a re-arm margin and optional reminders. Flows can follow each brew's own temperatures and be linked to recipes, so they only run while a batch of that recipe is on their sensor. Start from a template or build your own from triggers, conditions and actions on a drag-and-drop canvas that shows each step's live state. Relays fail off if a reading goes stale, a relay drops off the network or FermentOS itself stops, and you are notified when that happens. Times of day follow the **Timezone** you set under Settings → Brewing. See [Automate with Brew Flows](#automate-with-brew-flows)
-- **Home Assistant integration** — A REST endpoint plus a settings panel that writes the `configuration.yaml` block and Lovelace card for you
-- **Brew event webhooks** — A JSON POST to n8n, Make, Node-RED or your own scripts whenever a batch changes stage or is packaged. See [Send brew events to an automation tool](#send-brew-events-to-an-automation-tool)
+- **Home Assistant integration** — REST endpoints for your sensors and your taps, plus a settings panel that writes the `configuration.yaml` block, a Lovelace card and a tap list card for you, and an optional automation that updates the tap list the moment a keg goes on or comes off
+- **Brew event webhooks** — A JSON POST to n8n, Make, Node-RED or your own scripts whenever a batch changes stage, is packaged, or goes on or comes off a tap. See [Send brew events to an automation tool](#send-brew-events-to-an-automation-tool)
 - **Beer styles** — Keep your own style list, used as the dropdown when creating recipes
 - **Units** — Imperial, metric, or both. Controls the units offered in the ingredient form; existing entries keep what they were saved with
 - **Dashboard** — What is fermenting right now and what you brewed recently, at a glance
@@ -545,7 +545,8 @@ alerts go to ntfy, Discord or nowhere.
 1. Paste the URL your tool gives you (an n8n or Make webhook trigger, a
    Node-RED HTTP-in node, or your own script)
 2. Choose the events: **Stage changes** (any move between stages, including
-   auto-advance) and **Batch packaged** (sent with the batch's gravities and ABV)
+   auto-advance), **Batch packaged** (sent with the batch's gravities and ABV)
+   and **Tap changes** (a batch put on a tap, or a tap emptied)
 3. Turn on **Send brew events**, click **Save**, then **Send test**
 
 Each event is one JSON POST; the fields are under
@@ -637,6 +638,14 @@ fermentation temperature unit. The panel is hidden when nothing is brewing.
 - **Keeping the screen on.** Over [HTTPS](#serve-fermentos-over-https-optional)
   the board keeps the tablet's screen awake by itself. Over plain HTTP, set the
   tablet's own screen timeout to never, or use its kiosk or guided-access mode.
+- **In Home Assistant.** **Settings → System → Integrations → Home Assistant**
+  adds a **FermentOS On Tap** sensor to the REST sensor block it writes (its
+  state is how many taps are pouring, with the tap list as an attribute) and a
+  **Tap List Card** for your dashboard. The sensor polls every minute. For an
+  instant update and a "Now on tap" notification, add the panel's **Update On
+  Tap Change** automation and point the [brew event webhook](#send-brew-events-to-an-automation-tool)
+  at the address it shows, with **Tap changes** ticked. The fields are under
+  [What's on tap](#whats-on-tap).
 - **No bubbles in the glasses?** First check that **Bubbles in the glasses**
   is on, on the On Tap page. If it is, the device is asking for less motion,
   and the board leaves them out. Turn that setting off and reload the board:
@@ -1251,7 +1260,7 @@ Response is an array, one entry per device:
   }
 ]
 ```
-`connectionStatus`: `connected` | `warning` | `offline` | `unknown`. Settings → System → Integrations → Home Assistant generates a ready-to-paste `configuration.yaml` REST sensor block and a Lovelace markdown card for this endpoint, so you rarely need to hand-write the YAML.
+`connectionStatus`: `connected` | `warning` | `offline` | `unknown`. Settings → System → Integrations → Home Assistant generates a ready-to-paste `configuration.yaml` REST sensor block and a Lovelace markdown card for this endpoint, plus the tap sensor, a tap list card and an automation for `/api/ha/taps`, so you rarely need to hand-write the YAML.
 
 ### What's on tap
 

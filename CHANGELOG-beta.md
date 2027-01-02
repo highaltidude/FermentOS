@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0-beta2](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.25.0-beta1...fermentos-v1.25.0-beta2) (2027-01-02)
+
+
+### Features
+
+* **demo:** a demo brewery with sample recipes, brews, taps and flows, started with docker-compose.demo.yml ([bcc2d30](https://github.com/highaltidude/FermentOS/commit/bcc2d300ac78ebce7095470370a0afb25387c8b9))
+
 ## [1.6.0-beta1](https://github.com/highaltidude/FermentOS/compare/fermentos-v1.5.1-beta1...fermentos-v1.6.0-beta1) (2026-09-21)
 
 
